@@ -146,7 +146,7 @@ Accesible desde el menú **Telegram → Telegram Drive (tu nube personal)...** o
 ## 8. Ajustes, Privacidad y Seguridad
 
 - **Preferencias (Ctrl+P):** Ajustes de accesibilidad (avisos de voz, sonidos de navegación, modo braille), idioma, descargas automáticas y configuración de MTProto.
-- **Privacidad (Menú Telegram):** Configuración de última vez en línea, foto de perfil, llamadas, reenvíos y grupos.
+- **Privacidad (Menú Telegram):** Configuración de última vez en línea, foto de perfil, reenvíos y grupos.
 - **Sesiones activas:** Ver los dispositivos y aplicaciones donde tu cuenta está iniciada y cerrar sesiones no deseadas.
 - **Verificación en dos pasos (2FA):** Configurar y gestionar tu contraseña adicional de seguridad en la nube.
 - **Carpetas de chats:** Crear y organizar carpetas con reglas de inclusión y exclusión de chats.

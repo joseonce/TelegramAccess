@@ -80,7 +80,7 @@ def main():
     subprocess.run(["git", "add", "-u"], cwd=BASE_DIR, check=False)
     subprocess.run([
         "git", "commit", "-m",
-        f"Llamadas de audio y vídeo bidireccionales con visor en tiempo real y selector de dispositivos (v{version_str})"
+        f"Actualización de TelegramAccess v{version_str}"
     ], cwd=BASE_DIR, check=False)
     
     # Comprobar o crear tag local

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Administración de grupos/canales, enlaces, llamadas de voz.
+"""Administración de grupos/canales, enlaces y administración general.
 
 Mixin de TelegramService (parte de la refactorización modular).
 """
