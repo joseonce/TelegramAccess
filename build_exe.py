@@ -145,6 +145,11 @@ def compilar(console: bool = False, clean: bool = True):
                 if not dest_file.exists():
                     shutil.copy2(item, dest_file)
                     print(f" - {item.name} copiado a bin.")
+        # Copiar ffmpeg.exe también directamente a la raíz de dist para máxima compatibilidad con procesos hijos
+        ffmpeg_src = src_bin / "ffmpeg.exe"
+        if ffmpeg_src.exists():
+            shutil.copy2(ffmpeg_src, dist_dir / "ffmpeg.exe")
+            print(" - ffmpeg.exe copiado a la raíz de dist.")
 
     # 4. Manuales en raíz de dist
     for doc_name in ["MANUAL.md", "TECLAS.md", "README.md"]:

@@ -46,16 +46,33 @@ def asegurar_bin_en_path():
     bin_dir = get_bin_path()
     try:
         bin_dir.mkdir(parents=True, exist_ok=True)
-        ruta = str(bin_dir)
+        rutas_a_anadir = [str(bin_dir), str(ROOT_DIR)]
         actual = os.environ.get("PATH", "")
-        if ruta not in actual.split(os.pathsep):
-            os.environ["PATH"] = ruta + os.pathsep + actual
+        paths = actual.split(os.pathsep)
+        nuevas = [r for r in rutas_a_anadir if r and r not in paths]
+        if nuevas:
+            nuevo_path = os.pathsep.join(nuevas) + os.pathsep + actual
+            os.environ["PATH"] = nuevo_path
+            if os.name == "nt":
+                try:
+                    import ctypes
+                    ctypes.windll.kernel32.SetEnvironmentVariableW("PATH", nuevo_path)
+                except Exception:
+                    pass
     except Exception:
         pass
 
 def get_ffmpeg_path() -> Optional[str]:
-    exe = get_bin_path() / ("ffmpeg.exe" if os.name == "nt" else "ffmpeg")
-    return str(exe) if exe.exists() else None
+    candidatos = [
+        get_bin_path() / ("ffmpeg.exe" if os.name == "nt" else "ffmpeg"),
+        ROOT_DIR / ("ffmpeg.exe" if os.name == "nt" else "ffmpeg"),
+    ]
+    for c in candidatos:
+        if c.exists():
+            return str(c.resolve())
+    import shutil
+    w = shutil.which("ffmpeg")
+    return w if w else None
 
 def limpiar_temp():
     import shutil

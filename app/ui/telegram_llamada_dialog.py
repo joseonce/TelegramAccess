@@ -558,8 +558,12 @@ class TelegramCallDialog(wx.Dialog):
                     notificar(_("Error al detener grabación: {0}").format(err))
                 else:
                     nom = os.path.basename(self.ruta_grabacion or '')
-                    speak(_("Grabación guardada: {0}").format(nom), interrupt=True)
-                    notificar(_("Grabación guardada: {0}").format(nom))
+                    if self.ruta_grabacion and os.path.exists(self.ruta_grabacion) and os.path.getsize(self.ruta_grabacion) > 200:
+                        speak(_("Grabación guardada: {0}").format(nom), interrupt=True)
+                        notificar(_("Grabación guardada: {0}").format(nom))
+                    else:
+                        speak(_("Grabación finalizada."), interrupt=True)
+                        notificar(_("Grabación finalizada."))
             task_manager.start_task(_bg, callback=_finish, pass_context=True)
 
     def _on_abrir_carpeta_grabaciones(self, event):
@@ -592,7 +596,7 @@ class TelegramCallDialog(wx.Dialog):
             return True
 
         def _finish(res, err):
-            if self.ruta_grabacion:
+            if self.ruta_grabacion and os.path.exists(self.ruta_grabacion) and os.path.getsize(self.ruta_grabacion) > 200:
                 nom = os.path.basename(self.ruta_grabacion)
                 speak(_("Llamada finalizada. Grabación guardada: {0}").format(nom), interrupt=True)
             else:

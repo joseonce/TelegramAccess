@@ -8,6 +8,37 @@ from app.services.telegram.telegram_common import (
 from app.core.event_bus import event_bus
 
 
+def _asegurar_recordstream_parcheado():
+    """Garantiza que PyTgCalls utilice la ruta absoluta de ffmpeg.exe al grabar audio."""
+    try:
+        from pytgcalls.types.stream.record_stream import RecordStream
+        from ntgcalls import MediaSource
+        from app.core.paths import get_ffmpeg_path
+
+        orig = getattr(RecordStream, "_orig_get_audio_stream", None)
+        if orig is None:
+            orig = RecordStream._get_audio_stream
+            RecordStream._orig_get_audio_stream = orig
+
+            @staticmethod
+            def _patched(audio, raw_params):
+                st = orig(audio, raw_params)
+                if st and st.media_source == MediaSource.SHELL and isinstance(audio, str):
+                    ff_path = get_ffmpeg_path()
+                    if ff_path and os.path.exists(ff_path):
+                        exe_str = f'"{ff_path}"' if ' ' in ff_path else ff_path
+                        if st.path.startswith("ffmpeg "):
+                            st.path = exe_str + st.path[6:]
+                        elif st.path.startswith('"ffmpeg" '):
+                            st.path = exe_str + st.path[8:]
+                return st
+
+            RecordStream._get_audio_stream = _patched
+            log.info("RecordStream de pytgcalls parcheado con ruta absoluta de ffmpeg")
+    except Exception as e:
+        log.warning(f"Aviso al parchear RecordStream con ffmpeg: {e}")
+
+
 class _AdminMixin:
     def unirse_por_enlace(self, account_id: int, enlace: str):
         """Se une a un grupo/canal por enlace de invitación o @usuario público."""
@@ -848,6 +879,7 @@ class _AdminMixin:
             if speaker:
                 try:
                     await calls.record(chat_id, speaker)
+                    self._active_speaker = speaker
                     log.info(f"Salida de audio de la llamada enrutada a: {speaker.title}")
                 except Exception as e:
                     log.warning(f"Aviso al configurar altavoz en llamada: {e}")
@@ -954,6 +986,7 @@ class _AdminMixin:
             if speaker:
                 try:
                     await calls.record(chat_id, speaker)
+                    self._active_speaker = speaker
                 except Exception:
                     pass
             return bool(encender and cam)
@@ -983,6 +1016,8 @@ class _AdminMixin:
         calls = self._calls.get(account_id)
         if not calls:
             raise TelegramError("No hay ninguna llamada activa para grabar.")
+
+        _asegurar_recordstream_parcheado()
 
         import datetime
         import re
@@ -1024,7 +1059,25 @@ class _AdminMixin:
 
         async def _coro():
             try:
-                await calls.record(chat_id, None)
+                # Restaurar altavoces para que el usuario siga escuchando la llamada
+                spk = getattr(self, "_active_speaker", None)
+                if not spk:
+                    from pytgcalls.media_devices import MediaDevices
+                    try:
+                        spks = MediaDevices.speaker_devices()
+                        from app.core.config_manager import config
+                        conf_s = config.get("calls", "speaker_idx", None)
+                        if conf_s is not None and 0 <= int(conf_s) < len(spks):
+                            spk = spks[int(conf_s)]
+                        else:
+                            f_spk = next((s for s in spks if "focusrite" in s.title.lower()), None)
+                            spk = f_spk if f_spk else spks[0]
+                    except Exception:
+                        pass
+                if spk:
+                    await calls.record(chat_id, spk)
+                else:
+                    await calls.record(chat_id, None)
             except Exception as e:
                 log.warning(f"Aviso al detener grabación de llamada {chat_id}: {e}")
             return ruta_grabada
