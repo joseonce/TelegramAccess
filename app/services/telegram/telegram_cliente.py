@@ -176,7 +176,7 @@ class _ClienteMixin:
             log.debug(f"No se pudo podar la caché de mensajes de Telegram (cuenta {account_id}): {e}")
 
     # --- CHATS / DIÁLOGOS ---
-    def cargar_chats(self, account_id: int, limit: int = 200) -> int:
+    def cargar_chats(self, account_id: int, limit: int = 0) -> int:
         """Descarga la lista de chats (diálogos) y los cachea. Devuelve el número guardado."""
         async def _coro():
             client = await self._cliente(account_id)
@@ -224,7 +224,7 @@ class _ClienteMixin:
         # como guardar solo INSERTA/actualiza, esos chats seguían apareciendo. Solo se poda si la
         # descarga NO se truncó (devolvió menos que el límite => son TODOS tus chats); si se truncó,
         # no se poda para no borrar chats que sí existen más allá del límite.
-        if ids_vivos and len(dialogs) < limit:
+        if ids_vivos and (limit == 0 or len(dialogs) < limit):
             try:
                 marcadores = ",".join("?" * len(ids_vivos))
                 db.execute(

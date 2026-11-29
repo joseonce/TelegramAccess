@@ -4,8 +4,10 @@ Ventana principal de TelegramAccess.
 Diseñada al 100% para el manejo ágil por teclado y lectores de pantalla (NVDA / JAWS).
 """
 
+import os
 import logging
 import json
+from pathlib import Path
 import webbrowser
 import wx
 import wx.adv
@@ -273,8 +275,38 @@ class MainFrame(wx.Frame):
 
         # --- HERRAMIENTAS ---
         menu_herramientas = wx.Menu()
+
+        item_teclas_h = menu_herramientas.Append(wx.ID_ANY, "Personalizar atajos de teclado...", "Editar los atajos de teclado de la aplicación")
+        self.Bind(wx.EVT_MENU, self._on_personalizar_teclas, item_teclas_h)
+
+        item_mapa_invisible = menu_herramientas.Append(wx.ID_ANY, "Editor del mapa invisible de teclado...", "Personalizar combinaciones y teclas del mapa invisible")
+        self.Bind(wx.EVT_MENU, self._on_mapa_invisible, item_mapa_invisible)
+
+        item_snippets = menu_herramientas.Append(wx.ID_ANY, "Fragmentos de texto (snippets)...\tCtrl+Shift+J", "Gestionar fragmentos de texto reutilizables")
+        self.Bind(wx.EVT_MENU, self._on_snippets, item_snippets)
+
+        item_plantillas = menu_herramientas.Append(wx.ID_ANY, "Plantillas de lectura y columnas...", "Personalizar columnas y formato de lectura de mensajes y chats")
+        self.Bind(wx.EVT_MENU, self._on_plantillas, item_plantillas)
+
+        item_tts = menu_herramientas.Append(wx.ID_ANY, "Lector de texto en voz alta (TTS)...", "Abrir el lector de texto accesible")
+        self.Bind(wx.EVT_MENU, self._on_lector_tts, item_tts)
+
+        menu_herramientas.AppendSeparator()
+
         item_sonidos = menu_herramientas.Append(wx.ID_ANY, "Probar efectos de sonido...", "Comprobar sonidos del sistema")
         self.Bind(wx.EVT_MENU, lambda e: SoundTestDialog(self).ShowModal(), item_sonidos)
+
+        menu_herramientas.AppendSeparator()
+
+        item_descargas = menu_herramientas.Append(wx.ID_ANY, "Abrir carpeta de descargas...", "Abrir la carpeta donde se descargan los archivos")
+        self.Bind(wx.EVT_MENU, self._on_abrir_carpeta_descargas, item_descargas)
+
+        item_data = menu_herramientas.Append(wx.ID_ANY, "Abrir carpeta de datos de la aplicación...", "Abrir la carpeta con la configuración y base de datos")
+        self.Bind(wx.EVT_MENU, self._on_abrir_carpeta_datos, item_data)
+
+        item_logs = menu_herramientas.Append(wx.ID_ANY, "Abrir carpeta de registros (logs)...", "Ver los archivos de registro y diagnóstico de la aplicación")
+        self.Bind(wx.EVT_MENU, self._on_abrir_carpeta_logs, item_logs)
+
         menubar.Append(menu_herramientas, "&Herramientas")
 
         # --- AYUDA ---
@@ -354,7 +386,7 @@ class MainFrame(wx.Frame):
                 if manual:
                     wx.CallAfter(lambda: self.status_bar.SetStatusText("Sincronizando chats de Telegram...", 0))
                 telegram_service.obtener_cliente(account_id)
-                n = telegram_service.cargar_chats(account_id, limit=200)
+                n = telegram_service.cargar_chats(account_id, limit=0)
                 log.info(f"Sincronizados {n} chats para la cuenta {account_id}.")
 
                 def _ui():
@@ -413,12 +445,31 @@ class MainFrame(wx.Frame):
                     extra_cond = " AND chat_type = ?"
                     params.append(b_id)
 
-                if b_id != "contacts":
-                    f_c = db.query_one(f"SELECT COALESCE(SUM(unread_count), 0) FROM telegram_chats WHERE account_id = ?{extra_cond}", tuple(params))
-                    cnt = f_c[0] if f_c else 0
-                    b_txt = f"{b_label} ({cnt})" if cnt > 0 else b_label
+                if b_id == "contacts":
+                    f_c = db.query_one("SELECT COUNT(*) FROM telegram_contacts WHERE account_id = ?", (acc_id,))
+                    tot = f_c[0] if f_c else 0
+                    b_txt = f"{b_label} ({tot})" if tot > 0 else b_label
+                elif b_id == "unread":
+                    f_c = db.query_one("SELECT COUNT(*), COALESCE(SUM(unread_count), 0) FROM telegram_chats WHERE account_id = ? AND unread_count > 0", (acc_id,))
+                    tot_chats, tot_msgs = f_c if f_c else (0, 0)
+                    if tot_msgs > 0:
+                        b_txt = f"{b_label} ({tot_chats} chats, {tot_msgs} sin leer)"
+                    elif tot_chats > 0:
+                        b_txt = f"{b_label} ({tot_chats})"
+                    else:
+                        b_txt = b_label
                 else:
-                    b_txt = b_label
+                    f_c = db.query_one(
+                        f"SELECT COUNT(*), COALESCE(SUM(unread_count), 0) FROM telegram_chats WHERE account_id = ?{extra_cond}",
+                        tuple(params)
+                    )
+                    tot_chats, tot_msgs = f_c if f_c else (0, 0)
+                    if tot_msgs > 0:
+                        b_txt = f"{b_label} ({tot_chats} chats, {tot_msgs} sin leer)"
+                    elif tot_chats > 0:
+                        b_txt = f"{b_label} ({tot_chats})"
+                    else:
+                        b_txt = b_label
 
                 item = self.tree_nav.AppendItem(acc_node, b_txt, data={"type": "buffer", "account_id": acc_id, "buffer": b_id})
                 if primer_item is None:
@@ -757,7 +808,7 @@ class MainFrame(wx.Frame):
 
         menu.AppendSeparator()
         it_prop = menu.Append(wx.ID_ANY, "Propiedades del chat...")
-        self.Bind(wx.EVT_MENU, lambda e, c=chat_id: self._on_chat_propiedades(c), it_prop)
+        self.Bind(wx.EVT_MENU, lambda e, c=chat_id, t=title: self._on_chat_propiedades(c, t), it_prop)
 
         self.PopupMenu(menu)
         menu.Destroy()
@@ -919,8 +970,24 @@ class MainFrame(wx.Frame):
         threading.Thread(target=_bg, daemon=True).start()
 
     def _on_tg_perfil(self, event):
-        if self.active_account_id:
-            TelegramProfileDialog(self, self.active_account_id).ShowModal()
+        if not self.active_account_id:
+            return
+        speak("Cargando perfil...", interrupt=True)
+        def _bg():
+            try:
+                res = telegram_service.obtener_mi_perfil(self.active_account_id)
+                def _abrir():
+                    if not res:
+                        notificar("No se pudo obtener el perfil.")
+                        return
+                    dlg = TelegramProfileDialog(self, self.active_account_id, res)
+                    dlg.ShowModal()
+                    dlg.Destroy()
+                wx.CallAfter(_abrir)
+            except Exception as e:
+                wx.CallAfter(lambda: notificar(f"Error al cargar el perfil: {e}"))
+        import threading
+        threading.Thread(target=_bg, daemon=True).start()
 
     def _on_tg_sesiones(self, event):
         if self.active_account_id:
@@ -1233,8 +1300,10 @@ class MainFrame(wx.Frame):
     def _on_historias_canal(self, chat_id: int, titulo: str):
         mostrar_info(self, f"Historias del canal {titulo}: Sin historias recientes.")
 
-    def _on_chat_propiedades(self, chat_id: int):
-        dlg = TelegramPropiedadesDialog(self, self.active_account_id, chat_id)
+    def _on_chat_propiedades(self, chat_id: int, chat_title: str = ""):
+        if not chat_title:
+            chat_title = self._chats_cache.get(chat_id, {}).get("title", "")
+        dlg = TelegramPropiedadesDialog(self, self.active_account_id, chat_id, chat_title)
         dlg.ShowModal()
         dlg.Destroy()
 
@@ -1420,6 +1489,67 @@ class MainFrame(wx.Frame):
         if dlg.ShowModal() == wx.ID_OK:
             self._aplicar_atajos()
         dlg.Destroy()
+
+    def _on_mapa_invisible(self, event):
+        from .invisible_keymap_editor import InvisibleKeymapEditor
+        dlg = InvisibleKeymapEditor(self, frame=self)
+        dlg.ShowModal()
+        dlg.Destroy()
+
+    def _on_snippets(self, event):
+        from .snippets import SnippetsDialog
+        dlg = SnippetsDialog(self)
+        dlg.ShowModal()
+        dlg.Destroy()
+
+    def _on_plantillas(self, event):
+        from .plantillas_dialog import EditorPlantillasDialog
+        dlg = EditorPlantillasDialog(self)
+        dlg.ShowModal()
+        dlg.Destroy()
+
+    def _on_lector_tts(self, event):
+        from .tts_dialog import TTSReaderDialog
+        texto = ""
+        try:
+            if wx.TheClipboard.Open():
+                if wx.TheClipboard.IsSupported(wx.DataFormat(wx.DF_TEXT)):
+                    data = wx.TextDataObject()
+                    wx.TheClipboard.GetData(data)
+                    texto = data.GetText()
+                wx.TheClipboard.Close()
+        except Exception:
+            pass
+        dlg = TTSReaderDialog(self, "Lector TTS", texto)
+        dlg.ShowModal()
+        dlg.Destroy()
+
+    def _on_abrir_carpeta_descargas(self, event):
+        from app.core.paths import get_data_path
+        from app.core.config_manager import config
+        ruta = config.get("telegram", "download_dir", "")
+        p = Path(ruta) if ruta else (get_data_path("downloads") / "telegram")
+        p.mkdir(parents=True, exist_ok=True)
+        try:
+            os.startfile(str(p))
+        except Exception as e:
+            mostrar_error(self, f"No se pudo abrir la carpeta: {e}")
+
+    def _on_abrir_carpeta_datos(self, event):
+        from app.core.paths import DATA_DIR
+        try:
+            os.startfile(str(DATA_DIR))
+        except Exception as e:
+            mostrar_error(self, f"No se pudo abrir la carpeta: {e}")
+
+    def _on_abrir_carpeta_logs(self, event):
+        from app.core.paths import get_data_path
+        p = get_data_path("logs")
+        p.mkdir(parents=True, exist_ok=True)
+        try:
+            os.startfile(str(p))
+        except Exception as e:
+            mostrar_error(self, f"No se pudo abrir la carpeta: {e}")
 
     def _on_menu_salir(self, event):
         self.Close()

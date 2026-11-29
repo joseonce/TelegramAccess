@@ -825,7 +825,15 @@ class TelegramPropiedadesDialog(wx.Dialog):
         ("voice", "Notas de voz"), ("document", "Documentos"), ("url", "Enlaces"),
     ]
 
-    def __init__(self, parent, account_id, chat_id, chat_title):
+    def __init__(self, parent, account_id, chat_id, chat_title=""):
+        if not chat_title:
+            try:
+                from app.core.database import db
+                row = db.query_one("SELECT title FROM telegram_chats WHERE id = ?",
+                                   (f"{account_id}:{chat_id}",))
+                chat_title = row[0] if row and row[0] else str(chat_id)
+            except Exception:
+                chat_title = str(chat_id)
         super().__init__(parent, title=_("Propiedades: {0}").format(chat_title), size=(640, 520),
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER, name=_("Propiedades del chat de Telegram"))
         self.account_id = account_id

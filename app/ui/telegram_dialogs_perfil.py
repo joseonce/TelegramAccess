@@ -13,11 +13,17 @@ from .accessible_controls import AccessibleListCtrl, AccessibleTextCtrl
 class TelegramProfileDialog(wx.Dialog):
     """Ver y editar el perfil propio de Telegram."""
 
-    def __init__(self, parent, account_id, perfil):
+    def __init__(self, parent, account_id, perfil=None):
         super().__init__(parent, title=_("Mi perfil de Telegram"), size=(480, 440),
                          style=wx.DEFAULT_DIALOG_STYLE, name=_("Diálogo de perfil de Telegram"))
         self.account_id = account_id
-        self.perfil = perfil
+        if perfil is None:
+            from app.services.telegram.telegram_service import telegram_service
+            try:
+                perfil = telegram_service.obtener_mi_perfil(account_id)
+            except Exception:
+                perfil = {}
+        self.perfil = perfil or {}
         self._init_ui()
         self.CenterOnParent()
 
