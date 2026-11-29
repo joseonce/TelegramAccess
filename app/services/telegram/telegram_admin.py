@@ -3,6 +3,7 @@
 
 Mixin de TelegramService (parte de la refactorización modular).
 """
+import os
 from app.services.telegram.telegram_common import (
     asyncio, Optional, db, get_data_path, log, TelegramError)
 from app.core.event_bus import event_bus
@@ -11,6 +12,7 @@ from app.core.event_bus import event_bus
 def _asegurar_recordstream_parcheado():
     """Garantiza que PyTgCalls utilice la ruta absoluta de ffmpeg.exe al grabar audio."""
     try:
+        import os
         from pytgcalls.types.stream.record_stream import RecordStream
         from ntgcalls import MediaSource
         from app.core.paths import get_ffmpeg_path
