@@ -245,6 +245,7 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         # columnas tiene y en qué orden (el lector anuncia la fila por columnas).
         self._construir_columnas_msgs()
         self.lista_msgs.Bind(wx.EVT_CONTEXT_MENU, self._on_context_menu)
+        self.lista_msgs.Bind(wx.EVT_LIST_ITEM_RIGHT_CLICK, self._on_context_menu)
         self.lista_msgs.Bind(wx.EVT_KEY_DOWN, self._on_msg_key)
         self.lista_msgs.Bind(wx.EVT_LIST_ITEM_SELECTED, self._on_msg_selected)
         self.lista_msgs.Bind(wx.EVT_LIST_ITEM_ACTIVATED, self._on_msg_activado)
@@ -345,6 +346,9 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         """Atajos multimedia directos dentro de la ventana de conversación."""
         code = event.GetKeyCode()
         mods = event.GetModifiers()
+        if mods == wx.MOD_CONTROL and code in (ord('M'), ord('m')):
+            self._on_context_menu(None)
+            return
         if mods == wx.MOD_NONE:
             from app.services.media_player.player_service import player_service
             if code == wx.WXK_F1:

@@ -173,6 +173,11 @@ class _ConvMensajesMixin:
                 player_service.subir_volumen()
                 return
 
+        if mods == wx.MOD_CONTROL and code in (ord('M'), ord('m')):
+            # Ctrl+M: abrir directamente el menú del mensaje seleccionado o más reciente
+            self._on_context_menu(None)
+            return
+
         if code in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and mods == wx.MOD_CONTROL:
             self._on_enviar(None)
         elif code == wx.WXK_SPACE and mods == wx.MOD_CONTROL and self.chat_type in ("group", "supergroup"):
@@ -186,6 +191,11 @@ class _ConvMensajesMixin:
         elif code == wx.WXK_ESCAPE:
             # Escape: regresa el foco a la lista de mensajes
             self.lista_msgs.SetFocus()
+            idx = self._indice_msg_actual()
+            if 0 <= idx < self.lista_msgs.GetItemCount():
+                self.lista_msgs.Focus(idx)
+                self.lista_msgs.Select(idx)
+                self.lista_msgs.EnsureVisible(idx)
         else:
             event.Skip()
 
@@ -357,6 +367,7 @@ class _ConvMensajesMixin:
             self.lista_msgs.Focus(objetivo)
             self.lista_msgs.Select(objetivo)
             self.lista_msgs.EnsureVisible(objetivo)
+            self.lista_msgs.SetFocus()
             if no_leidos > 0:
                 speak(_("{0} mensajes sin leer. Te dejo en el primero.").format(no_leidos), interrupt=False)
 
@@ -498,6 +509,10 @@ class _ConvMensajesMixin:
         """Reproduce un sonido identificativo según el tipo de multimedia del mensaje y MARCA como
         leídos los mensajes por los que vas pasando (hasta el enfocado)."""
         idx = event.GetIndex()
+        try:
+            self.lista_msgs.Focus(idx)
+        except Exception:
+            pass
         if 0 <= idx < len(self.msg_rows):
             from .main_frame import evento_sonido_media
             from app.core.event_bus import event_bus
@@ -507,6 +522,22 @@ class _ConvMensajesMixin:
             if config.get("telegram", "mark_read_on_focus", True):
                 self._marcar_leido_hasta_idx(idx)
         event.Skip()
+
+    def _indice_msg_actual(self):
+        """Devuelve el índice del mensaje enfocado o seleccionado actualmente en la lista."""
+        idx = wx.NOT_FOUND
+        try:
+            idx = self.lista_msgs.GetFocusedItem()
+        except Exception:
+            idx = wx.NOT_FOUND
+        if idx == wx.NOT_FOUND or idx < 0:
+            try:
+                idx = self.lista_msgs.GetFirstSelected()
+            except Exception:
+                idx = wx.NOT_FOUND
+        if (idx == wx.NOT_FOUND or idx < 0) and self.msg_rows:
+            idx = len(self.msg_rows) - 1
+        return idx
 
     def _marcar_leido_hasta_idx(self, idx):
         """Al pasar el foco por un mensaje (índice `idx`), marca como leídos todos los de id menor o
@@ -633,14 +664,21 @@ class _ConvMensajesMixin:
                 player_service.avanzar(30.0)
                 return
 
+        # Menú contextual del mensaje (tecla Aplicaciones, Shift+F10 o Ctrl+M)
+        if (code in (wx.WXK_MENU, wx.WXK_WINDOWS_MENU) and mods == wx.MOD_NONE) or \
+           (code == wx.WXK_F10 and (mods == wx.MOD_SHIFT or event.ShiftDown())) or \
+           (mods == wx.MOD_CONTROL and code in (ord('M'), ord('m'))):
+            self._on_context_menu(None)
+            return
+
         if code == wx.WXK_SPACE and mods == wx.MOD_CONTROL:
-            self._alternar_marca_compartir(self.lista_msgs.GetFocusedItem())
+            self._alternar_marca_compartir(self._indice_msg_actual())
             return
         if mods == (wx.MOD_CONTROL | wx.MOD_SHIFT) and code == ord('C'):
             self._on_compartir()
             return
         if code == wx.WXK_SPACE and mods == wx.MOD_NONE:
-            idx = self.lista_msgs.GetFocusedItem()
+            idx = self._indice_msg_actual()
             if 0 <= idx < len(self.msg_rows):
                 meta = self.msg_rows[idx]
                 # Prioridad: los botones de un bot se abren con Espacio (lo más habitual en mensajes
@@ -652,7 +690,7 @@ class _ConvMensajesMixin:
                     self._reproducir_o_pausar_audio(idx)
                     return
         elif mods == wx.MOD_CONTROL and code == ord('I'):
-            idx = self.lista_msgs.GetFocusedItem()
+            idx = self._indice_msg_actual()
             if 0 <= idx < len(self.msg_rows):
                 meta = self.msg_rows[idx]
                 if meta.get("media_type") == "photo":
@@ -661,7 +699,7 @@ class _ConvMensajesMixin:
                     notificar(_("Este mensaje no contiene una imagen."))
                 return
         elif mods == wx.MOD_CONTROL and code == ord('T'):
-            idx = self.lista_msgs.GetFocusedItem()
+            idx = self._indice_msg_actual()
             if 0 <= idx < len(self.msg_rows):
                 meta = self.msg_rows[idx]
                 if meta.get("text"):
@@ -670,7 +708,7 @@ class _ConvMensajesMixin:
                     notificar(_("Este mensaje no contiene texto para traducir."))
                 return
         elif mods == wx.MOD_CONTROL and code == ord('C'):
-            idx = self.lista_msgs.GetFocusedItem()
+            idx = self._indice_msg_actual()
             if 0 <= idx < len(self.msg_rows):
                 meta = self.msg_rows[idx]
                 if (meta.get("text") or "").strip():
@@ -681,7 +719,7 @@ class _ConvMensajesMixin:
         elif mods == (wx.MOD_CONTROL | wx.MOD_SHIFT) and code == ord('D'):
             # Ver descripción de la multimedia (Telegram no tiene texto alternativo como
             # Mastodon/Bluesky; se muestra el pie/descripción del mensaje multimedia).
-            idx = self.lista_msgs.GetFocusedItem()
+            idx = self._indice_msg_actual()
             if 0 <= idx < len(self.msg_rows):
                 meta = self.msg_rows[idx]
                 if not meta.get("media_type"):
@@ -843,15 +881,43 @@ class _ConvMensajesMixin:
         self._reproducir_o_pausar_audio(sig, encadenado=True)
 
     # --- ACCIONES SOBRE MENSAJES (menú contextual) ---
-    def _on_context_menu(self, event):
-        idx = self.lista_msgs.GetFocusedItem()
+    def _on_context_menu(self, event=None):
+        # 1. Determinar el índice del mensaje objetivo
+        idx = wx.NOT_FOUND
+        if event is not None and hasattr(event, "GetIndex"):
+            try:
+                idx = event.GetIndex()
+            except Exception:
+                idx = wx.NOT_FOUND
+        if idx == wx.NOT_FOUND or idx < 0:
+            idx = self._indice_msg_actual()
         if idx < 0 or idx >= len(self.msg_rows):
+            speak(_("No hay mensajes en este chat."), interrupt=True)
             return
+
+        try:
+            self.lista_msgs.Focus(idx)
+            self.lista_msgs.Select(idx)
+            self.lista_msgs.EnsureVisible(idx)
+        except Exception:
+            pass
+
         meta = self.msg_rows[idx]
-        # La marca de "mensajes no leídos" no es un mensaje: no tiene acciones.
+        # La marca de "mensajes no leídos" no es un mensaje: si el foco está encima,
+        # pasar al siguiente mensaje de la lista para ofrecer sus acciones directamente.
         if meta.get("_separador"):
-            speak(_("Marca de mensajes no leídos."), interrupt=True)
-            return
+            if idx + 1 < len(self.msg_rows):
+                idx = idx + 1
+                meta = self.msg_rows[idx]
+                try:
+                    self.lista_msgs.Focus(idx)
+                    self.lista_msgs.Select(idx)
+                    self.lista_msgs.EnsureVisible(idx)
+                except Exception:
+                    pass
+            else:
+                speak(_("Marca de mensajes no leídos."), interrupt=True)
+                return
         menu = wx.Menu()
 
         item_ver = menu.Append(wx.ID_ANY, _("Ver mensaje..."))
@@ -1016,7 +1082,24 @@ class _ConvMensajesMixin:
                     item_stream = menu.Append(wx.ID_ANY, _("Reproducir en streaming (sin descargar)"))
                     self.Bind(wx.EVT_MENU, lambda e, m=meta: self._on_reproducir_streaming(m), item_stream)
 
-        self.PopupMenu(menu)
+        # Posición del menú emergente: si proviene de ratón, coordenadas en cliente;
+        # si proviene de teclado, centrado sobre el elemento enfocado.
+        pos = wx.DefaultPosition
+        if event is not None:
+            if hasattr(event, "GetPoint"):
+                pos = event.GetPoint()
+            elif hasattr(event, "GetPosition"):
+                p = event.GetPosition()
+                if p != wx.DefaultPosition and p != (-1, -1):
+                    pos = self.lista_msgs.ScreenToClient(p)
+        if pos == wx.DefaultPosition or pos == (-1, -1):
+            try:
+                rect = self.lista_msgs.GetItemRect(idx)
+                pos = wx.Point(max(5, rect.x + 20), max(5, rect.y + 10))
+            except Exception:
+                pos = wx.DefaultPosition
+
+        self.lista_msgs.PopupMenu(menu, pos)
         menu.Destroy()
 
     def _abrir_archivo(self, ruta):

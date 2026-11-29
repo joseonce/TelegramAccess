@@ -123,6 +123,7 @@ class TelegramMensajeDialog(wx.Dialog):
         self.lista_resp.InsertColumn(2, _("Adjunto"), width=140)
         self.lista_resp.Bind(wx.EVT_LIST_ITEM_ACTIVATED, self._on_resp_activada)
         self.lista_resp.Bind(wx.EVT_CONTEXT_MENU, self._on_resp_menu)
+        self.lista_resp.Bind(wx.EVT_LIST_ITEM_RIGHT_CLICK, self._on_resp_menu)
         s.Add(self.lista_resp, 1, wx.EXPAND | wx.ALL, 6)
         panel.SetSizer(s)
         return panel
@@ -395,8 +396,23 @@ class TelegramMensajeDialog(wx.Dialog):
             dlg.ShowModal()
             dlg.Destroy()
 
-    def _on_resp_menu(self, event):
-        idx = self.lista_resp.GetFocusedItem()
+    def _on_resp_menu(self, event=None):
+        idx = wx.NOT_FOUND
+        if event is not None and hasattr(event, "GetIndex"):
+            try:
+                idx = event.GetIndex()
+            except Exception:
+                idx = wx.NOT_FOUND
+        if idx == wx.NOT_FOUND or idx < 0:
+            try:
+                idx = self.lista_resp.GetFocusedItem()
+            except Exception:
+                idx = wx.NOT_FOUND
+        if idx == wx.NOT_FOUND or idx < 0:
+            try:
+                idx = self.lista_resp.GetFirstSelected()
+            except Exception:
+                idx = wx.NOT_FOUND
         if not (0 <= idx < len(self._respuestas)):
             return
         meta = self._respuestas[idx]
