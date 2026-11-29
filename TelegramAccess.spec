@@ -23,6 +23,7 @@ packages_to_collect = [
     'ntgcalls',
     'pytgcalls',
     'py_tgcalls',
+    'numpy',
 ]
 
 datas = []

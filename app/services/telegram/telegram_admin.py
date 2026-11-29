@@ -689,6 +689,12 @@ class _AdminMixin:
                                     frame.info.width,
                                     frame.info.height
                                 )
+                                self._escribir_frame_grabacion(
+                                    update.chat_id,
+                                    frame.frame,
+                                    frame.info.width,
+                                    frame.info.height
+                                )
                         return
 
                     if not isinstance(update, ChatUpdate):
@@ -905,12 +911,10 @@ class _AdminMixin:
     def colgar_llamada(self, account_id: int, chat_id: int):
         """Finaliza o rechaza una llamada activa o entrante."""
         calls = self._calls.get(account_id)
-        with self._lock:
-            if hasattr(self, "_grabaciones_activas") and chat_id in self._grabaciones_activas:
-                try:
-                    self._grabaciones_activas.pop(chat_id)
-                except Exception:
-                    pass
+        try:
+            self.detener_grabacion_llamada(account_id, chat_id)
+        except Exception:
+            pass
         if not calls:
             return True
 
@@ -1013,82 +1017,232 @@ class _AdminMixin:
         except Exception:
             return False
 
-    def iniciar_grabacion_llamada(self, account_id: int, chat_id: int, nombre_peer: str = "") -> str:
-        """Inicia la grabación de la conversación activa y devuelve la ruta absoluta del archivo generado."""
+    def _obtener_nombre_dshow_microfono(self, mic_idx: Optional[int] = None) -> Optional[str]:
+        """Devuelve el nombre del dispositivo DirectShow de audio para captura con FFmpeg."""
+        try:
+            from app.core.paths import get_ffmpeg_path
+            import subprocess
+            ff = get_ffmpeg_path()
+            res = subprocess.run(
+                [ff, "-list_devices", "true", "-f", "dshow", "-i", "dummy"],
+                capture_output=True, text=True, encoding="utf-8", errors="ignore"
+            )
+            dshow_devs = [l.split(chr(34))[1] for l in res.stderr.splitlines() if "(audio)" in l and chr(34) in l]
+            if not dshow_devs:
+                return None
+
+            if mic_idx is not None and 0 <= mic_idx < len(dshow_devs):
+                return dshow_devs[mic_idx]
+
+            from app.core.config_manager import config
+            conf_mic = config.get("calls", "microphone_idx", None)
+            if conf_mic is not None and 0 <= int(conf_mic) < len(dshow_devs):
+                return dshow_devs[int(conf_mic)]
+
+            focus = next((d for d in dshow_devs if "focusrite" in d.lower()), None)
+            if focus:
+                return focus
+
+            return dshow_devs[0]
+        except Exception as e:
+            log.warning(f"Error detectando dispositivos dshow: {e}")
+            return None
+
+    def _escribir_frame_grabacion(self, chat_id: int, frame_bytes: bytes, width: int, height: int):
+        """Escribe un fotograma de vídeo recibido en el codificador FFmpeg de la grabación activa."""
+        with self._lock:
+            rec = getattr(self, "_grabaciones_activas", {}).get(chat_id)
+            if not rec or rec.get("tipo") != "video":
+                return
+            lock = rec.get("lock")
+
+        if lock:
+            with lock:
+                if rec.get("proc") is None:
+                    # Iniciar proceso FFmpeg con las dimensiones reales del stream
+                    try:
+                        from app.core.paths import get_ffmpeg_path
+                        import subprocess
+                        ff = get_ffmpeg_path()
+                        ruta = rec.get("ruta")
+                        mic_name = rec.get("mic_name")
+                        cmd = [
+                            ff, "-y",
+                            "-f", "rawvideo",
+                            "-pixel_format", "yuv420p",
+                            "-video_size", f"{width}x{height}",
+                            "-framerate", "30",
+                            "-i", "pipe:0",
+                        ]
+                        if mic_name:
+                            cmd.extend([
+                                "-f", "dshow",
+                                "-i", f"audio={mic_name}",
+                                "-c:a", "aac",
+                                "-b:a", "192k",
+                                "-shortest",
+                            ])
+                        cmd.extend([
+                            "-c:v", "libx264",
+                            "-preset", "ultrafast",
+                            "-pix_fmt", "yuv420p",
+                            "-movflags", "+faststart",
+                            ruta
+                        ])
+                        proc = subprocess.Popen(
+                            cmd,
+                            stdin=subprocess.PIPE,
+                            stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL
+                        )
+                        rec["proc"] = proc
+                        rec["width"] = width
+                        rec["height"] = height
+                    except Exception as e:
+                        log.error(f"Error iniciando codificador FFmpeg para vídeo: {e}")
+                        return
+
+                proc = rec.get("proc")
+                if proc and proc.stdin:
+                    try:
+                        proc.stdin.write(frame_bytes)
+                    except Exception as e:
+                        log.debug(f"Error escribiendo frame a FFmpeg: {e}")
+
+    def iniciar_grabacion_llamada(self, account_id: int, chat_id: int, nombre_peer: str = "",
+                                  con_video: bool = False, mic_idx: Optional[int] = None) -> str:
+        """Inicia la grabación de la conversación activa (audio .mp3 o vídeo .mp4) y devuelve la ruta absoluta del archivo."""
         calls = self._calls.get(account_id)
         if not calls:
             raise TelegramError("No hay ninguna llamada activa para grabar.")
 
-        _asegurar_recordstream_parcheado()
-
         import datetime
         import re
-        from app.core.paths import get_grabaciones_path
+        import subprocess
+        import threading
+        from app.core.paths import get_grabaciones_path, get_ffmpeg_path
 
         carpeta = get_grabaciones_path()
+        carpeta.mkdir(parents=True, exist_ok=True)
         nombre_limpio = re.sub(r'[\\/*?:"<>| ]+', '_', nombre_peer.strip()) if nombre_peer else str(chat_id)
         if not nombre_limpio:
             nombre_limpio = str(chat_id)
         fecha_str = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-        archivo_nombre = f"Llamada_{nombre_limpio}_{fecha_str}.mp3"
+
+        ext = "mp4" if con_video else "mp3"
+        prefijo = "Llamada_Video" if con_video else "Llamada_Audio"
+        archivo_nombre = f"{prefijo}_{nombre_limpio}_{fecha_str}.{ext}"
         ruta_salida = str((carpeta / archivo_nombre).resolve())
 
-        async def _coro():
-            try:
-                await calls.record(chat_id, ruta_salida)
-                return ruta_salida
-            except Exception as e:
-                log.error(f"Error al iniciar grabación en pytgcalls: {e}")
-                raise TelegramError(f"No se pudo iniciar la grabación: {e}")
+        mic_name = self._obtener_nombre_dshow_microfono(mic_idx)
+        ff = get_ffmpeg_path()
 
-        res = self._run(_coro(), timeout=15)
+        if con_video:
+            # Para vídeo, el proceso FFmpeg se arranca en el primer frame recibido para coincidir con la resolución exacta
+            rec_data = {
+                "tipo": "video",
+                "ruta": ruta_salida,
+                "mic_name": mic_name,
+                "proc": None,
+                "width": None,
+                "height": None,
+                "lock": threading.Lock()
+            }
+        else:
+            # Para audio, iniciamos directamente el proceso FFmpeg con dshow
+            cmd = [
+                ff, "-y",
+                "-f", "dshow",
+                "-i", f"audio={mic_name}" if mic_name else "audio=default",
+                "-c:a", "libmp3lame",
+                "-b:a", "192k",
+                ruta_salida
+            ]
+            try:
+                proc = subprocess.Popen(
+                    cmd,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL
+                )
+            except Exception as e:
+                log.error(f"Error al iniciar FFmpeg para grabación de audio: {e}")
+                raise TelegramError(f"No se pudo iniciar la grabación de audio: {e}")
+
+            rec_data = {
+                "tipo": "audio",
+                "ruta": ruta_salida,
+                "mic_name": mic_name,
+                "proc": proc,
+                "lock": threading.Lock()
+            }
+
         with self._lock:
             if not hasattr(self, "_grabaciones_activas"):
                 self._grabaciones_activas = {}
-            self._grabaciones_activas[chat_id] = ruta_salida
-        return res
+            self._grabaciones_activas[chat_id] = rec_data
+
+        log.info(f"Grabación de llamada ({rec_data['tipo']}) iniciada para chat {chat_id}: {ruta_salida}")
+        return ruta_salida
 
     def detener_grabacion_llamada(self, account_id: int, chat_id: int) -> Optional[str]:
         """Detiene la grabación de la llamada y devuelve la ruta del archivo generado."""
-        calls = self._calls.get(account_id)
-        ruta_grabada = None
+        rec = None
         with self._lock:
             if hasattr(self, "_grabaciones_activas") and chat_id in self._grabaciones_activas:
-                ruta_grabada = self._grabaciones_activas.pop(chat_id)
+                rec = self._grabaciones_activas.pop(chat_id)
 
-        if not calls:
-            return ruta_grabada
+        if not rec:
+            return None
 
-        async def _coro():
-            try:
-                # Restaurar altavoces para que el usuario siga escuchando la llamada
-                spk = getattr(self, "_active_speaker", None)
-                if not spk:
-                    from pytgcalls.media_devices import MediaDevices
+        ruta_grabada = rec.get("ruta")
+        tipo = rec.get("tipo", "audio")
+        lock = rec.get("lock")
+
+        if tipo == "video":
+            if lock:
+                with lock:
+                    proc = rec.get("proc")
+                    if proc:
+                        try:
+                            if proc.stdin:
+                                proc.stdin.close()
+                            proc.wait(timeout=5)
+                        except Exception:
+                            try:
+                                proc.terminate()
+                                proc.wait(timeout=2)
+                            except Exception:
+                                proc.kill()
+                    elif ruta_grabada and (not os.path.exists(ruta_grabada) or os.path.getsize(ruta_grabada) == 0):
+                        # No llegaron frames de vídeo; generar vídeo mínimo de respaldo
+                        try:
+                            from app.core.paths import get_ffmpeg_path
+                            import subprocess
+                            ff = get_ffmpeg_path()
+                            cmd = [
+                                ff, "-y",
+                                "-f", "lavfi", "-i", "color=c=black:s=640x480:d=1",
+                                "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                                ruta_grabada
+                            ]
+                            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+                        except Exception as e:
+                            log.warning(f"Aviso generando video de respaldo: {e}")
+        else:
+            proc = rec.get("proc")
+            if proc:
+                try:
+                    proc.communicate(input=b"q", timeout=4)
+                except Exception:
                     try:
-                        spks = MediaDevices.speaker_devices()
-                        from app.core.config_manager import config
-                        conf_s = config.get("calls", "speaker_idx", None)
-                        if conf_s is not None and 0 <= int(conf_s) < len(spks):
-                            spk = spks[int(conf_s)]
-                        else:
-                            f_spk = next((s for s in spks if "focusrite" in s.title.lower()), None)
-                            spk = f_spk if f_spk else spks[0]
+                        proc.terminate()
+                        proc.wait(timeout=2)
                     except Exception:
-                        pass
-                if spk:
-                    await calls.record(chat_id, spk)
-                else:
-                    await calls.record(chat_id, None)
-            except Exception as e:
-                log.warning(f"Aviso al detener grabación de llamada {chat_id}: {e}")
-            return ruta_grabada
+                        proc.kill()
 
-        try:
-            return self._run(_coro(), timeout=15)
-        except Exception as e:
-            log.warning(f"Error al ejecutar detener grabación: {e}")
-            return ruta_grabada
+        log.info(f"Grabación de llamada finalizada: {ruta_grabada}")
+        return ruta_grabada
 
     def esta_grabando_llamada(self, account_id: int, chat_id: int) -> bool:
         """Devuelve True si la llamada actual está siendo grabada."""

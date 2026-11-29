@@ -236,6 +236,20 @@ class TelegramCallDialog(wx.Dialog):
         self.speaker_idx: Optional[int] = int(conf_s) if conf_s is not None else None
         self.cam_idx: Optional[int] = int(conf_c) if conf_c is not None else None
 
+        if self.mic_idx is None:
+            mics = telegram_service.obtener_dispositivos_audio()
+            if mics:
+                f_idx = next((i for i, m in enumerate(mics) if "focusrite" in m.get("title", "").lower()), None)
+                if f_idx is not None:
+                    self.mic_idx = f_idx
+
+        if self.speaker_idx is None:
+            spks = telegram_service.obtener_dispositivos_altavoces()
+            if spks:
+                f_s_idx = next((i for i, s in enumerate(spks) if "focusrite" in s.get("title", "").lower()), None)
+                if f_s_idx is not None:
+                    self.speaker_idx = f_s_idx
+
         self.silenciado = False
         self.grabando = False
         self.ruta_grabacion = None
@@ -526,10 +540,12 @@ class TelegramCallDialog(wx.Dialog):
             return
         if not self.grabando:
             self.btn_grabar.Disable()
-            speak(_("Iniciando grabación de llamada..."), interrupt=True)
+            tipo_fmt = _("vídeo (.mp4)") if self.con_video else _("audio (.mp3)")
+            speak(_("Iniciando grabación de llamada de {0}...").format(tipo_fmt), interrupt=True)
             def _bg(ctx):
                 return telegram_service.iniciar_grabacion_llamada(
-                    self.account_id, self.chat_id, self.peer_name
+                    self.account_id, self.chat_id, self.peer_name,
+                    con_video=self.con_video, mic_idx=self.mic_idx
                 )
             def _finish(res, err):
                 self.btn_grabar.Enable()
@@ -541,7 +557,8 @@ class TelegramCallDialog(wx.Dialog):
                 self.ruta_grabacion = res
                 self.btn_grabar.SetLabel(_("&Detener grabación (Alt+G)"))
                 self.lbl_estado.SetLabel(_("En llamada (Grabando conversación...)"))
-                speak(_("Grabación iniciada."), interrupt=True)
+                tipo_fmt = _("vídeo (.mp4)") if self.con_video else _("audio (.mp3)")
+                speak(_("Grabación de {0} iniciada.").format(tipo_fmt), interrupt=True)
                 notificar(_("Grabando llamada en: {0}").format(os.path.basename(res)))
             task_manager.start_task(_bg, callback=_finish, pass_context=True)
         else:
@@ -558,7 +575,7 @@ class TelegramCallDialog(wx.Dialog):
                     notificar(_("Error al detener grabación: {0}").format(err))
                 else:
                     nom = os.path.basename(self.ruta_grabacion or '')
-                    if self.ruta_grabacion and os.path.exists(self.ruta_grabacion) and os.path.getsize(self.ruta_grabacion) > 200:
+                    if self.ruta_grabacion and os.path.exists(self.ruta_grabacion) and os.path.getsize(self.ruta_grabacion) > 500:
                         speak(_("Grabación guardada: {0}").format(nom), interrupt=True)
                         notificar(_("Grabación guardada: {0}").format(nom))
                     else:
@@ -596,7 +613,7 @@ class TelegramCallDialog(wx.Dialog):
             return True
 
         def _finish(res, err):
-            if self.ruta_grabacion and os.path.exists(self.ruta_grabacion) and os.path.getsize(self.ruta_grabacion) > 200:
+            if self.ruta_grabacion and os.path.exists(self.ruta_grabacion) and os.path.getsize(self.ruta_grabacion) > 500:
                 nom = os.path.basename(self.ruta_grabacion)
                 speak(_("Llamada finalizada. Grabación guardada: {0}").format(nom), interrupt=True)
             else:

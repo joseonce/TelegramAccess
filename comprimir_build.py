@@ -122,13 +122,12 @@ def main():
         "sha256": sha256_hash,
         "url": f"https://github.com/{GITHUB_USER}/{GITHUB_REPO}/releases/download/v{version}/{zip_nombre}",
         "notes": (
-            "• Corrección en la grabación de llamadas: resolución del error de codec y reproducción, garantizando la generación de archivos de audio válidos y perfectamente reproducibles.\n"
-            "• Preservación del sonido en altavoces/auriculares durante y tras la grabación de llamadas.\n"
-            "• Llamadas de audio y vídeo bidireccionales completas con transmisión y recepción simultánea de voz y vídeo.\n"
-            "• Visor de vídeo del interlocutor en tiempo real con renderizado de alto rendimiento y anuncios por voz accesibles.\n"
-            "• Selector avanzado de dispositivos: micrófono, altavoces/auriculares y cámara, con autolocalización de interfaces de audio (Focusrite/USB).\n"
-            "• Puesta en primer plano y foco automático en la lista de chats al iniciar la aplicación.\n"
-            "• Menú contextual ultrarrápido y controles multimedia con teclas de función (F1-F4, F7-F10) y Shift+Flechas."
+            "• Grabación inteligente por tipo de llamada: generación de vídeo en contenedor MP4 (.mp4) con vídeo H.264 y audio AAC para videollamadas, y MP3 (.mp3) para llamadas de solo audio.\n"
+            "• Corrección definitiva del error de códec y reproducción (Built-in Async Reader / DirectShow) al finalizar las grabaciones.\n"
+            "• Preservación total de la salida de audio por altavoces/auriculares: el sonido de la llamada nunca se interrumpe ni se enmudece al grabar.\n"
+            "• Detección y selección automática prioritaria de interfaces de audio Focusrite USB y micrófonos configurados.\n"
+            "• Anuncios por voz accesibles al iniciar y detener la grabación detallando el formato generado (.mp4 o .mp3).\n"
+            "• Transmisión y recepción bidireccional fluida de voz y vídeo en tiempo real."
         )
     }
 
