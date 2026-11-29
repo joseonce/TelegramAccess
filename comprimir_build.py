@@ -122,11 +122,12 @@ def main():
         "sha256": sha256_hash,
         "url": f"https://github.com/{GITHUB_USER}/{GITHUB_REPO}/releases/download/v{version}/{zip_nombre}",
         "notes": (
-            "• Agregadas llamadas de audio y vídeo y la posibilidad de grabar las mismas.\n"
-            "• Activación automática en primer plano y foco en la lista de chats al iniciar.\n"
-            "• Reducción del volumen del sonido de espera durante las actualizaciones.\n"
-            "• Menú contextual optimizado con respuesta instantánea (< 1ms).\n"
-            "• Controles de reproducción multimedia con teclas de función (F1-F4, F7-F10) y Shift+Flechas."
+            "• Llamadas de audio y vídeo bidireccionales completas con transmisión y recepción simultánea de voz y vídeo.\n"
+            "• Visor de vídeo del interlocutor en tiempo real con renderizado de alto rendimiento y anuncios por voz accesibles.\n"
+            "• Selector avanzado de dispositivos: micrófono, altavoces/auriculares y cámara, con autolocalización de interfaces de audio (Focusrite/USB).\n"
+            "• Grabación integrada de llamadas y videollamadas con acceso directo a la carpeta de grabaciones.\n"
+            "• Puesta en primer plano y foco automático en la lista de chats al iniciar la aplicación.\n"
+            "• Menú contextual ultrarrápido y controles multimedia con teclas de función (F1-F4, F7-F10) y Shift+Flechas."
         )
     }
 

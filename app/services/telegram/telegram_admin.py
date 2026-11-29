@@ -632,15 +632,33 @@ class _AdminMixin:
 
     # --- LLAMADAS Y CHATS DE VOZ/VÍDEO (PyTgCalls) ---
     def _configurar_manejador_llamadas(self, calls, account_id: int):
-        """Configura el manejador de eventos de PyTgCalls para llamadas entrantes y finalizaciones."""
+        """Configura el manejador de eventos de PyTgCalls para llamadas entrantes, finalizaciones y vídeo."""
         try:
-            from pytgcalls.types import ChatUpdate
+            from pytgcalls.types import ChatUpdate, StreamFrames, Device, Direction
 
             @calls.on_update()
             async def _on_call_update(*args):
                 try:
                     update = args[-1] if args else None
-                    if not update or not isinstance(update, ChatUpdate):
+                    if not update:
+                        return
+
+                    # Procesar frames de vídeo entrante del interlocutor
+                    if isinstance(update, StreamFrames):
+                        if update.direction == Direction.INCOMING and update.device == Device.CAMERA:
+                            if update.frames:
+                                frame = update.frames[-1]
+                                event_bus.emit(
+                                    "telegram_call_frame",
+                                    account_id,
+                                    update.chat_id,
+                                    frame.frame,
+                                    frame.info.width,
+                                    frame.info.height
+                                )
+                        return
+
+                    if not isinstance(update, ChatUpdate):
                         return
                     chat_id = getattr(update, "chat_id", None)
                     status = getattr(update, "status", None)
@@ -702,6 +720,24 @@ class _AdminMixin:
             log.warning(f"Error en consulta de audio: {e}")
             return []
 
+    def obtener_dispositivos_altavoces(self):
+        """Devuelve lista de altavoces/auriculares detectados por el sistema."""
+        import concurrent.futures
+        def _query():
+            try:
+                from pytgcalls.media_devices import MediaDevices
+                spks = MediaDevices.speaker_devices()
+                return [{"index": i, "title": s.title} for i, s in enumerate(spks)]
+            except Exception as e:
+                log.warning(f"Error enumerando altavoces: {e}")
+                return []
+        try:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex:
+                return ex.submit(_query).result(timeout=10)
+        except Exception as e:
+            log.warning(f"Error en consulta de altavoces: {e}")
+            return []
+
     def obtener_dispositivos_camara(self):
         """Devuelve lista de cámaras detectadas por el sistema (ejecutado en worker thread para evitar conflicto COM STA)."""
         import concurrent.futures
@@ -721,8 +757,9 @@ class _AdminMixin:
             return []
 
     def iniciar_llamada(self, account_id: int, chat_id: int, con_video: bool = False,
-                        mic_idx: Optional[int] = None, cam_idx: Optional[int] = None):
-        """Inicia una llamada privada 1-a-1 o se une/inicia un chat de voz con audio o vídeo."""
+                        mic_idx: Optional[int] = None, cam_idx: Optional[int] = None,
+                        speaker_idx: Optional[int] = None):
+        """Inicia una llamada privada 1-a-1 o se une/inicia un chat de voz con audio y vídeo bidireccional."""
         calls = self._obtener_calls(account_id)
 
         async def _coro():
@@ -730,9 +767,14 @@ class _AdminMixin:
             from pytgcalls.types import MediaStream, AudioQuality, VideoQuality, CallConfig, GroupCallConfig
 
             mics = []
+            speakers = []
             cams = []
             try:
                 mics = MediaDevices.microphone_devices()
+            except Exception:
+                pass
+            try:
+                speakers = MediaDevices.speaker_devices()
             except Exception:
                 pass
             try:
@@ -740,20 +782,49 @@ class _AdminMixin:
             except Exception:
                 pass
 
+            # 1. Selección de micrófono
             mic = None
             if mics:
                 if mic_idx is not None and 0 <= mic_idx < len(mics):
                     mic = mics[mic_idx]
                 else:
-                    mic = mics[0]
+                    from app.core.config_manager import config
+                    conf_mic = config.get("calls", "microphone_idx", None)
+                    if conf_mic is not None and 0 <= int(conf_mic) < len(mics):
+                        mic = mics[int(conf_mic)]
+                    else:
+                        # Buscar si hay tarjeta Focusrite o predeterminado
+                        focusrite_mic = next((m for m in mics if "focusrite" in m.title.lower()), None)
+                        mic = focusrite_mic if focusrite_mic else mics[0]
 
+            # 2. Selección de altavoces / auriculares (salida)
+            speaker = None
+            if speakers:
+                if speaker_idx is not None and 0 <= speaker_idx < len(speakers):
+                    speaker = speakers[speaker_idx]
+                else:
+                    from app.core.config_manager import config
+                    conf_spk = config.get("calls", "speaker_idx", None)
+                    if conf_spk is not None and 0 <= int(conf_spk) < len(speakers):
+                        speaker = speakers[int(conf_spk)]
+                    else:
+                        focusrite_spk = next((s for s in speakers if "focusrite" in s.title.lower()), None)
+                        speaker = focusrite_spk if focusrite_spk else speakers[0]
+
+            # 3. Selección de cámara
             cam = None
             if con_video and cams:
                 if cam_idx is not None and 0 <= cam_idx < len(cams):
                     cam = cams[cam_idx]
                 else:
-                    cam = cams[0]
+                    from app.core.config_manager import config
+                    conf_cam = config.get("calls", "camera_idx", None)
+                    if conf_cam is not None and 0 <= int(conf_cam) < len(cams):
+                        cam = cams[int(conf_cam)]
+                    else:
+                        cam = cams[0]
 
+            # 4. Construir stream de salida (micrófono + cámara opcional)
             if con_video and cam:
                 if mic:
                     stream = MediaStream(cam, audio_path=mic, video_parameters=VideoQuality.HD_720p)
@@ -765,27 +836,37 @@ class _AdminMixin:
                 stream = MediaStream(self._silencio_wav())
 
             is_group = (chat_id < 0)
-            config = GroupCallConfig() if is_group else CallConfig()
+            cfg = GroupCallConfig() if is_group else CallConfig()
 
             try:
-                await calls.play(chat_id, stream, config=config)
+                await calls.play(chat_id, stream, config=cfg)
             except Exception as e:
                 log.error(f"Error al iniciar llamada con pytgcalls: {e}")
                 raise TelegramError(f"No se pudo conectar la llamada: {e}")
+
+            # 5. Configurar salida de audio entrante hacia los altavoces elegidos
+            if speaker:
+                try:
+                    await calls.record(chat_id, speaker)
+                    log.info(f"Salida de audio de la llamada enrutada a: {speaker.title}")
+                except Exception as e:
+                    log.warning(f"Aviso al configurar altavoz en llamada: {e}")
 
             return {
                 "chat_id": chat_id,
                 "con_video": bool(con_video and cam),
                 "mic": mic.title if mic else "Predeterminado",
+                "speaker": speaker.title if speaker else "Predeterminado",
                 "cam": cam.title if cam else None,
             }
 
         return self._run(_coro(), timeout=60)
 
     def responder_llamada(self, account_id: int, chat_id: int, con_video: bool = False,
-                          mic_idx: Optional[int] = None, cam_idx: Optional[int] = None):
+                          mic_idx: Optional[int] = None, cam_idx: Optional[int] = None,
+                          speaker_idx: Optional[int] = None):
         """Responde a una llamada entrante."""
-        return self.iniciar_llamada(account_id, chat_id, con_video=con_video, mic_idx=mic_idx, cam_idx=cam_idx)
+        return self.iniciar_llamada(account_id, chat_id, con_video=con_video, mic_idx=mic_idx, cam_idx=cam_idx, speaker_idx=speaker_idx)
 
     def colgar_llamada(self, account_id: int, chat_id: int):
         """Finaliza o rechaza una llamada activa o entrante."""
@@ -828,8 +909,9 @@ class _AdminMixin:
         return self._run(_coro(), timeout=15)
 
     def alternar_camara(self, account_id: int, chat_id: int, encender: bool = True,
-                         mic_idx: Optional[int] = None, cam_idx: Optional[int] = None):
-        """Enciende o apaga la cámara durante una llamada activa."""
+                         mic_idx: Optional[int] = None, cam_idx: Optional[int] = None,
+                         speaker_idx: Optional[int] = None):
+        """Enciende o apaga la cámara o actualiza los dispositivos durante una llamada activa."""
         calls = self._calls.get(account_id)
         if not calls:
             raise TelegramError("No hay ninguna llamada activa.")
@@ -839,9 +921,14 @@ class _AdminMixin:
             from pytgcalls.types import MediaStream, AudioQuality, VideoQuality
 
             mics = []
+            speakers = []
             cams = []
             try:
                 mics = MediaDevices.microphone_devices()
+            except Exception:
+                pass
+            try:
+                speakers = MediaDevices.speaker_devices()
             except Exception:
                 pass
             try:
@@ -851,6 +938,7 @@ class _AdminMixin:
 
             mic = mics[mic_idx] if (mic_idx is not None and 0 <= mic_idx < len(mics)) else (mics[0] if mics else None)
             cam = cams[cam_idx] if (cam_idx is not None and 0 <= cam_idx < len(cams)) else (cams[0] if cams else None)
+            speaker = speakers[speaker_idx] if (speaker_idx is not None and 0 <= speaker_idx < len(speakers)) else (speakers[0] if speakers else None)
 
             if encender and cam:
                 if mic:
@@ -863,6 +951,11 @@ class _AdminMixin:
                 stream = MediaStream(self._silencio_wav())
 
             await calls.play(chat_id, stream)
+            if speaker:
+                try:
+                    await calls.record(chat_id, speaker)
+                except Exception:
+                    pass
             return bool(encender and cam)
 
         return self._run(_coro(), timeout=15)

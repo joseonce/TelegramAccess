@@ -10,24 +10,107 @@ import app.core.i18n
 import wx
 import os
 import logging
+import threading
 from typing import Optional
 
 from app.core.speech import speak, notificar
 from app.core.event_bus import event_bus
 from app.core.task_manager import task_manager
+from app.core.config_manager import config
 from app.services.telegram.telegram_service import telegram_service
 
 log = logging.getLogger(__name__)
 
 
-class TelegramDispositivosLlamadaDialog(wx.Dialog):
-    """Diálogo accesible para seleccionar el micrófono y la cámara activa."""
+class VideoPanel(wx.Panel):
+    """Panel accesible para mostrar el vídeo entrante del interlocutor en tiempo real."""
 
-    def __init__(self, parent, mic_idx: Optional[int] = 0, cam_idx: Optional[int] = 0):
+    def __init__(self, parent, size=(480, 270)):
+        super().__init__(parent, size=size, name=_("Visor de vídeo del interlocutor"))
+        self.SetBackgroundColour(wx.Colour(0, 0, 0))
+        self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
+        self._bmp: Optional[wx.Bitmap] = None
+        self._pending_paint = False
+
+        self.Bind(wx.EVT_PAINT, self._on_paint)
+        self.Bind(wx.EVT_ERASE_BACKGROUND, lambda evt: None)
+
+    def actualizar_frame(self, raw_bytes: bytes, width: int, height: int):
+        """Convierte el frame I420 YUV420p en RGB y actualiza el mapa de bits en el hilo de UI."""
+        try:
+            import numpy as np
+            y_size = width * height
+            uv_size = (width // 2) * (height // 2)
+            if len(raw_bytes) < y_size + 2 * uv_size:
+                return
+
+            y = np.frombuffer(raw_bytes, dtype=np.uint8, count=y_size, offset=0).reshape((height, width)).astype(np.int32)
+            u = np.frombuffer(raw_bytes, dtype=np.uint8, count=uv_size, offset=y_size).reshape((height // 2, width // 2))
+            v = np.frombuffer(raw_bytes, dtype=np.uint8, count=uv_size, offset=y_size + uv_size).reshape((height // 2, width // 2))
+
+            u_up = np.repeat(np.repeat(u, 2, axis=0), 2, axis=1).astype(np.int32) - 128
+            v_up = np.repeat(np.repeat(v, 2, axis=0), 2, axis=1).astype(np.int32) - 128
+
+            if u_up.shape[0] != height:
+                u_up = u_up[:height, :]
+                v_up = v_up[:height, :]
+            if u_up.shape[1] != width:
+                u_up = u_up[:, :width]
+                v_up = v_up[:, :width]
+
+            # Conversión fija entera BT.601
+            r = np.clip(y + ((359 * v_up) >> 8), 0, 255).astype(np.uint8)
+            g = np.clip(y - ((88 * u_up + 183 * v_up) >> 8), 0, 255).astype(np.uint8)
+            b = np.clip(y + ((454 * u_up) >> 8), 0, 255).astype(np.uint8)
+
+            rgb = np.dstack((r, g, b))
+            bmp = wx.Bitmap.FromBuffer(width, height, rgb.tobytes())
+            if bmp.IsOk():
+                self._bmp = bmp
+                self.Refresh(False)
+        except Exception as e:
+            log.debug(f"Error procesando frame de vídeo: {e}")
+
+    def _on_paint(self, event):
+        dc = wx.AutoBufferedPaintDC(self)
+        dc.SetBackground(wx.Brush(wx.Colour(0, 0, 0)))
+        dc.Clear()
+
+        if self._bmp and self._bmp.IsOk():
+            client_w, client_h = self.GetClientSize()
+            bmp_w = self._bmp.GetWidth()
+            bmp_h = self._bmp.GetHeight()
+
+            if bmp_w > 0 and bmp_h > 0 and client_w > 0 and client_h > 0:
+                scale = min(client_w / bmp_w, client_h / bmp_h)
+                dest_w = max(1, int(bmp_w * scale))
+                dest_h = max(1, int(bmp_h * scale))
+                dest_x = (client_w - dest_w) // 2
+                dest_y = (client_h - dest_h) // 2
+
+                if dest_w == bmp_w and dest_h == bmp_h:
+                    dc.DrawBitmap(self._bmp, dest_x, dest_y, False)
+                else:
+                    img = self._bmp.ConvertToImage()
+                    scaled_img = img.Rescale(dest_w, dest_h, wx.IMAGE_QUALITY_FAST)
+                    dc.DrawBitmap(wx.Bitmap(scaled_img), dest_x, dest_y, False)
+        else:
+            dc.SetTextForeground(wx.Colour(160, 160, 160))
+            txt = _("Esperando señal de vídeo del interlocutor...")
+            w, h = dc.GetTextExtent(txt)
+            cw, ch = self.GetClientSize()
+            dc.DrawText(txt, max(0, (cw - w) // 2), max(0, (ch - h) // 2))
+
+
+class TelegramDispositivosLlamadaDialog(wx.Dialog):
+    """Diálogo accesible para seleccionar el micrófono, altavoces y la cámara activa."""
+
+    def __init__(self, parent, mic_idx: Optional[int] = None, cam_idx: Optional[int] = None,
+                 speaker_idx: Optional[int] = None):
         super().__init__(
             parent,
             title=_("Configuración de dispositivos de llamada"),
-            size=(480, 260),
+            size=(520, 320),
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
             name=_("Configuración de dispositivos de audio y vídeo")
         )
@@ -36,26 +119,59 @@ class TelegramDispositivosLlamadaDialog(wx.Dialog):
         panel = wx.Panel(self)
         vbox = wx.BoxSizer(wx.VERTICAL)
 
-        # Microfono
+        # 1. Microfono de entrada
         lbl_mic = wx.StaticText(panel, label=_("&Micrófono de entrada:"))
         vbox.Add(lbl_mic, 0, wx.ALL, 6)
 
         self.mics = telegram_service.obtener_dispositivos_audio()
         opciones_mic = [m["title"] for m in self.mics] or [_("Predeterminado del sistema")]
         self.cb_mic = wx.Choice(panel, choices=opciones_mic, name=_("Seleccionar micrófono"))
+        if mic_idx is None:
+            conf_m = config.get("calls", "microphone_idx", None)
+            if conf_m is not None and 0 <= int(conf_m) < len(opciones_mic):
+                mic_idx = int(conf_m)
+            else:
+                focus_idx = next((i for i, m in enumerate(self.mics) if "focusrite" in m["title"].lower()), 0)
+                mic_idx = focus_idx
         if self.mics and mic_idx is not None and 0 <= mic_idx < len(self.mics):
             self.cb_mic.SetSelection(mic_idx)
         else:
             self.cb_mic.SetSelection(0)
         vbox.Add(self.cb_mic, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
 
-        # Camara
+        # 2. Altavoces / Auriculares de salida
+        lbl_spk = wx.StaticText(panel, label=_("&Altavoces / Auriculares de salida:"))
+        vbox.Add(lbl_spk, 0, wx.ALL, 6)
+
+        self.speakers = telegram_service.obtener_dispositivos_altavoces()
+        opciones_spk = [s["title"] for s in self.speakers] or [_("Predeterminado del sistema")]
+        self.cb_spk = wx.Choice(panel, choices=opciones_spk, name=_("Seleccionar altavoces o auriculares"))
+        if speaker_idx is None:
+            conf_s = config.get("calls", "speaker_idx", None)
+            if conf_s is not None and 0 <= int(conf_s) < len(opciones_spk):
+                speaker_idx = int(conf_s)
+            else:
+                focus_spk = next((i for i, s in enumerate(self.speakers) if "focusrite" in s["title"].lower()), 0)
+                speaker_idx = focus_spk
+        if self.speakers and speaker_idx is not None and 0 <= speaker_idx < len(self.speakers):
+            self.cb_spk.SetSelection(speaker_idx)
+        else:
+            self.cb_spk.SetSelection(0)
+        vbox.Add(self.cb_spk, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
+
+        # 3. Camara de video
         lbl_cam = wx.StaticText(panel, label=_("&Cámara de vídeo:"))
         vbox.Add(lbl_cam, 0, wx.ALL, 6)
 
         self.cams = telegram_service.obtener_dispositivos_camara()
         opciones_cam = [c["title"] for c in self.cams] or [_("Sin cámara detectada")]
         self.cb_cam = wx.Choice(panel, choices=opciones_cam, name=_("Seleccionar cámara"))
+        if cam_idx is None:
+            conf_c = config.get("calls", "camera_idx", None)
+            if conf_c is not None and 0 <= int(conf_c) < len(opciones_cam):
+                cam_idx = int(conf_c)
+            else:
+                cam_idx = 0
         if self.cams and cam_idx is not None and 0 <= cam_idx < len(self.cams):
             self.cb_cam.SetSelection(cam_idx)
         else:
@@ -76,10 +192,19 @@ class TelegramDispositivosLlamadaDialog(wx.Dialog):
 
     def get_selected_indices(self):
         m_sel = self.cb_mic.GetSelection()
+        s_sel = self.cb_spk.GetSelection()
         c_sel = self.cb_cam.GetSelection()
         m_idx = m_sel if (self.mics and 0 <= m_sel < len(self.mics)) else 0
+        s_idx = s_sel if (self.speakers and 0 <= s_sel < len(self.speakers)) else 0
         c_idx = c_sel if (self.cams and 0 <= c_sel < len(self.cams)) else 0
-        return m_idx, c_idx
+        try:
+            config.set("calls", "microphone_idx", m_idx)
+            config.set("calls", "speaker_idx", s_idx)
+            config.set("calls", "camera_idx", c_idx)
+            config.save()
+        except Exception as e:
+            log.warning(f"Error guardando dispositivos en config: {e}")
+        return m_idx, c_idx, s_idx
 
 
 class TelegramCallDialog(wx.Dialog):
@@ -88,10 +213,11 @@ class TelegramCallDialog(wx.Dialog):
     def __init__(self, parent, account_id: int, chat_id: int, peer_name: str,
                  con_video: bool = False, es_entrante: bool = False):
         tipo_str = _("Videollamada") if con_video else _("Llamada")
+        dialog_size = (680, 560) if con_video else (640, 420)
         super().__init__(
             parent,
             title=f"{tipo_str}: {peer_name}",
-            size=(620, 390),
+            size=dialog_size,
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
             name=f"{tipo_str} con {peer_name}"
         )
@@ -103,20 +229,31 @@ class TelegramCallDialog(wx.Dialog):
         self.con_video = con_video
         self.es_entrante = es_entrante
 
-        self.mic_idx = 0
-        self.cam_idx = 0
+        conf_m = config.get("calls", "microphone_idx", None)
+        conf_s = config.get("calls", "speaker_idx", None)
+        conf_c = config.get("calls", "camera_idx", None)
+        self.mic_idx: Optional[int] = int(conf_m) if conf_m is not None else None
+        self.speaker_idx: Optional[int] = int(conf_s) if conf_s is not None else None
+        self.cam_idx: Optional[int] = int(conf_c) if conf_c is not None else None
+
         self.silenciado = False
         self.grabando = False
         self.ruta_grabacion = None
         self.duracion_segundos = 0
         self._conectado = False
         self._colgado = False
+        self._recibiendo_video = False
+
+        self._frame_lock = threading.Lock()
+        self._ultimo_frame = None
+        self._frame_en_cola = False
 
         self._crear_ui()
         self._iniciar_temporizador()
 
-        # Suscribir evento de finalización
+        # Suscribir eventos
         event_bus.subscribe("telegram_call_ended", self._on_call_ended_event)
+        event_bus.subscribe("telegram_call_frame", self._on_call_frame_event)
 
         self.Bind(wx.EVT_CLOSE, self._on_close)
         self.Bind(wx.EVT_CHAR_HOOK, self._on_char_hook)
@@ -135,28 +272,32 @@ class TelegramCallDialog(wx.Dialog):
         font_titulo.SetPointSize(font_titulo.GetPointSize() + 2)
         font_titulo.SetWeight(wx.FONTWEIGHT_BOLD)
         self.lbl_titulo.SetFont(font_titulo)
-        vbox.Add(self.lbl_titulo, 0, wx.ALL, 10)
+        vbox.Add(self.lbl_titulo, 0, wx.ALL, 8)
 
         # Estado de la conexión
         self.lbl_estado = wx.StaticText(panel, label=_("Conectando llamada..."), name=_("Estado de la llamada"))
-        vbox.Add(self.lbl_estado, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
+        vbox.Add(self.lbl_estado, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
 
         # Duración
         self.lbl_duracion = wx.StaticText(panel, label=_("Duración: 00:00"), name=_("Duración de la llamada"))
         font_dur = self.lbl_duracion.GetFont()
         font_dur.SetWeight(wx.FONTWEIGHT_BOLD)
         self.lbl_duracion.SetFont(font_dur)
-        vbox.Add(self.lbl_duracion, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
+        vbox.Add(self.lbl_duracion, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
 
         # Dispositivos activos
         self.lbl_dispositivos = wx.StaticText(
             panel,
-            label=_("Micrófono: Iniciando... | Vídeo: {0}").format(_("Activado") if self.con_video else _("Desactivado")),
+            label=_("Micrófono: Iniciando... | Altavoces: Iniciando... | Vídeo: {0}").format(_("Activado") if self.con_video else _("Desactivado")),
             name=_("Dispositivos en uso")
         )
-        vbox.Add(self.lbl_dispositivos, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
+        vbox.Add(self.lbl_dispositivos, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
 
-        vbox.AddStretchSpacer(1)
+        # Visor de vídeo del interlocutor
+        self.video_panel = VideoPanel(panel, size=(480, 270))
+        if not self.con_video:
+            self.video_panel.Hide()
+        vbox.Add(self.video_panel, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
 
         # Barra de botones de control
         btn_sizer = wx.BoxSizer(wx.HORIZONTAL)
@@ -165,38 +306,38 @@ class TelegramCallDialog(wx.Dialog):
         self.btn_mute = wx.Button(panel, label=_("&Silenciar micrófono (Alt+S)"), name=_("Silenciar micrófono"))
         self.btn_mute.Bind(wx.EVT_BUTTON, self._on_toggle_mute)
         self.btn_mute.Disable()
-        btn_sizer.Add(self.btn_mute, 0, wx.ALL, 5)
+        btn_sizer.Add(self.btn_mute, 0, wx.ALL, 4)
 
         # Botón Alternar cámara (Alt+C)
         lbl_cam_btn = _("&Apagar cámara (Alt+C)") if self.con_video else _("&Encender cámara (Alt+C)")
         self.btn_cam = wx.Button(panel, label=lbl_cam_btn, name=_("Alternar cámara de vídeo"))
         self.btn_cam.Bind(wx.EVT_BUTTON, self._on_toggle_cam)
         self.btn_cam.Disable()
-        btn_sizer.Add(self.btn_cam, 0, wx.ALL, 5)
+        btn_sizer.Add(self.btn_cam, 0, wx.ALL, 4)
 
         # Botón Grabar llamada (Alt+G)
         self.btn_grabar = wx.Button(panel, label=_("&Grabar llamada (Alt+G)"), name=_("Grabar conversación de la llamada"))
         self.btn_grabar.Bind(wx.EVT_BUTTON, self._on_toggle_grabar)
         self.btn_grabar.Disable()
-        btn_sizer.Add(self.btn_grabar, 0, wx.ALL, 5)
+        btn_sizer.Add(self.btn_grabar, 0, wx.ALL, 4)
 
         # Botón Carpeta de grabaciones
         self.btn_carpeta = wx.Button(panel, label=_("&Grabaciones..."), name=_("Abrir carpeta de grabaciones"))
         self.btn_carpeta.Bind(wx.EVT_BUTTON, self._on_abrir_carpeta_grabaciones)
-        btn_sizer.Add(self.btn_carpeta, 0, wx.ALL, 5)
+        btn_sizer.Add(self.btn_carpeta, 0, wx.ALL, 4)
 
         # Botón Seleccionar dispositivos (Alt+D)
         self.btn_dispositivos = wx.Button(panel, label=_("&Dispositivos... (Alt+D)"), name=_("Configurar dispositivos"))
         self.btn_dispositivos.Bind(wx.EVT_BUTTON, self._on_config_dispositivos)
-        btn_sizer.Add(self.btn_dispositivos, 0, wx.ALL, 5)
+        btn_sizer.Add(self.btn_dispositivos, 0, wx.ALL, 4)
 
         # Botón Colgar (Alt+X / Escape)
         self.btn_colgar = wx.Button(panel, label=_("&Colgar llamada (Escape)"), name=_("Colgar y finalizar llamada"))
         self.btn_colgar.Bind(wx.EVT_BUTTON, self._on_colgar)
         self.btn_colgar.SetDefault()
-        btn_sizer.Add(self.btn_colgar, 0, wx.ALL, 5)
+        btn_sizer.Add(self.btn_colgar, 0, wx.ALL, 4)
 
-        vbox.Add(btn_sizer, 0, wx.ALIGN_CENTER | wx.ALL, 10)
+        vbox.Add(btn_sizer, 0, wx.ALIGN_CENTER | wx.ALL, 8)
 
         panel.SetSizer(vbox)
         self.vbox = vbox
@@ -220,12 +361,12 @@ class TelegramCallDialog(wx.Dialog):
             if self.es_entrante:
                 return telegram_service.responder_llamada(
                     self.account_id, self.chat_id, con_video=self.con_video,
-                    mic_idx=self.mic_idx, cam_idx=self.cam_idx
+                    mic_idx=self.mic_idx, cam_idx=self.cam_idx, speaker_idx=self.speaker_idx
                 )
             else:
                 return telegram_service.iniciar_llamada(
                     self.account_id, self.chat_id, con_video=self.con_video,
-                    mic_idx=self.mic_idx, cam_idx=self.cam_idx
+                    mic_idx=self.mic_idx, cam_idx=self.cam_idx, speaker_idx=self.speaker_idx
                 )
 
         def _finish(res, err):
@@ -247,13 +388,43 @@ class TelegramCallDialog(wx.Dialog):
 
             self.lbl_estado.SetLabel(_("En llamada"))
             mic_nombre = res.get("mic", _("Predeterminado")) if isinstance(res, dict) else _("Predeterminado")
+            spk_nombre = res.get("speaker", _("Predeterminado")) if isinstance(res, dict) else _("Predeterminado")
             cam_str = _("Activada") if self.con_video else _("Desactivada")
-            self.lbl_dispositivos.SetLabel(_("Micrófono: {0} | Vídeo: {1}").format(mic_nombre, cam_str))
+            self.lbl_dispositivos.SetLabel(_("Micrófono: {0} | Altavoces: {1} | Vídeo: {2}").format(mic_nombre, spk_nombre, cam_str))
 
             speak(_("Llamada conectada. Duración iniciada."), interrupt=True)
             self.btn_mute.SetFocus()
 
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
+
+    def _on_call_frame_event(self, account_id: int, chat_id: int, raw_bytes: bytes, width: int, height: int, **kwargs):
+        """Manejador del bus para frames de vídeo WebRTC recibidos del interlocutor."""
+        if account_id == self.account_id and chat_id == self.chat_id:
+            if not self._recibiendo_video:
+                self._recibiendo_video = True
+                def _activar_panel():
+                    if hasattr(self, "video_panel") and not self.video_panel.IsShown():
+                        self.video_panel.Show()
+                        self.vbox.Layout()
+                        self.Layout()
+                    speak(_("Señal de vídeo del interlocutor recibida."), interrupt=False)
+                wx.CallAfter(_activar_panel)
+
+            with self._frame_lock:
+                self._ultimo_frame = (raw_bytes, width, height)
+                if not self._frame_en_cola:
+                    self._frame_en_cola = True
+                    wx.CallAfter(self._procesar_siguiente_frame)
+
+    def _procesar_siguiente_frame(self):
+        """Pinta el frame más reciente evitando saturación de la cola de eventos GUI."""
+        frame_info = None
+        with self._frame_lock:
+            self._frame_en_cola = False
+            frame_info = self._ultimo_frame
+        if frame_info and hasattr(self, "video_panel") and self.video_panel.IsShown():
+            raw_bytes, w, h = frame_info
+            self.video_panel.actualizar_frame(raw_bytes, w, h)
 
     def _on_toggle_mute(self, event):
         if not self._conectado:
@@ -287,7 +458,7 @@ class TelegramCallDialog(wx.Dialog):
         def _bg(ctx):
             return telegram_service.alternar_camara(
                 self.account_id, self.chat_id, encender=nueva_cam,
-                mic_idx=self.mic_idx, cam_idx=self.cam_idx
+                mic_idx=self.mic_idx, cam_idx=self.cam_idx, speaker_idx=self.speaker_idx
             )
 
         def _finish(res, err):
@@ -296,37 +467,57 @@ class TelegramCallDialog(wx.Dialog):
                 return
             self.con_video = nueva_cam
             if self.con_video:
+                if not self.video_panel.IsShown():
+                    self.video_panel.Show()
+                    self.vbox.Layout()
+                    self.Layout()
                 self.btn_cam.SetLabel(_("&Apagar cámara (Alt+C)"))
                 cam_str = _("Activada")
                 speak(_("Cámara encendida."), interrupt=True)
             else:
+                if not self._recibiendo_video and self.video_panel.IsShown():
+                    self.video_panel.Hide()
+                    self.vbox.Layout()
+                    self.Layout()
                 self.btn_cam.SetLabel(_("&Encender cámara (Alt+C)"))
                 cam_str = _("Desactivada")
                 speak(_("Cámara apagada."), interrupt=True)
+
             mics = telegram_service.obtener_dispositivos_audio()
-            mic_nombre = mics[self.mic_idx]["title"] if (mics and 0 <= self.mic_idx < len(mics)) else _("Predeterminado")
-            self.lbl_dispositivos.SetLabel(_("Micrófono: {0} | Vídeo: {1}").format(mic_nombre, cam_str))
+            spks = telegram_service.obtener_dispositivos_altavoces()
+            mic_nombre = mics[self.mic_idx]["title"] if (mics and self.mic_idx is not None and 0 <= self.mic_idx < len(mics)) else _("Predeterminado")
+            spk_nombre = spks[self.speaker_idx]["title"] if (spks and self.speaker_idx is not None and 0 <= self.speaker_idx < len(spks)) else _("Predeterminado")
+            self.lbl_dispositivos.SetLabel(_("Micrófono: {0} | Altavoces: {1} | Vídeo: {2}").format(mic_nombre, spk_nombre, cam_str))
 
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
 
     def _on_config_dispositivos(self, event):
-        dlg = TelegramDispositivosLlamadaDialog(self, mic_idx=self.mic_idx, cam_idx=self.cam_idx)
+        dlg = TelegramDispositivosLlamadaDialog(
+            self, mic_idx=self.mic_idx, cam_idx=self.cam_idx, speaker_idx=self.speaker_idx
+        )
         if dlg.ShowModal() == wx.ID_OK:
-            m_idx, c_idx = dlg.get_selected_indices()
+            m_idx, c_idx, s_idx = dlg.get_selected_indices()
             self.mic_idx = m_idx
             self.cam_idx = c_idx
+            self.speaker_idx = s_idx
             if self._conectado:
-                speak(_("Cambiando dispositivos..."), interrupt=True)
+                speak(_("Aplicando nuevos dispositivos..."), interrupt=True)
                 def _bg(ctx):
                     return telegram_service.alternar_camara(
                         self.account_id, self.chat_id, encender=self.con_video,
-                        mic_idx=self.mic_idx, cam_idx=self.cam_idx
+                        mic_idx=self.mic_idx, cam_idx=self.cam_idx, speaker_idx=self.speaker_idx
                     )
                 def _finish(res, err):
                     if err:
                         notificar(_("Error al aplicar dispositivos: {0}").format(err))
                     else:
-                        speak(_("Dispositivos aplicados."), interrupt=True)
+                        speak(_("Dispositivos actualizados correctamente."), interrupt=True)
+                        mics = telegram_service.obtener_dispositivos_audio()
+                        spks = telegram_service.obtener_dispositivos_altavoces()
+                        mic_nom = mics[self.mic_idx]["title"] if (mics and self.mic_idx is not None and 0 <= self.mic_idx < len(mics)) else _("Predeterminado")
+                        spk_nom = spks[self.speaker_idx]["title"] if (spks and self.speaker_idx is not None and 0 <= self.speaker_idx < len(spks)) else _("Predeterminado")
+                        cam_str = _("Activada") if self.con_video else _("Desactivada")
+                        self.lbl_dispositivos.SetLabel(_("Micrófono: {0} | Altavoces: {1} | Vídeo: {2}").format(mic_nom, spk_nom, cam_str))
                 task_manager.start_task(_bg, callback=_finish, pass_context=True)
         dlg.Destroy()
 
@@ -432,6 +623,7 @@ class TelegramCallDialog(wx.Dialog):
 
     def _limpiar_y_cerrar(self):
         event_bus.unsubscribe("telegram_call_ended", self._on_call_ended_event)
+        event_bus.unsubscribe("telegram_call_frame", self._on_call_frame_event)
         if hasattr(self, "timer") and self.timer.IsRunning():
             self.timer.Stop()
         if self.IsModal():
