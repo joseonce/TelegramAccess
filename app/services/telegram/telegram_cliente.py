@@ -35,18 +35,6 @@ class _ClienteMixin:
             with self._lock:
                 self._clients[account_id] = client
 
-            # Arrancar PyTgCalls para llamadas entrantes y chats de voz
-            try:
-                from pytgcalls import PyTgCalls
-                calls = PyTgCalls(client)
-                self._configurar_manejador_llamadas(calls, account_id)
-                await calls.start()
-                with self._lock:
-                    self._calls[account_id] = calls
-                log.info(f"PyTgCalls iniciado para cuenta {account_id}")
-            except Exception as ec:
-                log.warning(f"No se pudo iniciar PyTgCalls para cuenta {account_id}: {ec}")
-
             return client
 
     def obtener_cliente(self, account_id: int):

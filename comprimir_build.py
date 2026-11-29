@@ -122,12 +122,10 @@ def main():
         "sha256": sha256_hash,
         "url": f"https://github.com/{GITHUB_USER}/{GITHUB_REPO}/releases/download/v{version}/{zip_nombre}",
         "notes": (
-            "• Grabación inteligente por tipo de llamada: generación de vídeo en contenedor MP4 (.mp4) con vídeo H.264 y audio AAC para videollamadas, y MP3 (.mp3) para llamadas de solo audio.\n"
-            "• Corrección definitiva del error de códec y reproducción (Built-in Async Reader / DirectShow) al finalizar las grabaciones.\n"
-            "• Preservación total de la salida de audio por altavoces/auriculares: el sonido de la llamada nunca se interrumpe ni se enmudece al grabar.\n"
-            "• Detección y selección automática prioritaria de interfaces de audio Focusrite USB y micrófonos configurados.\n"
-            "• Anuncios por voz accesibles al iniciar y detener la grabación detallando el formato generado (.mp4 o .mp3).\n"
-            "• Transmisión y recepción bidireccional fluida de voz y vídeo en tiempo real."
+            "• Retirada completa de los módulos y opciones de llamadas de voz y videollamadas, logrando una aplicación mucho más ligera, limpia y estable.\n"
+            "• Interfaz de conversación y menús contextuales simplificados y más rápidos.\n"
+            "• Cierre y arranque ordenado de clientes de Telegram sin hilos nativos de audio en segundo plano.\n"
+            "• Telegram Drive: almacenamiento en la nube privada personal 100 % accesible y funcional."
         )
     }
 

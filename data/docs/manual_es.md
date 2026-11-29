@@ -33,20 +33,14 @@ La última versión oficial (Latest Release) de **Social RSS** creada por xebola
 
 En esta versión independiente adaptada y ampliada por **José Manuel Fernández Cortés**, se han implementado mejoras fundamentales y funciones exclusivas que no estaban presentes en el módulo de Telegram de Social RSS:
 
-1. **Llamadas de Voz y Videollamadas Nativas (1 a 1 y Grupales):**
-   - En Social RSS solo existía un botón preliminar para escuchar transmisiones de audio en canales/grupos. En **TelegramAccess** se cuenta con integración nativa con `pytgcalls` y `ntgcalls` tanto para **llamadas privadas individuales (1 a 1)** como para **chats de voz y vídeo grupales**.
-   - Ventana accesible de llamada activa (`TelegramCallDialog`): temporizador en tiempo real (`Duración: mm:ss`), silenciador de micrófono (`Alt+S`), encendido/apagado de cámara de vídeo (`Alt+C`), selector de dispositivos (`Alt+D`) y botón de colgar (`Escape` / `Alt+X`).
-   - Detección de llamadas entrantes en segundo plano (`TelegramIncomingCallDialog`): timbrado continuo, aviso por síntesis de voz del interlocutor, y respuesta inmediata con audio (`Enter`) o vídeo (`Alt+V`), o rechazo (`Escape`).
+1. **Telegram Drive (Almacenamiento en la Nube Personal):**
+   - Gestión completa de tu almacenamiento personal de Telegram con soporte para carpetas anidadas, carga y descarga en lote, papelera de reciclaje y atajos rápidos tipo explorador de archivos.
 
-2. **Grabación Integrada de Llamadas de Audio y Vídeo (`Alt+G`):**
-   - Grabación en vivo del flujo de audio completo de la conversación (interlocutor + tu micrófono) exportado a formato MP3 de alta fidelidad.
-   - Activación y detención al instante con **Alt+G** o mediante botón en la ventana de llamada.
-   - Almacenamiento organizado en `data\grabaciones\` con nombre del contacto, fecha y hora.
-   - Acceso directo a la carpeta de grabaciones desde la llamada y desde el menú **Herramientas → Carpeta de grabaciones de llamadas...**.
+2. **Sistema de Actualización Automática Integrada:**
+   - Comprobación transparente de nuevas versiones desde GitHub Releases con confirmación, descarga protegida y sonido acústico de progreso (`updating.wav`).
 
-3. **Selector de Dispositivos de Audio y Vídeo (`Alt+D`):**
-   - Cuadro de diálogo para conmutar micrófonos y cámaras web detectadas en el sistema sin interrumpir la llamada.
-   - Aislamiento en hilos secundarios para prevenir conflictos COM/STA entre WebRTC y el lector de pantalla.
+3. **Optimización Extrema de Accesibilidad y Teclado:**
+   - Navegación fluida y reactiva en listas de chats y mensajes sin bloqueos del lector de pantalla ni interferencias de hilos nativos.
 
 ---
 
@@ -99,8 +93,6 @@ Lista accesible con columnas que informan del título del chat, tipo, contador d
   - Archivar / Desarchivar.
   - Silenciar notificaciones (1 hora, 8 horas, 2 días, para siempre o reactivar).
   - Asignar a carpetas de Telegram.
-  - **Llamar por audio... / Entrar al chat de voz...**
-  - **Iniciar videollamada...**
   - Propiedades del chat.
 
 ---
@@ -112,7 +104,7 @@ Al pulsar **Intro** en un chat se abre su ventana de conversación:
 - Los mensajes no leídos se señalan con la etiqueta **"(nuevo)"** y una línea divisoria accesible **"--- Mensajes no leídos ---"**.
 - **Controles de mensaje:**
   - **Intro / Ctrl+Intro:** Envía el texto escrito en el cuadro de edición.
-  - **Tab:** Navega desde el cuadro de texto hacia los botones de acción (Enviar, Adjuntar, Nota de voz, Llamada, etc.).
+  - **Tab:** Navega desde el cuadro de texto hacia los botones de acción (Enviar, Adjuntar, Nota de voz, Más acciones, etc.).
   - **Shift+Tab:** Regresa al historial de mensajes.
   - **Escape:** Devuelve el foco a la lista de mensajes si estás en el editor.
   - **Espacio:** En mensajes con audio, nota de voz o vídeo, alterna reproducción y pausa. En mensajes con botones interactivos de bots, abre el panel de botones.
@@ -134,29 +126,7 @@ Al pulsar **Intro** en un chat se abre su ventana de conversación:
 
 ---
 
-## 7. Llamadas, Videollamadas y Grabación
-
-### Iniciar una llamada
-- Desde la conversación: pulsa el botón **"Llamar por audio"** (o "Entrar a chat de voz") o el botón **"Videollamada"**.
-- Desde el listado de chats: pulsa **Tecla Aplicaciones** sobre el chat y selecciona **"Llamar por audio..."** o **"Iniciar videollamada..."**.
-
-### Ventana de llamada activa (`TelegramCallDialog`)
-- **Duración:** Indicador accesible que actualiza los minutos y segundos transcurridos.
-- **Silenciar micrófono (Alt+S):** Silencia o reactiva tu micrófono con confirmación hablada.
-- **Cámara de vídeo (Alt+C):** Enciende o apaga la transmisión de vídeo.
-- **Grabar llamada (Alt+G):** Inicia la grabación del audio de la llamada en formato MP3. Al pulsar de nuevo, detiene y guarda el archivo.
-- **Selector de dispositivos (Alt+D):** Cambia de micrófono o cámara sobre la marcha.
-- **Colgar llamada (Escape / Alt+X):** Finaliza la llamada de forma limpia. Si estabas grabando, finaliza la grabación y la guarda automáticamente.
-
-### Llamadas entrantes (`TelegramIncomingCallDialog`)
-- Cuando un usuario te llama, la ventana aparece al frente, suena el timbre y el lector anuncia el nombre del contacto.
-- **Enter:** Responder con audio.
-- **Alt+V:** Responder con vídeo.
-- **Escape:** Rechazar la llamada.
-
----
-
-## 8. Telegram Drive (Tu nube personal)
+## 7. Telegram Drive (Tu nube personal)
 
 Accesible desde el menú **Telegram → Telegram Drive (tu nube personal)...** o con **Ctrl+Shift+U**:
 - Almacena cualquier tipo de archivo o carpeta en un canal privado seguro de tu cuenta de Telegram.
@@ -173,7 +143,7 @@ Accesible desde el menú **Telegram → Telegram Drive (tu nube personal)...** o
 
 ---
 
-## 9. Ajustes, Privacidad y Seguridad
+## 8. Ajustes, Privacidad y Seguridad
 
 - **Preferencias (Ctrl+P):** Ajustes de accesibilidad (avisos de voz, sonidos de navegación, modo braille), idioma, descargas automáticas y configuración de MTProto.
 - **Privacidad (Menú Telegram):** Configuración de última vez en línea, foto de perfil, llamadas, reenvíos y grupos.
@@ -182,11 +152,11 @@ Accesible desde el menú **Telegram → Telegram Drive (tu nube personal)...** o
 - **Carpetas de chats:** Crear y organizar carpetas con reglas de inclusión y exclusión de chats.
 - **Búsqueda global (Ctrl+Shift+F):** Búsqueda de mensajes en todos tus chats históricos.
 - **Buscar usuarios y canales (Ctrl+Shift+S):** Búsqueda pública por nombre, @usuario o hashtag.
-- **Actualizaciones automáticas (Menú Ayuda → Buscar actualizaciones...):** TelegramAccess comprueba e instala nuevas versiones desde su repositorio oficial de GitHub (`https://github.com/joseonce/TelegramAccess`). Durante la descarga e instalación en caliente, reproduce un **sonido continuo de espera** que guía al usuario acústicamente hasta que la aplicación arranca de nuevo en su versión actualizada, protegiendo al 100 % la base de datos de usuario, sesiones y grabaciones.
+- **Actualizaciones automáticas (Menú Ayuda → Buscar actualizaciones...):** TelegramAccess comprueba e instala nuevas versiones desde su repositorio oficial de GitHub (`https://github.com/joseonce/TelegramAccess`). Durante la descarga e instalación en caliente, reproduce un **sonido continuo de espera** que guía al usuario acústicamente hasta que la aplicación arranca de nuevo en su versión actualizada, protegiendo al 100 % la base de datos de usuario y sesiones.
 
 ---
 
-## 10. Resumen de Atajos de Teclado
+## 9. Resumen de Atajos de Teclado
 
 ### Generales y Navegación
 | Tecla | Acción |
@@ -222,20 +192,9 @@ Accesible desde el menú **Telegram → Telegram Drive (tu nube personal)...** o
 | **Ctrl+Shift+C** | Compartir / reenviar mensajes seleccionados |
 | **Ctrl+Espacio** | Seleccionar mensaje para acciones múltiples |
 
-### En Llamadas y Videollamadas
-| Tecla | Acción |
-|---|---|
-| **Alt+S** | Silenciar o reactivar micrófono |
-| **Alt+C** | Encender o apagar cámara de vídeo |
-| **Alt+G** | Iniciar o detener grabación de la llamada (MP3) |
-| **Alt+D** | Selector de dispositivos (micrófono y cámara) |
-| **Escape / Alt+X** | Colgar llamada activa o rechazar llamada entrante |
-| **Enter (en entrante)** | Responder llamada con audio |
-| **Alt+V (en entrante)** | Responder llamada con vídeo |
-
 ---
 
-## 11. Créditos y Agradecimientos
+## 10. Créditos y Agradecimientos
 
 - **Desarrollador / Adaptador:** José Manuel Fernández Cortés
 - **Autor original de Social RSS:** Héctor J. Benítez Corredera (xebolax)

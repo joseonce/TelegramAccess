@@ -30,7 +30,6 @@ class TelegramService(_NucleoMixin, _ClienteMixin, _MensajesMixin, _ChatsMixin, 
         self._thread: Optional[threading.Thread] = None
         self._clients: Dict[int, Any] = {}          # account_id -> Client conectado
         self._pending: Dict[int, Dict[str, Any]] = {}  # account_id -> datos de login en curso
-        self._calls: Dict[int, Any] = {}            # account_id -> instancia PyTgCalls
         self._lock = threading.Lock()
         # Locks asyncio por cuenta para crear+arrancar el Client UNA sola vez. Sin esto, dos
         # corrutinas podían colarse entre el chequeo de caché y el `await client.start()` y crear

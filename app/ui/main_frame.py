@@ -275,9 +275,6 @@ class MainFrame(wx.Frame):
         menu_herramientas = wx.Menu()
         item_sonidos = menu_herramientas.Append(wx.ID_ANY, "Probar efectos de sonido...", "Comprobar sonidos del sistema")
         self.Bind(wx.EVT_MENU, lambda e: SoundTestDialog(self).ShowModal(), item_sonidos)
-
-        item_grabaciones = menu_herramientas.Append(wx.ID_ANY, "Carpeta de grabaciones de llamadas...", "Abrir la carpeta con las grabaciones de llamadas")
-        self.Bind(wx.EVT_MENU, self._on_abrir_carpeta_grabaciones, item_grabaciones)
         menubar.Append(menu_herramientas, "&Herramientas")
 
         # --- AYUDA ---
@@ -338,7 +335,6 @@ class MainFrame(wx.Frame):
         event_bus.subscribe("telegram_messages_deleted", self._on_tg_evt_mensajes_borrados)
         event_bus.subscribe("telegram_typing", self._on_tg_evt_typing)
         event_bus.subscribe("telegram_user_status", self._on_tg_evt_user_status)
-        event_bus.subscribe("telegram_incoming_call", self._on_tg_evt_llamada_entrante)
 
     def _iniciar_servicios(self):
         # Cargar cuentas de Telegram desde la base de datos
@@ -758,14 +754,6 @@ class MainFrame(wx.Frame):
             self.Bind(wx.EVT_MENU, lambda e, c=chat_id, t=title: self._on_historias_canal(c, t), it_hist)
             it_out = menu.Append(wx.ID_ANY, "Dejar de seguir el canal...")
             self.Bind(wx.EVT_MENU, lambda e, c=chat_id: self._chat_accion(c, "salir"), it_out)
-
-        menu.AppendSeparator()
-        lbl_call = "Entrar al chat de voz..." if tipo in ("group", "supergroup", "channel") else "Llamar por audio..."
-        it_call = menu.Append(wx.ID_ANY, lbl_call)
-        self.Bind(wx.EVT_MENU, lambda e, c=chat_id, t=title: self._iniciar_llamada_ui(c, t, con_video=False), it_call)
-
-        it_vcall = menu.Append(wx.ID_ANY, "Iniciar videollamada...")
-        self.Bind(wx.EVT_MENU, lambda e, c=chat_id, t=title: self._iniciar_llamada_ui(c, t, con_video=True), it_vcall)
 
         menu.AppendSeparator()
         it_prop = menu.Append(wx.ID_ANY, "Propiedades del chat...")
@@ -1282,42 +1270,6 @@ class MainFrame(wx.Frame):
     def _on_tg_evt_user_status(self, *args, **kwargs):
         pass
 
-    def _iniciar_llamada_ui(self, chat_id: int, title: str, con_video: bool = False):
-        from app.ui.telegram_llamada_dialog import TelegramCallDialog
-        dlg = TelegramCallDialog(
-            self,
-            account_id=self.active_account_id,
-            chat_id=chat_id,
-            peer_name=title or str(chat_id),
-            con_video=con_video,
-            es_entrante=False
-        )
-        dlg.Show()
-
-    def _on_tg_evt_llamada_entrante(self, account_id: int, chat_id: int, **kwargs):
-        wx.CallAfter(self._mostrar_llamada_entrante, account_id, chat_id)
-
-    def _mostrar_llamada_entrante(self, account_id: int, chat_id: int):
-        nombre = str(chat_id)
-        try:
-            row = db.query_one("SELECT title FROM telegram_chats WHERE id = ?", (f"{account_id}:{chat_id}",))
-            if row and row[0]:
-                nombre = row[0]
-        except Exception:
-            pass
-        from app.ui.telegram_llamada_dialog import TelegramIncomingCallDialog
-        dlg = TelegramIncomingCallDialog(self, account_id, chat_id, nombre)
-        dlg.Show()
-
-    def _on_abrir_carpeta_grabaciones(self, event=None):
-        import os
-        carpeta = telegram_service.obtener_carpeta_grabaciones()
-        try:
-            os.startfile(carpeta)
-            speak("Abriendo carpeta de grabaciones.", interrupt=True)
-        except Exception as e:
-            notificar(f"Error al abrir carpeta de grabaciones: {e}")
-
     def _on_timer_sync(self, event):
         # Sincronización en segundo plano periódica
         if self.active_account_id:
@@ -1361,9 +1313,6 @@ class MainFrame(wx.Frame):
             "Última versión oficial (Latest Release) de Social RSS por xebolax:\n"
             "https://github.com/hxebolax/SocialRSS/releases/latest\n\n"
             "Mejoras e implementaciones de TelegramAccess:\n"
-            "• Llamadas de voz y videollamadas nativas (tanto 1 a 1 como en grupos y canales).\n"
-            "• Grabación integrada de llamadas de audio y vídeo (Alt+G) con guardado directo en MP3.\n"
-            "• Selector interactivo de dispositivos de audio y cámara web (Alt+D).\n"
             "• Telegram Drive: almacenamiento ilimitado en tu nube privada personal con carpetas y papelera.\n"
             "• Totalmente optimizado para lectores de pantalla (NVDA, JAWS) y control 100 % por teclado."
         )

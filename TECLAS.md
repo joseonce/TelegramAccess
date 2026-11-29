@@ -21,7 +21,7 @@
 | **Ctrl+Tab** | Cambiar a la siguiente cuenta de Telegram conectada | Ventana principal |
 | **Ctrl+Mayús+Tab** | Cambiar a la cuenta de Telegram anterior | Ventana principal |
 | **Ctrl+Mayús+B** | Leer en voz alta el contenido de la barra de estado | Ventana principal |
-| **Tecla Aplicaciones** o **Mayús+F10** | Menú contextual con todas las acciones sobre el chat (abrir, fijar, archivar, silenciar, carpetas, **llamar por audio**, **videollamada**...) | Lista de chats |
+| **Tecla Aplicaciones** o **Mayús+F10** | Menú contextual con todas las acciones sobre el chat (abrir, fijar, archivar, silenciar, carpetas...) | Lista de chats |
 
 ---
 
@@ -30,7 +30,7 @@
 | Tecla | Acción | Dónde |
 |---|---|---|
 | **Intro** o **Ctrl+Intro** | Enviar el mensaje escrito en el cuadro de edición | Cuadro de texto |
-| **Tab** | Avanzar desde el cuadro de texto hacia los botones de acción (Enviar, Adjuntar, Nota de voz, Llamada, etc.) | Cuadro de texto |
+| **Tab** | Avanzar desde el cuadro de texto hacia los botones de acción (Enviar, Adjuntar, Nota de voz, Más acciones, etc.) | Cuadro de texto |
 | **Shift+Tab** | Retroceder desde el cuadro de texto al historial de mensajes | Cuadro de texto |
 | **Escape** | Devolver el foco al listado de mensajes (o cerrar conversación si está en mensajes) | Conversación |
 | **Ctrl+Shift+J** | Abrir selector para insertar fragmentos de texto o plantillas guardadas | Cuadro de texto |
@@ -46,24 +46,7 @@
 
 ---
 
-## 3. Llamadas, Videollamadas y Grabación
-
-| Tecla | Acción | Dónde |
-|---|---|---|
-| **Alt+L** | Iniciar llamada de audio o entrar al chat de voz | Conversación / Menú contextual |
-| **Alt+V** | Iniciar videollamada | Conversación / Menú contextual |
-| **Alt+S** | Silenciar o reactivar el micrófono | Ventana de llamada activa |
-| **Alt+C** | Encender o apagar la cámara de vídeo | Ventana de llamada activa |
-| **Alt+G** | Iniciar o detener la grabación de la llamada (guarda en MP3 en `data\grabaciones\`) | Ventana de llamada activa |
-| **Alt+D** | Abrir selector de dispositivos de audio y cámara web | Ventana de llamada activa |
-| **Escape** o **Alt+X** | Colgar la llamada activa y guardar grabación en curso | Ventana de llamada activa |
-| **Intro** | Responder llamada entrante con audio | Diálogo de llamada entrante |
-| **Alt+V** | Responder llamada entrante activando vídeo | Diálogo de llamada entrante |
-| **Escape** | Rechazar llamada entrante | Diálogo de llamada entrante |
-
----
-
-## 4. Telegram Drive (Nube personal)
+## 3. Telegram Drive (Nube personal)
 
 | Tecla | Acción | Dónde |
 |---|---|---|
@@ -89,7 +72,7 @@
 
 ---
 
-## 5. Controles del reproductor de audio
+## 4. Controles del reproductor de audio
 
 Disponibles globalmente mientras suena un audio o nota de voz:
 
@@ -106,7 +89,7 @@ Disponibles globalmente mientras suena un audio o nota de voz:
 
 ---
 
-## 6. Acciones globales y menús
+## 5. Acciones globales y menús
 
 | Tecla | Acción |
 |---|---|

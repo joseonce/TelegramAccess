@@ -20,10 +20,6 @@ packages_to_collect = [
     'kuricrypt',
     'cryptography',
     'qrcode',
-    'ntgcalls',
-    'pytgcalls',
-    'py_tgcalls',
-    'numpy',
 ]
 
 datas = []

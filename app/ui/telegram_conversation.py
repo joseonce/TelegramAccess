@@ -330,21 +330,6 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         self.btn_final.Bind(wx.EVT_BUTTON, self._on_ir_final)
         btn_sizer.Add(self.btn_final, 0, wx.ALL, 5)
 
-        # Llamadas de audio y videollamadas (compatibles con 1 a 1 y grupos)
-        self._en_voz = False
-        self._voz_silenciado = False
-        lbl_llamar = _("&Entrar a chat de voz") if self.chat_type in ("group", "supergroup", "channel") else _("&Llamar por audio")
-        self.btn_llamar = wx.Button(self, label=lbl_llamar, name=_("Iniciar llamada o chat de voz"))
-        self.btn_llamar.Bind(wx.EVT_BUTTON, self._on_iniciar_llamada_audio)
-        btn_sizer.Add(self.btn_llamar, 0, wx.ALL, 5)
-
-        self.btn_videollamada = wx.Button(self, label=_("&Videollamada"), name=_("Iniciar videollamada"))
-        self.btn_videollamada.Bind(wx.EVT_BUTTON, self._on_iniciar_llamada_video)
-        btn_sizer.Add(self.btn_videollamada, 0, wx.ALL, 5)
-
-        # Alias para compatibilidad hacia atrás
-        self.btn_voz = self.btn_llamar
-
         self.btn_mas = wx.Button(self, label=_("&Más acciones..."), name=_("Más acciones: encuesta, ubicación, programar, bloquear..."))
         self.btn_mas.Bind(wx.EVT_BUTTON, self._on_mas_acciones)
         btn_sizer.Add(self.btn_mas, 0, wx.ALL, 5)
