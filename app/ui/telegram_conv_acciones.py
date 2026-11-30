@@ -418,7 +418,7 @@ class _ConvAccionesMixin:
             if res:
                 return  # sí puede publicar: no tocar la interfaz
             # No se puede publicar: ocultar todo lo de redactar/enviar/grabar/adjuntar.
-            for nombre in ("lbl_escribir", "txt_mensaje", "btn_enviar", "btn_adjuntar",
+            for nombre in ("lbl_escribir", "txt_mensaje", "btn_enviar", "btn_mejorar_redaccion", "btn_adjuntar",
                            "btn_album", "btn_grabar", "btn_mas"):
                 ctrl = getattr(self, nombre, None)
                 if ctrl is not None:

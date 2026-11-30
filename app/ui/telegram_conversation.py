@@ -275,7 +275,7 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         sizer.Add(self.lbl_escribir, 0, wx.ALL, 5)
         self.txt_mensaje = AccessibleTextCtrl(
             self, style=wx.TE_MULTILINE, name=_("Campo de redacción de mensaje"),
-            ayuda_texto=_("Escriba su mensaje y pulse Ctrl+Enter o el botón Enviar.")
+            ayuda_texto=_("Escriba su mensaje. Ctrl+Enter para enviar, Ctrl+Shift+R para mejorar redacción con IA, Ctrl+Shift+T para traducir.")
         )
         self.txt_mensaje.Bind(wx.EVT_KEY_DOWN, self._on_key_down)
         self.txt_mensaje.Bind(wx.EVT_TEXT, self._on_escribiendo)
@@ -284,6 +284,8 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         instalar_traductor_redaccion(self.txt_mensaje)
         from .snippets import instalar_snippets
         instalar_snippets(self.txt_mensaje)
+        from .asistente_redaccion_ia import instalar_asistente_redaccion, mejorar_redaccion_campo
+        instalar_asistente_redaccion(self.txt_mensaje)
         sizer.Add(self.txt_mensaje, 0, wx.EXPAND | wx.ALL, 5)
 
         # Botonera con aceleradores (&) únicos: Alt+letra ejecuta cada acción.
@@ -291,6 +293,13 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         self.btn_enviar = wx.Button(self, label=_("&Enviar"), name=_("Enviar mensaje"))
         self.btn_enviar.Bind(wx.EVT_BUTTON, self._on_enviar)
         btn_sizer.Add(self.btn_enviar, 0, wx.ALL, 5)
+
+        self.btn_mejorar_redaccion = wx.Button(
+            self, label=_("&Mejorar redacción"),
+            name=_("Mejorar la redacción del mensaje con IA (Ctrl+Shift+R)")
+        )
+        self.btn_mejorar_redaccion.Bind(wx.EVT_BUTTON, lambda e: mejorar_redaccion_campo(self.txt_mensaje))
+        btn_sizer.Add(self.btn_mejorar_redaccion, 0, wx.ALL, 5)
 
         self.btn_adjuntar = wx.Button(self, label=_("Ad&juntar archivo..."), name=_("Adjuntar y enviar archivo"))
         self.btn_adjuntar.Bind(wx.EVT_BUTTON, self._on_adjuntar)

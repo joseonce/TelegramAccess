@@ -32,6 +32,7 @@ CATALOGO: List[Tuple[str, str, str, str]] = [
     ("tg_mi_perfil", "Ver y editar mi perfil", SEC_TELEGRAM, "Ctrl+Shift+P"),
     ("tg_resumen", "Resumen de Telegram", SEC_TELEGRAM, "Ctrl+Shift+T"),
     ("insertar_fragmento", "Insertar un fragmento de texto al redactar", SEC_GENERALES, "Ctrl+Shift+J"),
+    ("mejorar_redaccion_ia", "Mejorar redacción con IA al redactar", SEC_GENERALES, "Ctrl+Shift+R"),
 
     ("media_retroceder", "Retroceder en la reproducción", SEC_REPRODUCTOR, "F1"),
     ("media_play_pausa", "Reproducir o pausar", SEC_REPRODUCTOR, "F2"),

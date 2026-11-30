@@ -12,11 +12,12 @@ from .prefs_general import _PrefGeneralMixin
 from .prefs_accesibilidad import _PrefAccMixin
 from .prefs_telegram import _PrefTelegramMixin
 from .prefs_avanzado import _PrefAvanzadoMixin
+from .prefs_ia import _PrefIAMixin
 
 log = logging.getLogger(__name__)
 
 
-class PreferencesDialog(_PrefGeneralMixin, _PrefAccMixin, _PrefTelegramMixin, _PrefAvanzadoMixin, wx.Dialog):
+class PreferencesDialog(_PrefGeneralMixin, _PrefAccMixin, _PrefTelegramMixin, _PrefAvanzadoMixin, _PrefIAMixin, wx.Dialog):
     """Ventana de configuración accesible organizada en un árbol de secciones y
     subsecciones a la izquierda y el panel de opciones correspondiente a la derecha."""
 
@@ -57,6 +58,7 @@ class PreferencesDialog(_PrefGeneralMixin, _PrefAccMixin, _PrefTelegramMixin, _P
             (0, _("Sonidos"), self._crear_panel_sounds),
             (1, _("Micrófono"), self._panel_microfono),
             (0, _("Traducción"), self._crear_panel_translation),
+            (0, _("Inteligencia Artificial"), self._panel_ia),
             (0, _("Proxy"), self._crear_panel_proxy),
         ]
 
@@ -328,6 +330,22 @@ class PreferencesDialog(_PrefGeneralMixin, _PrefAccMixin, _PrefTelegramMixin, _P
             config.set("translation", "copy_on_translate", self.cb_copy_translation.GetValue())
         if hasattr(self, "cb_save_translation_history"):
             config.set("translation", "save_history", self.cb_save_translation_history.GetValue())
+
+        # Inteligencia Artificial
+        if hasattr(self, "choice_ai_prov") and getattr(self, "_ai_prov_ids", None):
+            sel = self.choice_ai_prov.GetSelection()
+            if 0 <= sel < len(self._ai_prov_ids):
+                config.set("ai", "provider", self._ai_prov_ids[sel])
+        if hasattr(self, "txt_gemini_keys"):
+            lineas = [k.strip() for k in self.txt_gemini_keys.GetValue().splitlines() if k.strip()]
+            config.set("ai", "gemini_api_keys", lineas)
+            config.set("ai", "gemini_api_key", lineas[0] if lineas else "")
+        if hasattr(self, "combo_ai_model"):
+            mod = self.combo_ai_model.GetValue().strip()
+            if mod:
+                config.set("ai", "model", mod)
+        if hasattr(self, "cb_ai_cache"):
+            config.set("ai", "cache_responses", self.cb_ai_cache.GetValue())
 
         # Proxy
         if hasattr(self, "cb_proxy_enabled"):
