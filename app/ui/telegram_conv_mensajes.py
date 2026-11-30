@@ -130,7 +130,8 @@ class _ConvMensajesMixin:
         return re.findall(r'https?://[^\s\)\]\}<>"]+', text or "")
 
     def _volcar_fila_msg(self, idx, valores):
-        """Inserta una fila de mensaje rellenando cada columna con el valor de su campo."""
+        """Inserta una fila de mensaje rellenando cada columna con el valor de su campo y aplicando
+        la plantilla de lectura accesible para lectores de pantalla."""
         cols = getattr(self, "_cols_msgs", []) or []
         pos = 0
         for i, (campo, _e) in enumerate(cols):
@@ -139,6 +140,17 @@ class _ConvMensajesMixin:
                 pos = self.lista_msgs.InsertItem(idx, val)
             else:
                 self.lista_msgs.SetItem(pos, i, val)
+
+        try:
+            from app.core.plantillas import definicion, pulir_lectura
+            from collections import defaultdict
+            plantilla = config.get("accessibility", "telegram_message", "") or definicion("telegram_message")["default"]
+            lectura = pulir_lectura(plantilla.format_map(defaultdict(str, valores)))
+            if lectura:
+                self.lista_msgs.establecer_lectura(pos, lectura)
+        except Exception:
+            pass
+
         return pos
     def _on_key_down(self, event):
         code = event.GetKeyCode()

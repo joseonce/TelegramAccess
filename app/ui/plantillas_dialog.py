@@ -168,7 +168,6 @@ class EditorPlantillasDialog(wx.Dialog):
         _nombre, plantilla = self._presets_actuales[sel - 1]
         self.txt_plantilla.ChangeValue(plantilla)
         self._refrescar_preview()
-        speak(_("Modelo aplicado."), interrupt=True)
 
     # --- edición ---
     def _insertar_campo(self):
@@ -179,6 +178,7 @@ class EditorPlantillasDialog(wx.Dialog):
         pos = self.txt_plantilla.GetInsertionPoint()
         self.txt_plantilla.WriteText(marcador)
         self.txt_plantilla.SetInsertionPoint(pos + len(marcador))
+        self._refrescar_preview()
         self.txt_plantilla.SetFocus()
         speak(_("Insertado {0}.").format(marcador), interrupt=True)
 

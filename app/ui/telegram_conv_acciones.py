@@ -223,6 +223,7 @@ class _ConvAccionesMixin:
         event_bus.unsubscribe("telegram_new_message", self._on_mensaje_tiempo_real)
         event_bus.unsubscribe("telegram_message_edited", self._on_mensaje_editado_tr)
         event_bus.unsubscribe("telegram_messages_deleted", self._on_mensajes_borrados_tr)
+        event_bus.unsubscribe("plantillas_actualizadas", self._on_plantillas_actualizadas)
         if getattr(self, "_typing_timer", None):
             try:
                 self._typing_timer.Stop()

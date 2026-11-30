@@ -83,10 +83,25 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         # TIEMPO REAL: ediciones y borrados de mensajes de ESTE chat se reflejan al instante.
         event_bus.subscribe("telegram_message_edited", self._on_mensaje_editado_tr)
         event_bus.subscribe("telegram_messages_deleted", self._on_mensajes_borrados_tr)
+        event_bus.subscribe("plantillas_actualizadas", self._on_plantillas_actualizadas)
         self._cargar_estado_inicial()
         self._restaurar_borrador()
         self._comprobar_es_admin()
         self._comprobar_permiso_publicar()
+
+    def _on_plantillas_actualizadas(self):
+        """Si el usuario cambió las plantillas en Herramientas, regenerar columnas y lectura."""
+        try:
+            wx.CallAfter(self._recargar_plantilla_mensajes)
+        except Exception:
+            pass
+
+    def _recargar_plantilla_mensajes(self):
+        try:
+            self._construir_columnas_msgs()
+            self._cargar_mensajes_cache()
+        except Exception:
+            pass
 
     def _on_mensaje_tiempo_real(self, account_id, chat_id):
         """(Hilo de Telegram) Llega un mensaje nuevo; si es de este chat, refrescar la lista."""

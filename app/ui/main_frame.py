@@ -279,17 +279,11 @@ class MainFrame(wx.Frame):
         item_teclas_h = menu_herramientas.Append(wx.ID_ANY, "Personalizar atajos de teclado...", "Editar los atajos de teclado de la aplicación")
         self.Bind(wx.EVT_MENU, self._on_personalizar_teclas, item_teclas_h)
 
-        item_mapa_invisible = menu_herramientas.Append(wx.ID_ANY, "Editor del mapa invisible de teclado...", "Personalizar combinaciones y teclas del mapa invisible")
-        self.Bind(wx.EVT_MENU, self._on_mapa_invisible, item_mapa_invisible)
-
         item_snippets = menu_herramientas.Append(wx.ID_ANY, "Fragmentos de texto (snippets)...\tCtrl+Shift+J", "Gestionar fragmentos de texto reutilizables")
         self.Bind(wx.EVT_MENU, self._on_snippets, item_snippets)
 
         item_plantillas = menu_herramientas.Append(wx.ID_ANY, "Plantillas de lectura y columnas...", "Personalizar columnas y formato de lectura de mensajes y chats")
         self.Bind(wx.EVT_MENU, self._on_plantillas, item_plantillas)
-
-        item_tts = menu_herramientas.Append(wx.ID_ANY, "Lector de texto en voz alta (TTS)...", "Abrir el lector de texto accesible")
-        self.Bind(wx.EVT_MENU, self._on_lector_tts, item_tts)
 
         menu_herramientas.AppendSeparator()
 
@@ -539,18 +533,37 @@ class MainFrame(wx.Frame):
 
             self._refrescar_carpetas_cache()
 
-            # Columnas
-            self.lista_items.InsertColumn(0, "Chat / Título", width=220)
-            self.lista_items.InsertColumn(1, "Tipo", width=100)
-            self.lista_items.InsertColumn(2, "No leídos", width=80)
-            self.lista_items.InsertColumn(3, "Último mensaje", width=300)
-            self.lista_items.InsertColumn(4, "Fecha", width=120)
-            self.lista_items.InsertColumn(5, "Estado", width=120)
-
             # Si el buffer es contactos
             if self.active_timeline_type == "contacts":
+                while self.lista_items.GetColumnCount() > 0:
+                    self.lista_items.DeleteColumn(0)
+                self.lista_items.InsertColumn(0, "Contacto", width=220)
+                self.lista_items.InsertColumn(1, "Tipo", width=100)
+                self.lista_items.InsertColumn(2, "", width=50)
+                self.lista_items.InsertColumn(3, "Usuario", width=150)
+                self.lista_items.InsertColumn(4, "Teléfono", width=150)
+                self.lista_items.InsertColumn(5, "", width=50)
                 self._cargar_contactos()
                 return
+
+            # Columnas según la plantilla configurada para telegram_chat
+            from app.core.plantillas import columnas_de_plantilla, definicion, pulir_lectura
+            from collections import defaultdict
+
+            _ANCHOS_CHAT = {
+                "chat": 220, "type": 100, "unread": 90, "content": 300,
+                "date": 120, "silenciado": 90, "fijado": 80, "verificado": 90, "protegido": 90
+            }
+
+            plantilla_chat = config.get("accessibility", "telegram_chat", "") or definicion("telegram_chat")["default"]
+            cols_chat = columnas_de_plantilla(plantilla_chat)
+            if not cols_chat:
+                cols_chat = columnas_de_plantilla(definicion("telegram_chat")["default"])
+
+            while self.lista_items.GetColumnCount() > 0:
+                self.lista_items.DeleteColumn(0)
+            for i, (campo, enc) in enumerate(cols_chat):
+                self.lista_items.InsertColumn(i, enc, width=_ANCHOS_CHAT.get(campo, 120))
 
             sql = """
             SELECT id, chat_id, title, chat_type, unread_count, last_message, last_message_date,
@@ -591,36 +604,30 @@ class MainFrame(wx.Frame):
                 tipo_txt = tipo_labels.get(chat_type, chat_type or "Chat")
                 fecha_rel = formatear_tiempo_relativo(str(last_date)) if last_date else ""
 
-                flags = []
-                if pinned:
-                    flags.append("Fijado")
-                if muted:
-                    flags.append("Silenciado")
-                if verified:
-                    flags.append("Verificado")
-                if protected:
-                    flags.append("Protegido")
-                if blocked:
-                    flags.append("Bloqueado")
-                flags_txt = ", ".join(flags)
+                valores = {
+                    "chat": title or "Sin título",
+                    "type": tipo_txt,
+                    "unread": f"{unread} sin leer" if unread > 0 else "",
+                    "content": (last_msg or "").replace("\n", " "),
+                    "date": fecha_rel,
+                    "silenciado": "Silenciado" if muted else "",
+                    "fijado": "Fijado" if pinned else "",
+                    "verificado": "Verificado" if verified else "",
+                    "protegido": "Protegido" if protected else "",
+                }
 
-                self.lista_items.InsertItem(idx, title or "Sin título")
-                self.lista_items.SetItem(idx, 1, tipo_txt)
-                self.lista_items.SetItem(idx, 2, str(unread) if unread > 0 else "")
-                self.lista_items.SetItem(idx, 3, (last_msg or "").replace("\n", " "))
-                self.lista_items.SetItem(idx, 4, fecha_rel)
-                self.lista_items.SetItem(idx, 5, flags_txt)
+                for col_idx, (campo, _enc) in enumerate(cols_chat):
+                    val = valores.get(campo, "")
+                    if col_idx == 0:
+                        self.lista_items.InsertItem(idx, val)
+                    else:
+                        self.lista_items.SetItem(idx, col_idx, val)
 
-                # Lectura accesible completa para el lector de pantalla
-                lectura = f"{title}. {tipo_txt}."
-                if unread > 0:
-                    lectura += f" {unread} mensajes no leídos."
-                if last_msg:
-                    lectura += f" Último mensaje: {last_msg}."
-                if fecha_rel:
-                    lectura += f" {fecha_rel}."
-                if flags_txt:
-                    lectura += f" {flags_txt}."
+                # Lectura accesible completa para el lector de pantalla según la plantilla
+                try:
+                    lectura = pulir_lectura(plantilla_chat.format_map(defaultdict(str, valores)))
+                except Exception:
+                    lectura = f"{title}. {tipo_txt}."
                 self.lista_items.establecer_lectura(idx, lectura)
 
                 self.lista_items_db_ids.append(f"{self.active_account_id}|{chat_id}|{title or ''}")
@@ -1504,8 +1511,18 @@ class MainFrame(wx.Frame):
 
     def _on_plantillas(self, event):
         from .plantillas_dialog import EditorPlantillasDialog
+        from app.core.config_manager import config
+        from app.core.speech import speak
+        from app.core.i18n import _
+        from app.core.event_bus import event_bus
         dlg = EditorPlantillasDialog(self)
-        dlg.ShowModal()
+        if dlg.ShowModal() == wx.ID_OK and getattr(dlg, "hubo_cambios", False):
+            for clave, val in getattr(dlg, "_finales", {}).items():
+                config.set("accessibility", clave, val)
+            config.save()
+            self._cargar_listado_chats()
+            event_bus.emit("plantillas_actualizadas")
+            speak(_("Plantillas guardadas y aplicadas."), interrupt=True)
         dlg.Destroy()
 
     def _on_lector_tts(self, event):
