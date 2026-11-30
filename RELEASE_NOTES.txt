@@ -1,0 +1,7 @@
+• Nueva sección de Inteligencia Artificial en Preferencias (Ctrl+P): configuración de claves API de Gemini (con rotación de claves), modelos y prueba instantánea de conexión.
+• Mejora de redacción con IA en tiempo real (Ctrl+Shift+R y botón en pantalla): analiza y corrige ortografía, gramática y estilo de tus mensajes antes de enviarlos.
+• Submenús de modelos de lectura accesibles directamente desde el menú contextual de chats ("Por defecto (no leídos al principio)", etc.) y en el menú Ver.
+• Submenú de modelos de lectura de mensajes accesible en el menú contextual de cualquier mensaje dentro de la conversación.
+• Corrección completa del menú contextual en la lista de mensajes de conversación con tecla Aplicaciones, Shift+F10 y Ctrl+M.
+• Tecla Supr (Delete) para borrar rápidamente mensajes en la conversación con confirmación.
+• Sonido continuo de espera diferido: solo se escucha tras la confirmación de la actualización mientras se instala la nueva versión.

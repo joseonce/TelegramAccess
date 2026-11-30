@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """Conversación Telegram: lista de mensajes, navegación y menú contextual (mixin).
 """
+import os
+import logging
 import app.core.i18n
 import wx
 from app.core.privacy import abrir_url
@@ -10,6 +12,8 @@ from app.core.database import db
 from app.core.config_manager import config
 from app.core.task_manager import task_manager
 from app.services.telegram.telegram_service import telegram_service
+
+log = logging.getLogger(__name__)
 
 # Tipos de adjunto que REALMENTE se descargan como archivo. Otros media (encuesta, ubicación,
 # contacto, enlace, dado, juego...) NO tienen archivo, así que su menú NO debe ofrecer descargar.
@@ -1132,7 +1136,16 @@ class _ConvMensajesMixin:
             except Exception:
                 pos = wx.DefaultPosition
 
-        self.lista_msgs.PopupMenu(menu, pos)
+        try:
+            if pos != wx.DefaultPosition and pos != (-1, -1):
+                self.lista_msgs.PopupMenu(menu, pos)
+            else:
+                self.lista_msgs.PopupMenu(menu)
+        except Exception:
+            try:
+                self.PopupMenu(menu)
+            except Exception as e:
+                log.error(f"Error al abrir menú contextual: {e}")
         menu.Destroy()
 
     def _aplicar_preset_msg_local(self, plantilla: str, nombre: str):
@@ -1141,6 +1154,11 @@ class _ConvMensajesMixin:
         config.save()
         from app.core.event_bus import event_bus
         event_bus.emit("plantillas_actualizadas")
+        try:
+            self._construir_columnas_msgs()
+            self._cargar_mensajes_cache()
+        except Exception:
+            pass
         speak(_("Modelo de mensajes aplicado: {0}").format(nombre), interrupt=True)
 
     def _abrir_archivo(self, ruta):

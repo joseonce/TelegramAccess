@@ -849,6 +849,21 @@ class MainFrame(wx.Frame):
             self.Bind(wx.EVT_MENU, lambda e, c=chat_id: self._chat_accion(c, "salir"), it_out)
 
         menu.AppendSeparator()
+
+        # Submenú Modelo de lectura de chats
+        from app.core.plantillas import definicion
+        d_chat = definicion("telegram_chat")
+        if d_chat and "presets" in d_chat:
+            sub_modelos_chats = wx.Menu()
+            actual_chat = config.get("accessibility", "telegram_chat", "") or d_chat["default"]
+            for nom_fn, plant in d_chat["presets"]:
+                nom = nom_fn()
+                it = sub_modelos_chats.AppendRadioItem(wx.ID_ANY, nom)
+                if plant == actual_chat:
+                    it.Check(True)
+                self.Bind(wx.EVT_MENU, lambda e, p=plant, n=nom: self._aplicar_preset_chat(p, n), it)
+            menu.AppendSubMenu(sub_modelos_chats, "Modelo de lectura de chats")
+
         it_prop = menu.Append(wx.ID_ANY, "Propiedades del chat...")
         self.Bind(wx.EVT_MENU, lambda e, c=chat_id, t=title: self._on_chat_propiedades(c, t), it_prop)
 

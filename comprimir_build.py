@@ -114,6 +114,14 @@ def main():
     print(f" - SHA-256: {sha256_hash}")
 
     print("\n[3/3] Generando manifiesto version.json...")
+    notes_file = BASE_DIR / "RELEASE_NOTES.txt"
+    if notes_file.exists():
+        notas = notes_file.read_text(encoding="utf-8").strip()
+    else:
+        notas = (
+            "• Actualización con mejoras de estabilidad, corrección de menús contextuales y modelos de lectura."
+        )
+
     manifiesto = {
         "version": version,
         "date": str(date.today()),
@@ -121,12 +129,7 @@ def main():
         "size": tam_bytes,
         "sha256": sha256_hash,
         "url": f"https://github.com/{GITHUB_USER}/{GITHUB_REPO}/releases/download/v{version}/{zip_nombre}",
-        "notes": (
-            "• Retirada completa de los módulos y opciones de llamadas de voz y videollamadas, logrando una aplicación mucho más ligera, limpia y estable.\n"
-            "• Interfaz de conversación y menús contextuales simplificados y más rápidos.\n"
-            "• Cierre y arranque ordenado de clientes de Telegram sin hilos nativos de audio en segundo plano.\n"
-            "• Telegram Drive: almacenamiento en la nube privada personal 100 % accesible y funcional."
-        )
+        "notes": notas
     }
 
     json_destino.write_text(json.dumps(manifiesto, indent=4, ensure_ascii=False), encoding="utf-8")
