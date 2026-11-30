@@ -204,6 +204,41 @@ class MainFrame(wx.Frame):
         item_ir_lista = menu_ver.Append(wx.ID_ANY, "Ir a la lista de chats\tAlt+2", "Enfocar la lista de chats")
         self.Bind(wx.EVT_MENU, lambda e: self.lista_items.SetFocus(), item_ir_lista)
 
+        menu_ver.AppendSeparator()
+
+        # Submenú Modelo de lectura de chats
+        from app.core.plantillas import definicion
+        sub_modelos_chats = wx.Menu()
+        self._items_preset_chats = []
+        d_chat = definicion("telegram_chat")
+        actual_chat = config.get("accessibility", "telegram_chat", "") or (d_chat["default"] if d_chat else "")
+        if d_chat and "presets" in d_chat:
+            for nom_fn, plant in d_chat["presets"]:
+                nom = nom_fn()
+                it = sub_modelos_chats.AppendRadioItem(wx.ID_ANY, nom)
+                if plant == actual_chat:
+                    it.Check(True)
+                self.Bind(wx.EVT_MENU, lambda e, p=plant, n=nom: self._aplicar_preset_chat(p, n), it)
+                self._items_preset_chats.append((it, plant))
+
+        menu_ver.AppendSubMenu(sub_modelos_chats, "Modelo de lectura de chats")
+
+        # Submenú Modelo de lectura de mensajes
+        sub_modelos_msgs = wx.Menu()
+        self._items_preset_msgs = []
+        d_msg = definicion("telegram_message")
+        actual_msg = config.get("accessibility", "telegram_message", "") or (d_msg["default"] if d_msg else "")
+        if d_msg and "presets" in d_msg:
+            for nom_fn, plant in d_msg["presets"]:
+                nom = nom_fn()
+                it = sub_modelos_msgs.AppendRadioItem(wx.ID_ANY, nom)
+                if plant == actual_msg:
+                    it.Check(True)
+                self.Bind(wx.EVT_MENU, lambda e, p=plant, n=nom: self._aplicar_preset_msg(p, n), it)
+                self._items_preset_msgs.append((it, plant))
+
+        menu_ver.AppendSubMenu(sub_modelos_msgs, "Modelo de lectura de mensajes")
+
         menubar.Append(menu_ver, "&Ver")
 
         # --- TELEGRAM ---
@@ -1525,12 +1560,45 @@ class MainFrame(wx.Frame):
                 config.save()
                 self._cargar_listado_chats()
                 event_bus.emit("plantillas_actualizadas")
+                self._actualizar_checks_presets()
                 speak(_("Plantillas guardadas y aplicadas."), interrupt=True)
             dlg.Destroy()
         except Exception as e:
             log.exception(f"Error al abrir diálogo de plantillas: {e}")
             from .accessible_controls import mostrar_error
             mostrar_error(self, f"No se pudo abrir el editor de plantillas: {e}")
+
+    def _aplicar_preset_chat(self, plantilla: str, nombre: str):
+        config.set("accessibility", "telegram_chat", plantilla)
+        config.save()
+        self._cargar_listado_chats()
+        self._actualizar_checks_presets()
+        speak(_("Modelo de chats aplicado: {0}").format(nombre), interrupt=True)
+
+    def _aplicar_preset_msg(self, plantilla: str, nombre: str):
+        config.set("accessibility", "telegram_message", plantilla)
+        config.save()
+        from app.core.event_bus import event_bus
+        event_bus.emit("plantillas_actualizadas")
+        self._actualizar_checks_presets()
+        speak(_("Modelo de mensajes aplicado: {0}").format(nombre), interrupt=True)
+
+    def _actualizar_checks_presets(self):
+        try:
+            from app.core.plantillas import definicion
+            d_chat = definicion("telegram_chat")
+            cur_chat = config.get("accessibility", "telegram_chat", "") or (d_chat["default"] if d_chat else "")
+            for it, plant in getattr(self, "_items_preset_chats", []):
+                if plant == cur_chat:
+                    it.Check(True)
+
+            d_msg = definicion("telegram_message")
+            cur_msg = config.get("accessibility", "telegram_message", "") or (d_msg["default"] if d_msg else "")
+            for it, plant in getattr(self, "_items_preset_msgs", []):
+                if plant == cur_msg:
+                    it.Check(True)
+        except Exception:
+            pass
 
     def _on_lector_tts(self, event):
         from .tts_dialog import TTSReaderDialog

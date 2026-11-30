@@ -1094,6 +1094,21 @@ class _ConvMensajesMixin:
                     item_stream = menu.Append(wx.ID_ANY, _("Reproducir en streaming (sin descargar)"))
                     self.Bind(wx.EVT_MENU, lambda e, m=meta: self._on_reproducir_streaming(m), item_stream)
 
+        # Submenú Modelo de lectura de mensajes
+        from app.core.plantillas import definicion
+        d_msg = definicion("telegram_message")
+        if d_msg and "presets" in d_msg:
+            sub_modelos_msg = wx.Menu()
+            cur_msg = config.get("accessibility", "telegram_message", "") or d_msg["default"]
+            for nom_fn, plant in d_msg["presets"]:
+                nom = nom_fn()
+                it = sub_modelos_msg.AppendRadioItem(wx.ID_ANY, nom)
+                if plant == cur_msg:
+                    it.Check(True)
+                self.Bind(wx.EVT_MENU, lambda e, p=plant, n=nom: self._aplicar_preset_msg_local(p, n), it)
+            menu.AppendSeparator()
+            menu.AppendSubMenu(sub_modelos_msg, _("Modelo de lectura de mensajes"))
+
         # Posición del menú emergente: si proviene de ratón, coordenadas en cliente;
         # si proviene de teclado, centrado sobre el elemento enfocado.
         pos = wx.DefaultPosition
@@ -1113,6 +1128,14 @@ class _ConvMensajesMixin:
 
         self.lista_msgs.PopupMenu(menu, pos)
         menu.Destroy()
+
+    def _aplicar_preset_msg_local(self, plantilla: str, nombre: str):
+        from app.core.config_manager import config
+        config.set("accessibility", "telegram_message", plantilla)
+        config.save()
+        from app.core.event_bus import event_bus
+        event_bus.emit("plantillas_actualizadas")
+        speak(_("Modelo de mensajes aplicado: {0}").format(nombre), interrupt=True)
 
     def _abrir_archivo(self, ruta):
         """Abre un archivo descargado con su aplicación predeterminada."""
