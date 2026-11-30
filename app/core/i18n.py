@@ -117,3 +117,10 @@ if not hasattr(builtins, "_"):
     fallback_trans = gettext.NullTranslations()
     fallback_trans.install()
     builtins._ = fallback_trans.gettext
+
+
+def _(text: str) -> str:
+    """Función de traducción que delega a builtins._ o devuelve el texto tal cual."""
+    f = getattr(builtins, "_", None)
+    return f(text) if callable(f) else str(text)
+

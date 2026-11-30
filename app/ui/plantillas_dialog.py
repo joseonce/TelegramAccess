@@ -9,6 +9,7 @@ teclado y verbalizado.
 
 import wx
 import logging
+from app.core.i18n import _
 from app.core.speech import speak
 from app.core.config_manager import config
 from app.core.plantillas import PLANTILLAS, render_ejemplo, definicion, REDES, plantillas_de_red
@@ -112,7 +113,6 @@ class EditorPlantillasDialog(wx.Dialog):
 
         btns = wx.BoxSizer(wx.HORIZONTAL)
         b_ok = wx.Button(self, wx.ID_OK, _("&Guardar"))
-        b_ok.SetDefault()
         b_ok.Bind(wx.EVT_BUTTON, self._on_guardar)
         btns.Add(b_ok, 0, wx.ALL, 5)
         btns.Add(wx.Button(self, wx.ID_CANCEL, _("&Cancelar")), 0, wx.ALL, 5)

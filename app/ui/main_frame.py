@@ -1510,20 +1510,27 @@ class MainFrame(wx.Frame):
         dlg.Destroy()
 
     def _on_plantillas(self, event):
-        from .plantillas_dialog import EditorPlantillasDialog
-        from app.core.config_manager import config
-        from app.core.speech import speak
-        from app.core.i18n import _
-        from app.core.event_bus import event_bus
-        dlg = EditorPlantillasDialog(self)
-        if dlg.ShowModal() == wx.ID_OK and getattr(dlg, "hubo_cambios", False):
-            for clave, val in getattr(dlg, "_finales", {}).items():
-                config.set("accessibility", clave, val)
-            config.save()
-            self._cargar_listado_chats()
-            event_bus.emit("plantillas_actualizadas")
-            speak(_("Plantillas guardadas y aplicadas."), interrupt=True)
-        dlg.Destroy()
+        wx.CallAfter(self._abrir_dialogo_plantillas)
+
+    def _abrir_dialogo_plantillas(self):
+        try:
+            from .plantillas_dialog import EditorPlantillasDialog
+            from app.core.config_manager import config
+            from app.core.speech import speak
+            from app.core.event_bus import event_bus
+            dlg = EditorPlantillasDialog(self)
+            if dlg.ShowModal() == wx.ID_OK and getattr(dlg, "hubo_cambios", False):
+                for clave, val in getattr(dlg, "_finales", {}).items():
+                    config.set("accessibility", clave, val)
+                config.save()
+                self._cargar_listado_chats()
+                event_bus.emit("plantillas_actualizadas")
+                speak(_("Plantillas guardadas y aplicadas."), interrupt=True)
+            dlg.Destroy()
+        except Exception as e:
+            log.exception(f"Error al abrir diálogo de plantillas: {e}")
+            from .accessible_controls import mostrar_error
+            mostrar_error(self, f"No se pudo abrir el editor de plantillas: {e}")
 
     def _on_lector_tts(self, event):
         from .tts_dialog import TTSReaderDialog
