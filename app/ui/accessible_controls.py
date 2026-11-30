@@ -991,6 +991,15 @@ class MensajeDialog(wx.Dialog):
         if multilinea:
             txt = wx.TextCtrl(self, value=mensaje, style=wx.TE_MULTILINE | wx.TE_READONLY,
                               size=(420, 180), name=titulo or _("Mensaje"))
+            def _on_txt_key(event):
+                if event.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+                    if estilo in ("confirm", "confirm_cancel"):
+                        self.EndModal(wx.ID_YES)
+                    else:
+                        self.EndModal(wx.ID_OK)
+                    return
+                event.Skip()
+            txt.Bind(wx.EVT_KEY_DOWN, _on_txt_key)
             sizer.Add(txt, 1, wx.EXPAND | wx.ALL, 12)
         else:
             lbl = wx.StaticText(self, label=mensaje)

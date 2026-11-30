@@ -201,7 +201,6 @@ class DialogoActualizacion(wx.Dialog):
         self.btn_instalar.Disable()
         self.btn_cerrar.SetLabel(_("&Cancelar"))
         speak(_("Iniciando descarga de la actualización..."), interrupt=True)
-        self._iniciar_sonido_espera()
 
         threading.Thread(target=self._trabajo_descarga_e_instalacion, daemon=True).start()
 

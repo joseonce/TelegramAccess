@@ -634,6 +634,12 @@ class _ConvMensajesMixin:
 
         # Atajos multimedia desde la lista de mensajes (F1..F4, F7..F10 y Shift+Flechas)
         if mods == wx.MOD_NONE:
+            if code == wx.WXK_DELETE:
+                idx = self._indice_msg_actual()
+                if 0 <= idx < len(self.msg_rows):
+                    meta = self.msg_rows[idx]
+                    self._on_borrar(meta)
+                return
             from app.services.media_player.player_service import player_service
             if code == wx.WXK_F1:
                 player_service.retroceder(5.0)
