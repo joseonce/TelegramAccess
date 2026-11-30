@@ -12,7 +12,7 @@ import logging
 from app.core.i18n import _
 from app.core.speech import speak
 from app.core.config_manager import config
-from app.core.plantillas import PLANTILLAS, render_ejemplo, definicion, REDES, plantillas_de_red
+from app.core.plantillas import PLANTILLAS, render_ejemplo, definicion
 from .accessible_controls import AccessibleTextCtrl
 
 log = logging.getLogger(__name__)
@@ -32,28 +32,22 @@ class EditorPlantillasDialog(wx.Dialog):
         # Copia para detectar al guardar si hubo cambios (para avisar de que hay que reiniciar).
         self._valores_iniciales = dict(self._valores)
         self.hubo_cambios = False
-        self._red_actual = REDES[0][0]
-        self._plantillas_red = plantillas_de_red(self._red_actual)
-        self._clave_actual = self._plantillas_red[0]["clave"]
+        self._plantillas = list(PLANTILLAS)
+        self._clave_actual = self._plantillas[0]["clave"]
         self._init_ui()
         self.CenterOnParent()
-        self._rellenar_plantillas_de_red()
         self._cargar_plantilla(0)
-        self.choice_red.SetFocus()
+        self.choice_plantilla.SetFocus()
 
     def _init_ui(self):
         s = wx.BoxSizer(wx.VERTICAL)
 
-        # Red social: cada red tiene su PROPIO juego de plantillas independiente.
-        s.Add(wx.StaticText(self, label=_("&Red social:")), 0, wx.LEFT | wx.TOP, 8)
-        self.choice_red = wx.Choice(self, choices=[n() for _c, n in REDES], name=_("Red social"))
-        self.choice_red.SetSelection(0)
-        self.choice_red.Bind(wx.EVT_CHOICE, self._on_cambiar_red)
-        s.Add(self.choice_red, 0, wx.EXPAND | wx.ALL, 8)
-
-        # Plantilla a editar (de la red elegida).
+        # Plantilla a editar.
         s.Add(wx.StaticText(self, label=_("&Plantilla a editar:")), 0, wx.LEFT | wx.TOP, 8)
-        self.choice_plantilla = wx.Choice(self, choices=[], name=_("Plantilla a editar"))
+        self.choice_plantilla = wx.Choice(
+            self, choices=[p["nombre"]() for p in self._plantillas], name=_("Plantilla a editar")
+        )
+        self.choice_plantilla.SetSelection(0)
         self.choice_plantilla.Bind(wx.EVT_CHOICE, self._on_cambiar_plantilla)
         s.Add(self.choice_plantilla, 0, wx.EXPAND | wx.ALL, 8)
 
@@ -120,23 +114,9 @@ class EditorPlantillasDialog(wx.Dialog):
 
         self.SetSizer(s)
 
-    # --- red / carga / cambio de plantilla ---
-    def _rellenar_plantillas_de_red(self):
-        """Rellena el desplegable de plantillas con las de la red seleccionada."""
-        self._plantillas_red = plantillas_de_red(self._red_actual)
-        self.choice_plantilla.Set([p["nombre"]() for p in self._plantillas_red])
-        if self._plantillas_red:
-            self.choice_plantilla.SetSelection(0)
-
-    def _on_cambiar_red(self, event):
-        # Conservar lo escrito antes de cambiar de red.
-        self._valores[self._clave_actual] = self.txt_plantilla.GetValue()
-        self._red_actual = REDES[self.choice_red.GetSelection()][0]
-        self._rellenar_plantillas_de_red()
-        self._cargar_plantilla(0)
-
+    # --- carga / cambio de plantilla ---
     def _cargar_plantilla(self, idx):
-        d = self._plantillas_red[idx]
+        d = self._plantillas[idx]
         self._clave_actual = d["clave"]
         # Campos.
         self.lista_campos.Clear()
