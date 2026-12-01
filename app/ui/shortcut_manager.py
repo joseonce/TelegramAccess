@@ -34,9 +34,9 @@ CATALOGO: List[Tuple[str, str, str, str]] = [
     ("insertar_fragmento", "Insertar un fragmento de texto al redactar", SEC_GENERALES, "Ctrl+Shift+J"),
     ("mejorar_redaccion_ia", "Mejorar redacción con IA al redactar", SEC_GENERALES, "Ctrl+Shift+R"),
 
-    ("media_retroceder", "Retroceder en la reproducción", SEC_REPRODUCTOR, "F1"),
+    ("media_retroceder", "Retroceder en la reproducción", SEC_REPRODUCTOR, "Shift+Left"),
     ("media_play_pausa", "Reproducir o pausar", SEC_REPRODUCTOR, "F2"),
-    ("media_avanzar", "Avanzar en la reproducción", SEC_REPRODUCTOR, "F3"),
+    ("media_avanzar", "Avanzar en la reproducción", SEC_REPRODUCTOR, "Shift+Right"),
     ("media_detener", "Detener la reproducción", SEC_REPRODUCTOR, "F4"),
     ("media_bajar_volumen", "Bajar el volumen", SEC_REPRODUCTOR, "F9"),
     ("media_subir_volumen", "Subir el volumen", SEC_REPRODUCTOR, "F10"),

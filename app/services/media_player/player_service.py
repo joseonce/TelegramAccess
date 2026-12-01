@@ -242,6 +242,47 @@ class PlayerService:
         else:
             speak(_("No hay ningún medio reproduciéndose."), interrupt=True)
 
+    def esta_activo(self) -> bool:
+        """True si hay un medio cargado (reproduciéndose o pausado)."""
+        try:
+            return self.backend.obtener_estado() in ("reproduciendo", "pausado", "cargado")
+        except Exception:
+            return False
+
+    def esta_reproduciendo(self) -> bool:
+        """True solo si hay audio reproduciéndose activamente."""
+        try:
+            return self.backend.obtener_estado() == "reproduciendo"
+        except Exception:
+            return False
+
+    def manejar_flecha_audio(self, es_derecha: bool, ctrl: bool = False, shift: bool = False) -> bool:
+        """Avanza o retrocede si hay reproducción activa según modificadores:
+        - Sin modificadores: 5 s (solo mientras se está reproduciendo activamente).
+        - Shift+Flecha: 5 s (reproduciendo o en pausa).
+        - Ctrl+Flecha: 15 s (reproduciendo o en pausa).
+        - Ctrl+Shift+Flecha: 30 s (reproduciendo o en pausa).
+        Devuelve True si consumió la acción.
+        """
+        if not ctrl and not shift:
+            if not self.esta_reproduciendo():
+                return False
+            paso = 5.0
+        else:
+            if not self.esta_activo():
+                return False
+            if ctrl and shift:
+                paso = 30.0
+            elif ctrl:
+                paso = 15.0
+            else:
+                paso = 5.0
+        if es_derecha:
+            self.avanzar(paso)
+        else:
+            self.retroceder(paso)
+        return True
+
     def seek(self, segundos: float):
         """Salta a un segundo concreto."""
         if self.backend.obtener_estado() != "inactivo":

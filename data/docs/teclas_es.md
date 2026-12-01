@@ -1,6 +1,6 @@
 # TelegramAccess — Atajos de Teclado
 
-**Versión 1.0.51**  
+**Versión 1.0.52**  
 **Desarrollador / Adaptador:** José Manuel Fernández Cortés  
 **Autor original de Social RSS:** Héctor J. Benítez Corredera (xebolax)  
 **Licencia:** GPL (Licencia Pública General de GNU)  
@@ -90,16 +90,16 @@
 
 ## 4. Controles del reproductor de audio
 
-Disponibles en la ventana principal y dentro de la conversación (incluso mientras escribes):
+Disponibles en la ventana principal y dentro de la conversación (las teclas **F1** y **F3** quedan libres para el manual y usos futuros):
 
 | Tecla | Acción |
 |---|---|
-| **F1** | Retroceder en la reproducción |
-| **F2** | Reproducir o pausar |
-| **F3** | Avanzar en la reproducción |
+| **F2** (o **Espacio** en lista de mensajes) | Reproducir o pausar |
 | **F4** | Detener reproducción |
-| **Mayús+Izquierda / Mayús+Derecha** | Retroceder / avanzar 5 segundos (en lista de mensajes) |
-| **Ctrl+Mayús+Izquierda / Ctrl+Mayús+Derecha** | Retroceder / avanzar 30 segundos (en lista de mensajes) |
+| **Flecha Izquierda / Flecha Derecha** | Retroceder / avanzar 5 s mientras se está reproduciendo audio (fuera de cuadros de edición; al pausar o detener vuelven a navegar columnas) |
+| **Mayús+Izquierda / Mayús+Derecha** | Retroceder / avanzar 5 segundos (audio activo o en pausa) |
+| **Ctrl+Izquierda / Ctrl+Derecha** | Retroceder / avanzar 15 segundos (audio activo o en pausa) |
+| **Ctrl+Mayús+Izquierda / Ctrl+Mayús+Derecha** | Retroceder / avanzar 30 segundos (audio activo o en pausa) |
 | **F7** | Reducir la velocidad de reproducción |
 | **F8** | Aumentar la velocidad de reproducción |
 | **F9** | Bajar el volumen |

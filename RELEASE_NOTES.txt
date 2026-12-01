@@ -1,4 +1,4 @@
-• Corrección de accesibilidad total en descripciones de imágenes y resúmenes de texto con IA: ahora se abren siempre en un cuadro de texto de solo lectura 100 % alcanzable con Tab, legible línea a línea con lector de pantalla y con botones «Copiar texto» y «Aceptar» (Intro/Escape para cerrar).
-• Reparación integral de Carpetas de Telegram (añadir/quitar chats desde menú contextual, edición de chats y filtros automáticos, preservación al renombrar).
-• Corrección de «Restaurar todas» y «Restaurar esta» en el Editor de plantillas y memoria de plantillas personalizadas.
-• Manual de usuario, atajos de teclado y ficha técnica actualizados.
+• F1 y F3 liberados: F1 ahora abre siempre el Manual de usuario (y Ctrl+F1 los Atajos de teclado), dejando F3 libre para futuras funciones.
+• Control inteligente de reproducción con flechas: cuando hay audio reproduciéndose, Flecha Izquierda/Derecha avanzan o retroceden 5 s (y con Shift ±5 s, Ctrl ±15 s, Ctrl+Shift ±30 s cuando hay audio activo). Al pausar o detener, las flechas recuperan su función de navegación por columnas.
+• Ayuda y atajos en HTML accesible: el Manual (F1) y la guía de Teclas (Ctrl+F1) se generan y abren en HTML estructurado para navegar cómodamente encabezados, listas y tablas con el lector de pantalla.
+• Visor accesible de resultados de IA (descripción de imágenes y resúmenes de texto) en cuadro de texto de solo lectura navegable con Tab.

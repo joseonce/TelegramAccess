@@ -9,7 +9,7 @@ Este proyecto surge como una evolución e independización directa del módulo d
 ## Ficha técnica
 
 * **Nombre de la aplicación:** TelegramAccess
-* **Versión:** 1.0.51
+* **Versión:** 1.0.52
 * **Desarrollador / Adaptador:** José Manuel Fernández Cortés
 * **Autor original del módulo matriz ([Social RSS](https://github.com/hxebolax/SocialRSS/releases/latest)):** Héctor J. Benítez Corredera (xebolax)
 * **Licencia:** Software Libre (GNU General Public License v3)
@@ -52,13 +52,15 @@ Ventana adaptada para explorar y organizar tu almacenamiento personal en Telegra
 * **Traducción automática (Ctrl+T / Ctrl+Shift+T):** Traduce mensajes recibidos o redacta directamente en tu idioma para enviar traducido al idioma destino.
 * **Fragmentos de texto rápidos (Ctrl+Shift+J):** Inserta textos frecuentes o firmas con un par de pulsaciones.
 
-### Reproductor multimedia integrado con teclas de función
+### Reproductor multimedia integrado y control por flechas
 Controla notas de voz, audios y vídeos directamente desde el teclado sin perder el contexto de la conversación:
-* **F1 / F3:** Retroceder / Avanzar en la pista (**Shift+Izquierda/Derecha** 5 s y **Ctrl+Shift+Izquierda/Derecha** 30 s).
+* **Flecha Izquierda / Derecha** (mientras suena el audio): Retrocede / avanza 5 s (al pausar o detener recuperan la navegación por columnas).
+* **Shift+Izquierda/Derecha (5 s), Ctrl+Izquierda/Derecha (15 s) y Ctrl+Shift+Izquierda/Derecha (30 s):** Desplazamiento fino o rápido en la pista.
 * **F2 / Espacio:** Pausar o reanudar reproducción.
 * **F4:** Detener la reproducción.
 * **F7 / F8:** Disminuir o aumentar la velocidad de reproducción.
 * **F9 / F10:** Bajar o subir el volumen.
+* **F1 / Ctrl+F1:** Manual de usuario y atajos de teclado en HTML accesible para navegar encabezados y tablas.
 
 ### Actualizaciones automáticas con guía acústica
 Cuenta con un actualizador integrado que comprueba automáticamente si existe una nueva versión en el [repositorio de TelegramAccess](https://github.com/joseonce/TelegramAccess/releases/latest) con verificación SHA-256. Tras aceptar la confirmación de reinicio, reproduce un sonido continuo de espera (`updating.wav`) mientras se instalan los archivos hasta que la nueva versión vuelve a abrirse, preservando de manera totalmente segura las credenciales, sesiones y bases de datos locales.

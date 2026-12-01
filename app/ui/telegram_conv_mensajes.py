@@ -160,18 +160,12 @@ class _ConvMensajesMixin:
         code = event.GetKeyCode()
         mods = event.GetModifiers()
 
-        # Atajos multimedia mientras se redacta (F1..F4 y F7..F10)
-        if mods == wx.MOD_NONE and code in (wx.WXK_F1, wx.WXK_F2, wx.WXK_F3, wx.WXK_F4,
+        # Atajos multimedia mientras se redacta (F2, F4, F7..F10). F1 queda libre para Manual.
+        if mods == wx.MOD_NONE and code in (wx.WXK_F2, wx.WXK_F4,
                                             wx.WXK_F7, wx.WXK_F8, wx.WXK_F9, wx.WXK_F10):
             from app.services.media_player.player_service import player_service
-            if code == wx.WXK_F1:
-                player_service.retroceder(5.0)
-                return
-            elif code == wx.WXK_F2:
+            if code == wx.WXK_F2:
                 player_service.alternar_pausa()
-                return
-            elif code == wx.WXK_F3:
-                player_service.avanzar(5.0)
                 return
             elif code == wx.WXK_F4:
                 player_service.detener_con_aviso()
@@ -636,7 +630,8 @@ class _ConvMensajesMixin:
         code = event.GetKeyCode()
         mods = event.GetModifiers()
 
-        # Atajos multimedia desde la lista de mensajes (F1..F4, F7..F10 y Shift+Flechas)
+        # Atajos multimedia desde la lista de mensajes (F2, F4, F7..F10; las flechas con audio
+        # activo las resuelve AccessibleListCtrl._on_key_down vía player_service.manejar_flecha_audio).
         if mods == wx.MOD_NONE:
             if code == wx.WXK_DELETE:
                 idx = self._indice_msg_actual()
@@ -645,14 +640,8 @@ class _ConvMensajesMixin:
                     self._on_borrar(meta)
                 return
             from app.services.media_player.player_service import player_service
-            if code == wx.WXK_F1:
-                player_service.retroceder(5.0)
-                return
-            elif code == wx.WXK_F2:
+            if code == wx.WXK_F2:
                 player_service.alternar_pausa()
-                return
-            elif code == wx.WXK_F3:
-                player_service.avanzar(5.0)
                 return
             elif code == wx.WXK_F4:
                 player_service.detener_con_aviso()
@@ -668,22 +657,6 @@ class _ConvMensajesMixin:
                 return
             elif code == wx.WXK_F10:
                 player_service.subir_volumen()
-                return
-        elif mods == wx.MOD_SHIFT:
-            from app.services.media_player.player_service import player_service
-            if code == wx.WXK_LEFT:
-                player_service.retroceder(5.0)
-                return
-            elif code == wx.WXK_RIGHT:
-                player_service.avanzar(5.0)
-                return
-        elif mods == (wx.MOD_CONTROL | wx.MOD_SHIFT):
-            from app.services.media_player.player_service import player_service
-            if code == wx.WXK_LEFT:
-                player_service.retroceder(30.0)
-                return
-            elif code == wx.WXK_RIGHT:
-                player_service.avanzar(30.0)
                 return
 
         # Menú contextual del mensaje (tecla Aplicaciones, Shift+F10 o Ctrl+M)

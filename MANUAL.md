@@ -1,6 +1,6 @@
 # TelegramAccess — Manual de Usuario
 
-**Versión 1.0.51**  
+**Versión 1.0.52**  
 **Desarrollador / Adaptador:** José Manuel Fernández Cortés  
 **Autor original de Social RSS:** Héctor J. Benítez Corredera (xebolax)  
 **Licencia:** GPL (Licencia Pública General de GNU)  
@@ -183,8 +183,8 @@ Accesible desde el menú **Archivo / Telegram → Telegram Drive (tu nube person
 ### Generales y Navegación
 | Tecla | Acción |
 |---|---|
-| **F1** | Abrir este manual de usuario |
-| **Ctrl+F1** | Ver listado de teclas de la aplicación |
+| **F1** | Abrir este manual de usuario (en HTML accesible) |
+| **Ctrl+F1** | Ver listado de teclas de la aplicación (en HTML accesible) |
 | **Ctrl+H** | Ayuda contextual sobre el control enfocado |
 | **Ctrl+P** | Abrir Preferencias |
 | **Alt+1** | Enfocar árbol de navegación y carpetas |
@@ -220,6 +220,18 @@ Accesible desde el menú **Archivo / Telegram → Telegram Drive (tu nube person
 | **Ctrl+Shift+C** | Compartir / reenviar mensajes seleccionados |
 | **Ctrl+Espacio** | Marcar / desmarcar mensaje para compartir en lote |
 | **Aplicaciones / Shift+F10 / Ctrl+M** | Abrir menú contextual del mensaje |
+
+### Reproductor de audio
+| Tecla | Acción |
+|---|---|
+| **F2** | Reproducir o pausar el audio |
+| **F4** | Detener la reproducción |
+| **Izquierda / Derecha** | Retroceder / avanzar 5 s mientras se reproduce audio (fuera del editor; al pausar vuelven a leer columnas) |
+| **Shift+Izquierda / Shift+Derecha** | Retroceder / avanzar 5 s (con audio activo o en pausa) |
+| **Ctrl+Izquierda / Ctrl+Derecha** | Retroceder / avanzar 15 s (con audio activo o en pausa) |
+| **Ctrl+Shift+Izquierda / Ctrl+Shift+Derecha** | Retroceder / avanzar 30 s (con audio activo o en pausa) |
+| **F7 / F8** | Reducir / aumentar velocidad |
+| **F9 / F10** | Bajar / subir volumen |
 
 ---
 

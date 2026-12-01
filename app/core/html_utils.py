@@ -381,3 +381,232 @@ def html_a_documento(titulo: str, html_content: str, fuente: str = "", enlace: s
 </body>
 </html>
 """
+
+
+def _md_inline_a_html(texto: str) -> str:
+	"""Convierte formato inline de Markdown (código, enlaces, negrita, cursiva) a HTML."""
+	codigos = []
+
+	def _reemp_code(m):
+		codigos.append(f"<code>{html.escape(m.group(1))}</code>")
+		return f"\x00CODE{len(codigos) - 1}\x00"
+
+	t = re.sub(r"`([^`]+)`", _reemp_code, texto or "")
+	t = html.escape(t)
+
+	# Enlaces [etiqueta](url)
+	def _reemp_link(m):
+		etiqueta = m.group(1)
+		url = html.unescape(m.group(2)).strip()
+		esquema = url.split(":", 1)[0].lower() if ":" in url.split("/", 1)[0] else ""
+		if esquema and esquema not in _ESQUEMAS_URL and not url.endswith(".md"):
+			return etiqueta
+		if url.endswith(".md"):
+			url = url[:-3] + ".html"
+		return f'<a href="{html.escape(url)}">{etiqueta}</a>'
+
+	t = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", _reemp_link, t)
+	t = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", t)
+	t = re.sub(r"__([^_]+)__", r"<strong>\1</strong>", t)
+	t = re.sub(r"(?<!\*)\*([^*\n]+)\*(?!\*)", r"<em>\1</em>", t)
+
+	for i, codigo in enumerate(codigos):
+		t = t.replace(f"\x00CODE{i}\x00", codigo)
+	return t
+
+
+def _es_linea_sep_tabla(linea: str) -> bool:
+	s = (linea or "").strip()
+	if "|" not in s:
+		return False
+	return bool(re.match(r"^\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?$", s))
+
+
+def _partir_celdas_tabla(linea: str) -> list:
+	s = (linea or "").strip()
+	if s.startswith("|"):
+		s = s[1:]
+	if s.endswith("|"):
+		s = s[:-1]
+	return [c.strip() for c in s.split("|")]
+
+
+def markdown_a_documento_html(md_texto: str, titulo: str = "TelegramAccess") -> str:
+	"""Convierte documentación Markdown (con encabezados, tablas GFM, listas y enlaces)
+	en un documento HTML5 accesible y navegable por lector de pantalla."""
+	lineas = (md_texto or "").replace("\r\n", "\n").split("\n")
+	out = []
+	i = 0
+	n = len(lineas)
+
+	while i < n:
+		linea = lineas[i]
+		stripped = linea.strip()
+		if not stripped:
+			i += 1
+			continue
+
+		# Bloque de código ```
+		if stripped.startswith("```"):
+			i += 1
+			code_lines = []
+			while i < n and not lineas[i].strip().startswith("```"):
+				code_lines.append(html.escape(lineas[i]))
+				i += 1
+			if i < n:
+				i += 1
+			out.append("<pre><code>" + "\n".join(code_lines) + "</code></pre>")
+			continue
+
+		# Regla horizontal
+		if re.match(r"^(---|___|\*\*\*)\s*$", stripped):
+			out.append("<hr>")
+			i += 1
+			continue
+
+		# Encabezado #..######
+		m_h = re.match(r"^(#{1,6})\s+(.+)$", stripped)
+		if m_h:
+			nivel = len(m_h.group(1))
+			contenido = _md_inline_a_html(m_h.group(2).strip())
+			out.append(f"<h{nivel}>{contenido}</h{nivel}>")
+			i += 1
+			continue
+
+		# Tabla GFM (cabecera + separador |---|)
+		if "|" in stripped and i + 1 < n and _es_linea_sep_tabla(lineas[i + 1]):
+			cabeceras = _partir_celdas_tabla(linea)
+			i += 2
+			filas = []
+			while i < n and "|" in lineas[i] and lineas[i].strip():
+				filas.append(_partir_celdas_tabla(lineas[i]))
+				i += 1
+			ths = "".join(f'<th scope="col">{_md_inline_a_html(c)}</th>' for c in cabeceras)
+			trs = []
+			for fila in filas:
+				# Igualar número de columnas si faltara alguna celda
+				while len(fila) < len(cabeceras):
+					fila.append("")
+				tds = "".join(f"<td>{_md_inline_a_html(c)}</td>" for c in fila[:len(cabeceras)])
+				trs.append(f"<tr>{tds}</tr>")
+			out.append(f"<table><thead><tr>{ths}</tr></thead><tbody>{''.join(trs)}</tbody></table>")
+			continue
+
+		# Lista no ordenada
+		if re.match(r"^\s*[-*+]\s+", linea):
+			items = []
+			while i < n and re.match(r"^\s*[-*+]\s+", lineas[i]):
+				txt_item = re.sub(r"^\s*[-*+]\s+", "", lineas[i]).strip()
+				items.append(f"<li>{_md_inline_a_html(txt_item)}</li>")
+				i += 1
+			out.append("<ul>" + "".join(items) + "</ul>")
+			continue
+
+		# Lista ordenada
+		if re.match(r"^\s*\d+\.\s+", linea):
+			items = []
+			while i < n and re.match(r"^\s*\d+\.\s+", lineas[i]):
+				txt_item = re.sub(r"^\s*\d+\.\s+", "", lineas[i]).strip()
+				items.append(f"<li>{_md_inline_a_html(txt_item)}</li>")
+				i += 1
+			out.append("<ol>" + "".join(items) + "</ol>")
+			continue
+
+		# Cita >
+		if stripped.startswith(">"):
+			citas = []
+			while i < n and lineas[i].strip().startswith(">"):
+				citas.append(_md_inline_a_html(re.sub(r"^\s*>\s?", "", lineas[i]).strip()))
+				i += 1
+			out.append("<blockquote><p>" + "<br>".join(citas) + "</p></blockquote>")
+			continue
+
+		# Párrafo normal
+		parr = []
+		while i < n:
+			l = lineas[i]
+			ls = l.strip()
+			if (not ls or ls.startswith("#") or ls.startswith("```") or ls.startswith(">")
+					or re.match(r"^(---|___|\*\*\*)\s*$", ls)
+					or re.match(r"^\s*[-*+]\s+", l) or re.match(r"^\s*\d+\.\s+", l)
+					or ("|" in ls and i + 1 < n and _es_linea_sep_tabla(lineas[i + 1]))):
+				break
+			salto = l.endswith("  ")
+			parr.append(_md_inline_a_html(ls) + ("<br>" if salto else " "))
+			i += 1
+		out.append("<p>" + "".join(parr).strip() + "</p>")
+
+	cuerpo = "\n".join(out)
+	titulo_seguro = html.escape(titulo or "TelegramAccess")
+	return f"""<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{titulo_seguro}</title>
+<style>
+	body {{
+		font-family: "Segoe UI", Arial, sans-serif;
+		font-size: 17px;
+		line-height: 1.6;
+		max-width: 960px;
+		margin: 0 auto;
+		padding: 1.5em;
+		background: #ffffff;
+		color: #1a1a1a;
+	}}
+	h1, h2, h3 {{ color: #0f3d7a; margin-top: 1.4em; }}
+	h1 {{ border-bottom: 2px solid #0f3d7a; padding-bottom: 0.3em; margin-top: 0; }}
+	hr {{ border: 0; border-top: 1px solid #ccc; margin: 1.5em 0; }}
+	code {{ background: #f2f4f8; padding: 0.1em 0.35em; border-radius: 4px; font-family: Consolas, monospace; }}
+	pre {{ background: #f2f4f8; padding: 0.8em; border-radius: 6px; overflow-x: auto; }}
+	table {{ border-collapse: collapse; width: 100%; margin: 1em 0; }}
+	th, td {{ border: 1px solid #888; padding: 8px 10px; text-align: left; vertical-align: top; }}
+	th {{ background: #e8effa; font-weight: 600; }}
+	tr:nth-child(even) td {{ background: #fafafa; }}
+	a {{ color: #0b5fff; }}
+	blockquote {{ border-left: 4px solid #0f3d7a; margin: 1em 0; padding: 0.4em 1em; background: #f7f9fc; }}
+</style>
+</head>
+<body>
+<main>
+{cuerpo}
+</main>
+</body>
+</html>
+"""
+
+
+def abrir_ayuda_html(nombre_base: str, titulo: str, parent=None) -> bool:
+	"""Convierte (si hace falta) `docs/<nombre_base>.md` a `docs/<nombre_base>.html` y lo abre
+	en el navegador web para navegar tablas, encabezados y enlaces con el lector de pantalla."""
+	import webbrowser
+	from app.core.paths import get_data_path
+
+	md_p = get_data_path(f"docs/{nombre_base}.md")
+	html_p = get_data_path(f"docs/{nombre_base}.html")
+
+	if md_p.exists():
+		debe_generar = (not html_p.exists()) or (md_p.stat().st_mtime > html_p.stat().st_mtime)
+		if debe_generar:
+			try:
+				html_doc = markdown_a_documento_html(md_p.read_text(encoding="utf-8"), titulo=titulo)
+				html_p.parent.mkdir(parents=True, exist_ok=True)
+				html_p.write_text(html_doc, encoding="utf-8")
+			except Exception as e:
+				log.warning(f"No se pudo generar HTML de ayuda en {html_p}: {e}")
+
+	if html_p.exists():
+		webbrowser.open(html_p.as_uri())
+		return True
+	if md_p.exists():
+		webbrowser.open(md_p.as_uri())
+		return True
+	if parent is not None:
+		try:
+			from app.ui.accessible_controls import mostrar_info
+			mostrar_info(parent, "Documento de ayuda no encontrado.")
+		except Exception:
+			pass
+	return False
+

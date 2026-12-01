@@ -762,6 +762,20 @@ class AccessibleListCtrl(wx.ListCtrl):
         if mod == wx.MOD_NONE and key == wx.WXK_SPACE:
             return
 
+        # Si hay audio activo/reproduciéndose, las flechas izquierda/derecha (y con Ctrl/Shift)
+        # avanzan o retroceden en el audio en lugar de navegar por columnas.
+        if key in (wx.WXK_LEFT, wx.WXK_RIGHT) and (mod & wx.MOD_ALT) == 0:
+            try:
+                from app.services.media_player.player_service import player_service
+                if player_service.manejar_flecha_audio(
+                    es_derecha=(key == wx.WXK_RIGHT),
+                    ctrl=bool(mod & wx.MOD_CONTROL),
+                    shift=bool(mod & wx.MOD_SHIFT),
+                ):
+                    return
+            except Exception:
+                pass
+
         # Atajos de flecha izquierda/derecha para navegar por columnas
         if mod == wx.MOD_NONE and key in (wx.WXK_LEFT, wx.WXK_RIGHT):
             if row == wx.NOT_FOUND:

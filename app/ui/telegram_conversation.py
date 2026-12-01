@@ -367,22 +367,34 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         self.Bind(wx.EVT_CHAR_HOOK, self._on_char_hook_conv)
 
     def _on_char_hook_conv(self, event):
-        """Atajos multimedia directos dentro de la ventana de conversación."""
+        """Atajos de ayuda y multimedia directos dentro de la ventana de conversación."""
         code = event.GetKeyCode()
         mods = event.GetModifiers()
+        if code == wx.WXK_F1 and mods == wx.MOD_NONE:
+            from app.core.html_utils import abrir_ayuda_html
+            abrir_ayuda_html("manual_es", "TelegramAccess — Manual de Usuario", self)
+            return
+        if code == wx.WXK_F1 and mods == wx.MOD_CONTROL:
+            from app.core.html_utils import abrir_ayuda_html
+            abrir_ayuda_html("teclas_es", "TelegramAccess — Atajos de Teclado", self)
+            return
         if mods == wx.MOD_CONTROL and code in (ord('M'), ord('m')):
             self._on_context_menu(None)
             return
+        if code in (wx.WXK_LEFT, wx.WXK_RIGHT) and (mods & wx.MOD_ALT) == 0:
+            foco = wx.Window.FindFocus()
+            if not isinstance(foco, wx.TextCtrl):
+                from app.services.media_player.player_service import player_service
+                if player_service.manejar_flecha_audio(
+                    es_derecha=(code == wx.WXK_RIGHT),
+                    ctrl=bool(mods & wx.MOD_CONTROL),
+                    shift=bool(mods & wx.MOD_SHIFT),
+                ):
+                    return
         if mods == wx.MOD_NONE:
             from app.services.media_player.player_service import player_service
-            if code == wx.WXK_F1:
-                player_service.retroceder()
-                return
-            elif code == wx.WXK_F2:
+            if code == wx.WXK_F2:
                 player_service.alternar_pausa()
-                return
-            elif code == wx.WXK_F3:
-                player_service.avanzar()
                 return
             elif code == wx.WXK_F4:
                 player_service.detener_con_aviso()

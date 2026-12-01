@@ -82,6 +82,27 @@ class MainFrame(wx.Frame):
         wx.CallLater(500, self.poner_foco_inicial)
 
         self.Bind(wx.EVT_CLOSE, self._on_close)
+        self.Bind(wx.EVT_CHAR_HOOK, self._on_main_char_hook)
+
+    def _on_main_char_hook(self, event):
+        code = event.GetKeyCode()
+        mods = event.GetModifiers()
+        if code == wx.WXK_F1 and mods == wx.MOD_NONE:
+            self._on_ver_manual(None)
+            return
+        if code == wx.WXK_F1 and mods == wx.MOD_CONTROL:
+            self._on_ver_teclas(None)
+            return
+        if code in (wx.WXK_LEFT, wx.WXK_RIGHT) and (mods & wx.MOD_ALT) == 0:
+            foco = wx.Window.FindFocus()
+            if not isinstance(foco, wx.TextCtrl):
+                if player_service.manejar_flecha_audio(
+                    es_derecha=(code == wx.WXK_RIGHT),
+                    ctrl=bool(mods & wx.MOD_CONTROL),
+                    shift=bool(mods & wx.MOD_SHIFT),
+                ):
+                    return
+        event.Skip()
 
     def poner_foco_inicial(self):
         """Asigna el foco y pasa la aplicación al primer plano."""
@@ -1379,20 +1400,12 @@ class MainFrame(wx.Frame):
 
     # --- AYUDA Y ACERCA DE ---
     def _on_ver_manual(self, event):
-        from app.core.paths import get_data_path
-        manual_p = get_data_path("docs/manual_es.md")
-        if manual_p.exists():
-            webbrowser.open(manual_p.as_uri())
-        else:
-            mostrar_info(self, "Manual de usuario no encontrado.")
+        from app.core.html_utils import abrir_ayuda_html
+        abrir_ayuda_html("manual_es", "TelegramAccess — Manual de Usuario", self)
 
     def _on_ver_teclas(self, event):
-        from app.core.paths import get_data_path
-        teclas_p = get_data_path("docs/teclas_es.md")
-        if teclas_p.exists():
-            webbrowser.open(teclas_p.as_uri())
-        else:
-            mostrar_info(self, "Documento de teclas no encontrado.")
+        from app.core.html_utils import abrir_ayuda_html
+        abrir_ayuda_html("teclas_es", "TelegramAccess — Atajos de Teclado", self)
 
     def _on_acerca_de(self, event):
         texto = (
