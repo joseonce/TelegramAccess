@@ -1,4 +1,4 @@
-• Corrección de «Restaurar todas» y «Restaurar esta» en el Editor de plantillas: ahora aplican los valores por defecto, limpian las plantillas personalizadas guardadas y actualizan al instante las listas y submenús de modelos.
-• El editor de plantillas de lectura y columnas recuerda y selecciona automáticamente tu configuración personalizada guardada al volver a abrirlo.
-• Los submenús «Modelo de lectura de chats» y «Modelo de lectura de mensajes» muestran la opción «Personalizada» cuando tienes campos editados manualmente.
-• Nueva sección de Inteligencia Artificial en Preferencias (Ctrl+P) con soporte para Gemini y mejora de redacción en vivo (Ctrl+Shift+R).
+• Reparación integral de Carpetas de Telegram: añadir o quitar chats desde el menú contextual del chat ya funciona sin errores, y renombrar una carpeta conserva todos sus chats y filtros.
+• Nuevo botón e interacción «Editar chats/filtros...» (Intro o doble clic) en Telegram > Carpetas para editar los chats incluidos y filtros automáticos (Contactos, Grupos, Canales, Bots, Solo no leídos, Sin silenciados).
+• Las carpetas del árbol de navegación ahora muestran correctamente los chats fijados y los filtrados por categoría.
+• Corrección de «Restaurar todas» y «Restaurar esta» en el Editor de plantillas.

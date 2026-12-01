@@ -790,8 +790,8 @@ class MainFrame(wx.Frame):
         menu.AppendSeparator()
 
         # Carpetas desde la memoria RAM (sin llamadas SQL ni json.loads al abrir el menú)
+        sub_carp = wx.Menu()
         if self._carpetas_cache:
-            sub_carp = wx.Menu()
             str_chat_id = str(chat_id)
             for f_id, f_title, c_ids in self._carpetas_cache:
                 if str_chat_id in c_ids:
@@ -800,7 +800,10 @@ class MainFrame(wx.Frame):
                 else:
                     s_add = sub_carp.Append(wx.ID_ANY, f"Añadir a «{f_title}»")
                     self.Bind(wx.EVT_MENU, lambda e, c=chat_id, fi=f_id: self._chat_carpeta(c, fi, True), s_add)
-            menu.AppendSubMenu(sub_carp, "Carpetas")
+            sub_carp.AppendSeparator()
+        s_gest = sub_carp.Append(wx.ID_ANY, "Gestionar carpetas...")
+        self.Bind(wx.EVT_MENU, self._on_tg_carpetas, s_gest)
+        menu.AppendSubMenu(sub_carp, "Carpetas")
 
         # Acciones según tipo
         if tipo in ("private", "bot"):
@@ -884,9 +887,13 @@ class MainFrame(wx.Frame):
         def _bg():
             try:
                 telegram_service.modificar_chat_carpeta(cuenta, chat_id, folder_id, anadir)
-                wx.CallAfter(self._cargar_listado_chats)
+                def _ok():
+                    self._cargar_listado_chats()
+                    notificar(_("Chat añadido a la carpeta.") if anadir else _("Chat quitado de la carpeta."))
+                wx.CallAfter(_ok)
             except Exception as e:
-                wx.CallAfter(lambda: mostrar_error(self, str(e), "Error"))
+                err_txt = str(e)
+                wx.CallAfter(lambda msg=err_txt: mostrar_error(self, msg, "Error en carpetas"))
         import threading
         threading.Thread(target=_bg, daemon=True).start()
 
@@ -1184,6 +1191,7 @@ class MainFrame(wx.Frame):
         if self.active_account_id:
             TelegramCarpetasDialog(self, self.active_account_id).ShowModal()
             self._construir_arbol()
+            self._cargar_listado_chats()
 
     def _on_tg_frecuentes(self, event):
         if self.active_account_id:

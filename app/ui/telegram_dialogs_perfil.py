@@ -249,11 +249,11 @@ class TelegramSessionsDialog(wx.Dialog):
 
 
 class TelegramCarpetasDialog(wx.Dialog):
-    """Gestión de carpetas de chats: crear, renombrar y borrar."""
+    """Gestión de carpetas de chats: crear, editar chats/filtros, renombrar, reordenar y borrar."""
 
     def __init__(self, parent, account_id):
-        super().__init__(parent, title=_("Carpetas de Telegram"), size=(520, 420),
-                         style=wx.DEFAULT_DIALOG_STYLE, name=_("Gestión de carpetas de Telegram"))
+        super().__init__(parent, title=_("Carpetas de Telegram"), size=(620, 440),
+                         style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER, name=_("Gestión de carpetas de Telegram"))
         self.account_id = account_id
         self.carpetas = []
         self._init_ui()
@@ -263,16 +263,21 @@ class TelegramCarpetasDialog(wx.Dialog):
 
     def _init_ui(self):
         sizer = wx.BoxSizer(wx.VERTICAL)
-        sizer.Add(wx.StaticText(self, label=_("Carpetas:")), 0, wx.ALL, 5)
+        sizer.Add(wx.StaticText(self, label=_("Carpetas (pulsa Intro sobre una para editar sus chats y filtros):")), 0, wx.ALL, 5)
         self.lista = AccessibleListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL | wx.BORDER_SUNKEN,
                                         name=_("Lista de carpetas"))
-        self.lista.InsertColumn(0, _("Carpeta"), width=420)
+        self.lista.InsertColumn(0, _("Carpeta"), width=240)
+        self.lista.InsertColumn(1, _("Contenido"), width=340)
+        self.lista.Bind(wx.EVT_LIST_ITEM_ACTIVATED, self._on_editar_contenido)
         sizer.Add(self.lista, 1, wx.EXPAND | wx.ALL, 5)
 
         btn_sizer = wx.BoxSizer(wx.HORIZONTAL)
         b_crear = wx.Button(self, label=_("&Crear..."))
         b_crear.Bind(wx.EVT_BUTTON, self._on_crear)
         btn_sizer.Add(b_crear, 0, wx.ALL, 5)
+        b_edit = wx.Button(self, label=_("&Editar chats/filtros..."))
+        b_edit.Bind(wx.EVT_BUTTON, self._on_editar_contenido)
+        btn_sizer.Add(b_edit, 0, wx.ALL, 5)
         b_ren = wx.Button(self, label=_("&Renombrar..."))
         b_ren.Bind(wx.EVT_BUTTON, self._on_renombrar)
         btn_sizer.Add(b_ren, 0, wx.ALL, 5)
@@ -285,7 +290,7 @@ class TelegramCarpetasDialog(wx.Dialog):
         b_bajar = wx.Button(self, label=_("Ba&jar"))
         b_bajar.Bind(wx.EVT_BUTTON, lambda e: self._on_mover(1))
         btn_sizer.Add(b_bajar, 0, wx.ALL, 5)
-        sizer.Add(btn_sizer, 0, wx.EXPAND | wx.ALL, 8)
+        sizer.Add(btn_sizer, 0, wx.EXPAND | wx.ALL, 6)
 
         btn_sizer2 = wx.BoxSizer(wx.HORIZONTAL)
         b_comp = wx.Button(self, label=_("Co&mpartir (enlace)..."))
@@ -296,7 +301,7 @@ class TelegramCarpetasDialog(wx.Dialog):
         btn_sizer2.Add(b_unir, 0, wx.ALL, 5)
         btn_sizer2.AddStretchSpacer()
         btn_sizer2.Add(wx.Button(self, wx.ID_CANCEL, _("Cerrar")), 0, wx.ALL, 5)
-        sizer.Add(btn_sizer2, 0, wx.EXPAND | wx.ALL, 8)
+        sizer.Add(btn_sizer2, 0, wx.EXPAND | wx.ALL, 6)
         self.SetSizer(sizer)
 
     def _cargar(self):
@@ -310,11 +315,37 @@ class TelegramCarpetasDialog(wx.Dialog):
             self._pintar(anunciar=True)
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
 
+    @staticmethod
+    def _resumen_carpeta(c: dict) -> str:
+        partes = []
+        n_inc = len(c.get("included_chats") or [])
+        n_pin = len(c.get("pinned_chats") or [])
+        if n_inc or n_pin:
+            partes.append(_("{0} chats").format(len(set((c.get("included_chats") or []) + (c.get("pinned_chats") or [])))))
+        filtros = [et for k, et in (
+            ("include_contacts", _("Contactos")),
+            ("include_non_contacts", _("No contactos")),
+            ("include_groups", _("Grupos")),
+            ("include_channels", _("Canales")),
+            ("include_bots", _("Bots")),
+        ) if c.get(k)]
+        if filtros:
+            partes.append(", ".join(filtros))
+        if c.get("exclude_read"):
+            partes.append(_("Solo no leídos"))
+        if c.get("exclude_muted"):
+            partes.append(_("Sin silenciados"))
+        return " · ".join(partes) or _("Sin chats ni filtros")
+
     def _pintar(self, foco=0, anunciar=False):
         self.lista.DeleteAllItems()
+        self.lista.limpiar_lecturas()
         for idx, c in enumerate(self.carpetas):
-            pos = self.lista.InsertItem(idx, c.get("title") or str(c.get("id")))
-            self.lista.establecer_lectura(pos, c.get("title") or "")
+            titulo = c.get("title") or str(c.get("id"))
+            resumen = self._resumen_carpeta(c)
+            pos = self.lista.InsertItem(idx, titulo)
+            self.lista.SetItem(pos, 1, resumen)
+            self.lista.establecer_lectura(pos, f"{titulo}: {resumen}")
         if self.carpetas:
             f = max(0, min(foco, len(self.carpetas) - 1))
             self.lista.Focus(f)
@@ -454,47 +485,113 @@ class TelegramCarpetasDialog(wx.Dialog):
             return self.carpetas[idx]
         return None
 
-    def _elegir_chats(self):
-        """Devuelve una lista de chat_id elegidos con casillas, o None si cancela."""
+    def _editar_contenido_carpeta(self, titulo_dlg: str, actuales_ids=None, filtros_actuales=None):
+        """Diálogo accesible para elegir los chats incluidos y filtros automáticos de una carpeta.
+        Devuelve `(chats_ids, filtros_dict)` o `(None, None)` si el usuario cancela."""
+        actuales_set = set(actuales_ids or [])
+        filtros_actuales = filtros_actuales or {}
         filas = db.query(
             "SELECT chat_id, title FROM telegram_chats WHERE account_id = ? ORDER BY title COLLATE NOCASE",
             (self.account_id,))
         chats = [(r[0], r[1] or str(r[0])) for r in filas]
-        if not chats:
-            return []
-        from .accessible_controls import AccessibleCheckListBox
-        dlg = wx.Dialog(self, title=_("Elija los chats de la carpeta"), size=(460, 460),
-                        style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        from .accessible_controls import AccessibleCheckListBox, mostrar_error
+
+        dlg = wx.Dialog(self, title=titulo_dlg, size=(500, 560),
+                        style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER, name=titulo_dlg)
         s = wx.BoxSizer(wx.VERTICAL)
-        s.Add(wx.StaticText(dlg, label=_("Marque los chats a incluir:")), 0, wx.ALL, 6)
-        clb = AccessibleCheckListBox(dlg, choices=[t for _c, t in chats])
-        s.Add(clb, 1, wx.EXPAND | wx.ALL, 6)
-        s.Add(dlg.CreateButtonSizer(wx.OK | wx.CANCEL), 0, wx.ALL | wx.ALIGN_RIGHT, 6)
+
+        s.Add(wx.StaticText(dlg, label=_("Incluir tipos de chat automáticamente (opcional):")), 0, wx.LEFT | wx.TOP, 8)
+        grid = wx.WrapSizer(wx.HORIZONTAL)
+        cbs = {}
+        for clave, et in (
+            ("include_contacts", _("Contactos")),
+            ("include_non_contacts", _("No contactos")),
+            ("include_groups", _("Grupos")),
+            ("include_channels", _("Canales")),
+            ("include_bots", _("Bots")),
+            ("exclude_muted", _("Excluir silenciados")),
+            ("exclude_read", _("Solo no leídos")),
+        ):
+            cb = wx.CheckBox(dlg, label=et, name=et)
+            cb.SetValue(bool(filtros_actuales.get(clave, False)))
+            cbs[clave] = cb
+            grid.Add(cb, 0, wx.ALL, 4)
+        s.Add(grid, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 6)
+
+        s.Add(wx.StaticText(dlg, label=_("Chats incluidos manualmente ({0}):").format(len(chats))),
+              0, wx.LEFT | wx.TOP, 8)
+        clb = AccessibleCheckListBox(dlg, choices=[t for _c, t in chats], name=_("Chats de la carpeta"))
+        for i, (cid, _t) in enumerate(chats):
+            if cid in actuales_set:
+                clb.Check(i, True)
+        s.Add(clb, 1, wx.EXPAND | wx.ALL, 8)
+
+        btns = dlg.CreateButtonSizer(wx.OK | wx.CANCEL)
+        s.Add(btns, 0, wx.ALL | wx.ALIGN_RIGHT, 8)
         dlg.SetSizer(s)
         dlg.Bind(wx.EVT_CLOSE, lambda e: dlg.EndModal(wx.ID_CANCEL))
-        elegidos = None
-        if dlg.ShowModal() == wx.ID_OK:
+        dlg.CenterOnParent()
+
+        resultado = (None, None)
+        while True:
+            if dlg.ShowModal() != wx.ID_OK:
+                break
             elegidos = [chats[i][0] for i in clb.GetCheckedItems()]
+            filtros = {k: cb.GetValue() for k, cb in cbs.items()}
+            tiene_tipo = any(filtros.get(k) for k in (
+                "include_contacts", "include_non_contacts",
+                "include_groups", "include_channels", "include_bots"
+            ))
+            if not elegidos and not tiene_tipo:
+                mostrar_error(dlg, _("Marca al menos un chat o un tipo de chat para incluir en la carpeta."))
+                continue
+            resultado = (elegidos, filtros)
+            break
         dlg.Destroy()
-        return elegidos
+        return resultado
 
     def _on_crear(self, event):
         from .accessible_controls import CustomTextEntryDialog
-        d = CustomTextEntryDialog(self, _("Nombre de la nueva carpeta:"), _("Crear carpeta"))
+        d = CustomTextEntryDialog(self, _("Nombre de la nueva carpeta (máx. 12 caracteres en Telegram):"),
+                                  _("Crear carpeta"), max_length=12)
         nombre = d.GetValue().strip() if d.ShowModal() == wx.ID_OK else ""
         d.Destroy()
         if not nombre:
             return
-        chats = self._elegir_chats()
+        chats, filtros = self._editar_contenido_carpeta(_("Contenido de «{0}»").format(nombre))
         if chats is None:
             return
         def _bg(ctx):
-            return telegram_service.crear_carpeta(self.account_id, nombre, chats)
+            return telegram_service.crear_carpeta(self.account_id, nombre, chats, filtros=filtros)
         def _finish(res, err):
             if err:
                 notificar(_("No se pudo crear: {0}").format(err))
             else:
                 notificar(_("Carpeta creada."))
+                self._cargar()
+        task_manager.start_task(_bg, callback=_finish, pass_context=True)
+
+    def _on_editar_contenido(self, event):
+        c = self._carpeta_sel()
+        if not c:
+            speak(_("Seleccione una carpeta."), interrupt=True)
+            return
+        fid = c.get("id")
+        titulo = c.get("title", "")
+        chats, filtros = self._editar_contenido_carpeta(
+            _("Editar «{0}»").format(titulo),
+            actuales_ids=c.get("included_chats") or [],
+            filtros_actuales=c
+        )
+        if chats is None:
+            return
+        def _bg(ctx):
+            return telegram_service.editar_carpeta(self.account_id, fid, chats_incluidos=chats, filtros=filtros)
+        def _finish(res, err):
+            if err:
+                notificar(_("No se pudo actualizar la carpeta: {0}").format(err))
+            else:
+                notificar(_("Carpeta actualizada."))
                 self._cargar()
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
 
@@ -504,7 +601,8 @@ class TelegramCarpetasDialog(wx.Dialog):
             speak(_("Seleccione una carpeta."), interrupt=True)
             return
         from .accessible_controls import CustomTextEntryDialog
-        d = CustomTextEntryDialog(self, _("Nuevo nombre:"), _("Renombrar carpeta"), value=c.get("title", ""))
+        d = CustomTextEntryDialog(self, _("Nuevo nombre:"), _("Renombrar carpeta"),
+                                  value=c.get("title", ""), max_length=12)
         nombre = d.GetValue().strip() if d.ShowModal() == wx.ID_OK else ""
         d.Destroy()
         if not nombre:

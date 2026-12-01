@@ -23,43 +23,127 @@ class _ChatsMixin:
         return self._run(_coro())
 
     # --- CARPETAS ---
+    @staticmethod
+    def _extraer_ids(lista_chats) -> list:
+        ids = []
+        for c in (lista_chats or []):
+            cid = getattr(c, "id", None) if not isinstance(c, int) else c
+            if cid is not None and cid not in ids:
+                ids.append(cid)
+        return ids
+
+    @staticmethod
+    def _folder_to_dict(f) -> dict:
+        inc = _ChatsMixin._extraer_ids(getattr(f, "included_chats", None))
+        pin = _ChatsMixin._extraer_ids(getattr(f, "pinned_chats", None))
+        exc = _ChatsMixin._extraer_ids(getattr(f, "excluded_chats", None))
+        return {
+            "id": getattr(f, "id", 0),
+            "title": getattr(f, "name", "") or getattr(f, "title", "") or "",
+            "included_chats": inc,
+            "pinned_chats": pin,
+            "excluded_chats": exc,
+            "include_contacts": bool(getattr(f, "include_contacts", False)),
+            "include_non_contacts": bool(getattr(f, "include_non_contacts", False)),
+            "include_bots": bool(getattr(f, "include_bots", False)),
+            "include_groups": bool(getattr(f, "include_groups", False)),
+            "include_channels": bool(getattr(f, "include_channels", False)),
+            "exclude_muted": bool(getattr(f, "exclude_muted", False)),
+            "exclude_read": bool(getattr(f, "exclude_read", False)),
+            "exclude_archived": bool(getattr(f, "exclude_archived", False)),
+            "icon": getattr(f, "icon", None),
+            "color": getattr(f, "color", None),
+            "animate_custom_emoji": bool(getattr(f, "animate_custom_emoji", True)),
+        }
+
     def obtener_carpetas(self, account_id: int) -> list:
-        """Devuelve las carpetas de chats del usuario."""
+        """Devuelve las carpetas de chats del usuario con su configuración completa."""
         async def _coro():
             client = await self._cliente(account_id)
-            carpetas = []
-            for f in await client.get_folders():
-                carpetas.append({
-                    "id": getattr(f, "id", 0),
-                    "title": getattr(f, "name", "") or getattr(f, "title", "") or "",
-                })
-            return carpetas
+            return [self._folder_to_dict(f) for f in await client.get_folders()]
         return self._run(_coro(), timeout=60)
 
-    def crear_carpeta(self, account_id: int, nombre: str, chats_incluidos: Optional[list] = None):
-        """Crea una carpeta de chats con los chats indicados (create_folder)."""
+    def crear_carpeta(self, account_id: int, nombre: str, chats_incluidos: Optional[list] = None,
+                      filtros: Optional[dict] = None):
+        """Crea una carpeta de chats con los chats y/o filtros indicados (create_folder)."""
+        filtros = filtros or {}
         async def _coro():
             client = await self._cliente(account_id)
-            return await client.create_folder(nombre, included_chats=chats_incluidos or None)
+            return await client.create_folder(
+                nombre,
+                included_chats=list(chats_incluidos) if chats_incluidos else None,
+                include_contacts=bool(filtros.get("include_contacts", False)),
+                include_non_contacts=bool(filtros.get("include_non_contacts", False)),
+                include_bots=bool(filtros.get("include_bots", False)),
+                include_groups=bool(filtros.get("include_groups", False)),
+                include_channels=bool(filtros.get("include_channels", False)),
+                exclude_muted=bool(filtros.get("exclude_muted", False)),
+                exclude_read=bool(filtros.get("exclude_read", False)),
+                exclude_archived=bool(filtros.get("exclude_archived", False)),
+            )
         res = self._run(_coro())
-        # Refrescar la tabla de carpetas que alimenta los buffers.
         try:
             self._guardar_carpetas(account_id)
         except Exception as e:
             log.debug(f"No se pudieron refrescar carpetas: {e}")
         return res
 
+    async def _obtener_carpeta_raw(self, client, folder_id: int):
+        """Busca y devuelve el objeto Folder actual del servidor para `folder_id`."""
+        for f in await client.get_folders():
+            if getattr(f, "id", None) == folder_id:
+                return f
+        raise ValueError(f"No se encontró la carpeta con ID {folder_id}.")
+
+    async def _editar_carpeta_preservando(self, client, folder_id: int, actual=None, **cambios):
+        """Lee la carpeta actual (si no se pasó) y aplica `cambios` preservando nombre,
+        fijados, exclusiones y filtros, porque Pyrogram `edit_folder` sobrescribe los omitidos."""
+        if actual is None:
+            actual = await self._obtener_carpeta_raw(client, folder_id)
+        datos = self._folder_to_dict(actual)
+        datos.update({k: v for k, v in cambios.items() if v is not None})
+        if not (datos.get("title") or "").strip():
+            raise ValueError("El nombre de la carpeta no puede estar vacío.")
+        kw = {
+            "name": datos["title"],
+            "pinned_chats": datos["pinned_chats"] or None,
+            "included_chats": datos["included_chats"] or None,
+            "excluded_chats": datos["excluded_chats"] or None,
+            "include_contacts": datos["include_contacts"],
+            "include_non_contacts": datos["include_non_contacts"],
+            "include_bots": datos["include_bots"],
+            "include_groups": datos["include_groups"],
+            "include_channels": datos["include_channels"],
+            "exclude_muted": datos["exclude_muted"],
+            "exclude_read": datos["exclude_read"],
+            "exclude_archived": datos["exclude_archived"],
+            "animate_custom_emoji": datos["animate_custom_emoji"],
+        }
+        if datos.get("icon"):
+            kw["icon"] = datos["icon"]
+        if datos.get("color") is not None:
+            kw["color"] = datos["color"]
+        return await client.edit_folder(folder_id, **kw)
+
     def editar_carpeta(self, account_id: int, folder_id: int, nombre: Optional[str] = None,
-                       chats_incluidos: Optional[list] = None):
-        """Edita el nombre y/o los chats incluidos de una carpeta (edit_folder)."""
+                       chats_incluidos: Optional[list] = None, filtros: Optional[dict] = None):
+        """Edita el nombre, los chats incluidos y/o los filtros de una carpeta preservando el resto."""
         async def _coro():
             client = await self._cliente(account_id)
-            kw = {}
+            cambios = {}
             if nombre is not None:
-                kw["name"] = nombre
+                cambios["title"] = nombre
             if chats_incluidos is not None:
-                kw["included_chats"] = chats_incluidos
-            return await client.edit_folder(folder_id, **kw)
+                cambios["included_chats"] = list(chats_incluidos)
+            if filtros:
+                for k in (
+                    "include_contacts", "include_non_contacts", "include_bots",
+                    "include_groups", "include_channels",
+                    "exclude_muted", "exclude_read", "exclude_archived",
+                ):
+                    if k in filtros:
+                        cambios[k] = bool(filtros[k])
+            return await self._editar_carpeta_preservando(client, folder_id, **cambios)
         res = self._run(_coro())
         try:
             self._guardar_carpetas(account_id)
@@ -179,27 +263,19 @@ class _ChatsMixin:
             return res
         return self._run(_coro())
 
-    async def _ids_carpeta(self, client, folder_id: int):
-        """Devuelve la lista de ids de chat incluidos actualmente en una carpeta."""
-        for f in await client.get_folders():
-            if getattr(f, "id", None) == folder_id:
-                ids = []
-                for c in (getattr(f, "included_chats", None) or []):
-                    cid = getattr(c, "id", None)
-                    if cid is not None:
-                        ids.append(cid)
-                return ids
-        return []
-
     def anadir_chat_a_carpeta(self, account_id: int, folder_id: int, chat_id: int):
-        """Añade un chat a una carpeta existente (conservando los que ya tenía)."""
+        """Añade un chat a una carpeta existente preservando nombre, fijados y filtros."""
         async def _coro():
             client = await self._cliente(account_id)
-            ids = await self._ids_carpeta(client, folder_id)
-            if chat_id in ids:
-                return False  # ya estaba
-            ids.append(chat_id)
-            await client.edit_folder(folder_id, included_chats=ids)
+            actual = await self._obtener_carpeta_raw(client, folder_id)
+            datos = self._folder_to_dict(actual)
+            ids = list(datos["included_chats"])
+            exc = [c for c in datos["excluded_chats"] if c != chat_id]
+            if chat_id not in ids:
+                ids.append(chat_id)
+            await self._editar_carpeta_preservando(
+                client, folder_id, actual=actual, included_chats=ids, excluded_chats=exc
+            )
             return True
         res = self._run(_coro())
         try:
@@ -209,14 +285,23 @@ class _ChatsMixin:
         return res
 
     def quitar_chat_de_carpeta(self, account_id: int, folder_id: int, chat_id: int):
-        """Quita un chat de una carpeta (conservando el resto)."""
+        """Quita un chat de una carpeta (de incluidos/fijados, o lo añade a excluidos si entra por filtro)."""
         async def _coro():
             client = await self._cliente(account_id)
-            ids = await self._ids_carpeta(client, folder_id)
-            if chat_id not in ids:
-                return False
-            ids = [c for c in ids if c != chat_id]
-            await client.edit_folder(folder_id, included_chats=ids)
+            actual = await self._obtener_carpeta_raw(client, folder_id)
+            datos = self._folder_to_dict(actual)
+            ids = [c for c in datos["included_chats"] if c != chat_id]
+            pin = [c for c in datos["pinned_chats"] if c != chat_id]
+            exc = list(datos["excluded_chats"])
+            tiene_filtro = any(datos.get(k) for k in (
+                "include_contacts", "include_non_contacts", "include_bots",
+                "include_groups", "include_channels"
+            ))
+            if tiene_filtro and chat_id not in exc:
+                exc.append(chat_id)
+            await self._editar_carpeta_preservando(
+                client, folder_id, actual=actual, included_chats=ids, pinned_chats=pin, excluded_chats=exc
+            )
             return True
         res = self._run(_coro())
         try:
@@ -224,6 +309,12 @@ class _ChatsMixin:
         except Exception as e:
             log.debug(f"No se pudieron refrescar carpetas: {e}")
         return res
+
+    def modificar_chat_carpeta(self, account_id: int, chat_id: int, folder_id: int, anadir: bool):
+        """Añade o quita un chat de una carpeta según `anadir`."""
+        if anadir:
+            return self.anadir_chat_a_carpeta(account_id, folder_id, chat_id)
+        return self.quitar_chat_de_carpeta(account_id, folder_id, chat_id)
 
     # --- TEMAS (FOROS) ---
     def obtener_temas(self, account_id: int, chat_id: int, limit: int = 100) -> list:

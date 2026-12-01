@@ -245,31 +245,78 @@ class _ClienteMixin:
         return len(dialogs)
 
     def _guardar_carpetas(self, account_id: int):
-        """Descarga las carpetas y las guarda con los ids de sus chats."""
+        """Descarga las carpetas y resuelve sus chat_ids (incluidos, fijados y filtros por tipo)."""
         import json
 
         async def _coro():
             client = await self._cliente(account_id)
             carpetas = []
             for f in await client.get_folders():
-                chat_ids = []
-                for c in (getattr(f, "included_chats", None) or []):
-                    cid = getattr(c, "id", None)
-                    if cid is not None:
-                        chat_ids.append(cid)
+                inc = [c.id for c in (getattr(f, "included_chats", None) or []) if getattr(c, "id", None) is not None]
+                pin = [c.id for c in (getattr(f, "pinned_chats", None) or []) if getattr(c, "id", None) is not None]
+                exc = {c.id for c in (getattr(f, "excluded_chats", None) or []) if getattr(c, "id", None) is not None}
                 carpetas.append({
                     "id": getattr(f, "id", 0),
                     "title": getattr(f, "name", "") or getattr(f, "title", "") or "",
-                    "chat_ids": chat_ids,
+                    "emoticon": getattr(f, "icon", "") or "",
+                    "inc": inc,
+                    "pin": pin,
+                    "exc": exc,
+                    "include_contacts": bool(getattr(f, "include_contacts", False)),
+                    "include_non_contacts": bool(getattr(f, "include_non_contacts", False)),
+                    "include_bots": bool(getattr(f, "include_bots", False)),
+                    "include_groups": bool(getattr(f, "include_groups", False)),
+                    "include_channels": bool(getattr(f, "include_channels", False)),
+                    "exclude_muted": bool(getattr(f, "exclude_muted", False)),
+                    "exclude_read": bool(getattr(f, "exclude_read", False)),
                 })
             return carpetas
 
         carpetas = self._run(_coro(), timeout=60)
+        # Datos cacheados para resolver filtros automáticos (contactos, grupos, canales, bots, no leídos...)
+        chats_cache = db.query(
+            "SELECT chat_id, chat_type, COALESCE(muted,0), COALESCE(unread_count,0) FROM telegram_chats WHERE account_id = ?",
+            (account_id,)
+        )
+        contactos_ids = {
+            r[0] for r in db.query("SELECT user_id FROM telegram_contacts WHERE account_id = ?", (account_id,))
+        }
+
         db.execute("DELETE FROM telegram_folders WHERE account_id = ?", (account_id,))
         for c in carpetas:
+            chat_ids = list(dict.fromkeys(c["pin"] + c["inc"]))
+            exc = c["exc"]
+            tiene_filtro = any((
+                c["include_contacts"], c["include_non_contacts"],
+                c["include_bots"], c["include_groups"], c["include_channels"]
+            ))
+            if tiene_filtro:
+                explicitos = set(chat_ids)
+                for cid, ctype, muted, unread in chats_cache:
+                    if cid in explicitos or cid in exc:
+                        continue
+                    coincide = (
+                        (ctype == "bot" and c["include_bots"]) or
+                        (ctype in ("group", "supergroup") and c["include_groups"]) or
+                        (ctype == "channel" and c["include_channels"]) or
+                        (ctype == "private" and (
+                            (cid in contactos_ids and c["include_contacts"]) or
+                            (cid not in contactos_ids and c["include_non_contacts"])
+                        ))
+                    )
+                    if not coincide:
+                        continue
+                    if c["exclude_muted"] and muted:
+                        continue
+                    if c["exclude_read"] and (unread or 0) <= 0:
+                        continue
+                    chat_ids.append(cid)
+            elif exc:
+                chat_ids = [cid for cid in chat_ids if cid not in exc]
+
             db.execute(
-                "INSERT INTO telegram_folders (id, account_id, folder_id, title, chat_ids_json) VALUES (?, ?, ?, ?, ?)",
-                (f"{account_id}:{c['id']}", account_id, c["id"], c["title"], json.dumps(c["chat_ids"]))
+                "INSERT INTO telegram_folders (id, account_id, folder_id, title, emoticon, chat_ids_json) VALUES (?, ?, ?, ?, ?, ?)",
+                (f"{account_id}:{c['id']}", account_id, c["id"], c["title"], c["emoticon"], json.dumps(chat_ids))
             )
 
     @staticmethod
