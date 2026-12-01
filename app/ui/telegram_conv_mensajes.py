@@ -1110,6 +1110,18 @@ class _ConvMensajesMixin:
         if d_msg and "presets" in d_msg:
             sub_modelos_msg = wx.Menu()
             cur_msg = config.get("accessibility", "telegram_message", "") or d_msg["default"]
+            custom_msg = config.get("accessibility", "telegram_message_custom", "")
+            if custom_msg and all(p != custom_msg for _n, p in d_msg["presets"]):
+                nom_c = _("Personalizada")
+                it_c = sub_modelos_msg.AppendRadioItem(wx.ID_ANY, nom_c)
+                if cur_msg == custom_msg:
+                    it_c.Check(True)
+                self.Bind(wx.EVT_MENU, lambda e, p=custom_msg, n=nom_c: self._aplicar_preset_msg_local(p, n), it_c)
+            elif all(p != cur_msg for _n, p in d_msg["presets"]):
+                nom_c = _("Personalizada")
+                it_c = sub_modelos_msg.AppendRadioItem(wx.ID_ANY, nom_c)
+                it_c.Check(True)
+                self.Bind(wx.EVT_MENU, lambda e, p=cur_msg, n=nom_c: self._aplicar_preset_msg_local(p, n), it_c)
             for nom_fn, plant in d_msg["presets"]:
                 nom = nom_fn()
                 it = sub_modelos_msg.AppendRadioItem(wx.ID_ANY, nom)

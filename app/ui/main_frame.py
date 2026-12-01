@@ -207,37 +207,14 @@ class MainFrame(wx.Frame):
         menu_ver.AppendSeparator()
 
         # Submenú Modelo de lectura de chats
-        from app.core.plantillas import definicion
-        sub_modelos_chats = wx.Menu()
-        self._items_preset_chats = []
-        d_chat = definicion("telegram_chat")
-        actual_chat = config.get("accessibility", "telegram_chat", "") or (d_chat["default"] if d_chat else "")
-        if d_chat and "presets" in d_chat:
-            for nom_fn, plant in d_chat["presets"]:
-                nom = nom_fn()
-                it = sub_modelos_chats.AppendRadioItem(wx.ID_ANY, nom)
-                if plant == actual_chat:
-                    it.Check(True)
-                self.Bind(wx.EVT_MENU, lambda e, p=plant, n=nom: self._aplicar_preset_chat(p, n), it)
-                self._items_preset_chats.append((it, plant))
-
-        menu_ver.AppendSubMenu(sub_modelos_chats, "Modelo de lectura de chats")
+        self._sub_modelos_chats = wx.Menu()
+        self._poblar_submenu_modelos(self._sub_modelos_chats, "telegram_chat", self._aplicar_preset_chat)
+        menu_ver.AppendSubMenu(self._sub_modelos_chats, "Modelo de lectura de chats")
 
         # Submenú Modelo de lectura de mensajes
-        sub_modelos_msgs = wx.Menu()
-        self._items_preset_msgs = []
-        d_msg = definicion("telegram_message")
-        actual_msg = config.get("accessibility", "telegram_message", "") or (d_msg["default"] if d_msg else "")
-        if d_msg and "presets" in d_msg:
-            for nom_fn, plant in d_msg["presets"]:
-                nom = nom_fn()
-                it = sub_modelos_msgs.AppendRadioItem(wx.ID_ANY, nom)
-                if plant == actual_msg:
-                    it.Check(True)
-                self.Bind(wx.EVT_MENU, lambda e, p=plant, n=nom: self._aplicar_preset_msg(p, n), it)
-                self._items_preset_msgs.append((it, plant))
-
-        menu_ver.AppendSubMenu(sub_modelos_msgs, "Modelo de lectura de mensajes")
+        self._sub_modelos_msgs = wx.Menu()
+        self._poblar_submenu_modelos(self._sub_modelos_msgs, "telegram_message", self._aplicar_preset_msg)
+        menu_ver.AppendSubMenu(self._sub_modelos_msgs, "Modelo de lectura de mensajes")
 
         menubar.Append(menu_ver, "&Ver")
 
@@ -851,18 +828,9 @@ class MainFrame(wx.Frame):
         menu.AppendSeparator()
 
         # Submenú Modelo de lectura de chats
-        from app.core.plantillas import definicion
-        d_chat = definicion("telegram_chat")
-        if d_chat and "presets" in d_chat:
-            sub_modelos_chats = wx.Menu()
-            actual_chat = config.get("accessibility", "telegram_chat", "") or d_chat["default"]
-            for nom_fn, plant in d_chat["presets"]:
-                nom = nom_fn()
-                it = sub_modelos_chats.AppendRadioItem(wx.ID_ANY, nom)
-                if plant == actual_chat:
-                    it.Check(True)
-                self.Bind(wx.EVT_MENU, lambda e, p=plant, n=nom: self._aplicar_preset_chat(p, n), it)
-            menu.AppendSubMenu(sub_modelos_chats, "Modelo de lectura de chats")
+        sub_modelos_chats = wx.Menu()
+        self._poblar_submenu_modelos(sub_modelos_chats, "telegram_chat", self._aplicar_preset_chat)
+        menu.AppendSubMenu(sub_modelos_chats, "Modelo de lectura de chats")
 
         it_prop = menu.Append(wx.ID_ANY, "Propiedades del chat...")
         self.Bind(wx.EVT_MENU, lambda e, c=chat_id, t=title: self._on_chat_propiedades(c, t), it_prop)
@@ -1570,8 +1538,12 @@ class MainFrame(wx.Frame):
             from app.core.event_bus import event_bus
             dlg = EditorPlantillasDialog(self)
             if dlg.ShowModal() == wx.ID_OK and getattr(dlg, "hubo_cambios", False):
+                from app.core.plantillas import definicion
                 for clave, val in getattr(dlg, "_finales", {}).items():
                     config.set("accessibility", clave, val)
+                    d_pl = definicion(clave)
+                    if d_pl and all(plant != val for _n, plant in d_pl.get("presets", [])):
+                        config.set("accessibility", f"{clave}_custom", val)
                 config.save()
                 self._cargar_listado_chats()
                 event_bus.emit("plantillas_actualizadas")
@@ -1582,6 +1554,35 @@ class MainFrame(wx.Frame):
             log.exception(f"Error al abrir diálogo de plantillas: {e}")
             from .accessible_controls import mostrar_error
             mostrar_error(self, f"No se pudo abrir el editor de plantillas: {e}")
+
+    def _poblar_submenu_modelos(self, submenu: wx.Menu, clave: str, callback):
+        """Rellena un submenú de modelos de lectura e incluye la opción Personalizada si existe."""
+        from app.core.plantillas import definicion
+        for it in list(submenu.GetMenuItems()):
+            submenu.Delete(it)
+        d = definicion(clave)
+        if not d or "presets" not in d:
+            return
+        actual = config.get("accessibility", clave, "") or d["default"]
+        custom = config.get("accessibility", f"{clave}_custom", "")
+        presets = d["presets"]
+        if custom and all(p != custom for _n, p in presets):
+            nom_c = _("Personalizada")
+            it_c = submenu.AppendRadioItem(wx.ID_ANY, nom_c)
+            if actual == custom:
+                it_c.Check(True)
+            self.Bind(wx.EVT_MENU, lambda e, p=custom, n=nom_c: callback(p, n), it_c)
+        elif all(p != actual for _n, p in presets):
+            nom_c = _("Personalizada")
+            it_c = submenu.AppendRadioItem(wx.ID_ANY, nom_c)
+            it_c.Check(True)
+            self.Bind(wx.EVT_MENU, lambda e, p=actual, n=nom_c: callback(p, n), it_c)
+        for nom_fn, plant in presets:
+            nom = nom_fn()
+            it = submenu.AppendRadioItem(wx.ID_ANY, nom)
+            if plant == actual:
+                it.Check(True)
+            self.Bind(wx.EVT_MENU, lambda e, p=plant, n=nom: callback(p, n), it)
 
     def _aplicar_preset_chat(self, plantilla: str, nombre: str):
         config.set("accessibility", "telegram_chat", plantilla)
@@ -1600,18 +1601,10 @@ class MainFrame(wx.Frame):
 
     def _actualizar_checks_presets(self):
         try:
-            from app.core.plantillas import definicion
-            d_chat = definicion("telegram_chat")
-            cur_chat = config.get("accessibility", "telegram_chat", "") or (d_chat["default"] if d_chat else "")
-            for it, plant in getattr(self, "_items_preset_chats", []):
-                if plant == cur_chat:
-                    it.Check(True)
-
-            d_msg = definicion("telegram_message")
-            cur_msg = config.get("accessibility", "telegram_message", "") or (d_msg["default"] if d_msg else "")
-            for it, plant in getattr(self, "_items_preset_msgs", []):
-                if plant == cur_msg:
-                    it.Check(True)
+            if hasattr(self, "_sub_modelos_chats"):
+                self._poblar_submenu_modelos(self._sub_modelos_chats, "telegram_chat", self._aplicar_preset_chat)
+            if hasattr(self, "_sub_modelos_msgs"):
+                self._poblar_submenu_modelos(self._sub_modelos_msgs, "telegram_message", self._aplicar_preset_msg)
         except Exception:
             pass
 

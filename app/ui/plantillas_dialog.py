@@ -27,8 +27,16 @@ class EditorPlantillasDialog(wx.Dialog):
                          name=_("Editor de plantillas de lectura"))
         # Estado de trabajo: texto actual de cada plantilla (no se guarda hasta Aceptar).
         self._valores = {}
+        self._personalizado = {}
         for p in PLANTILLAS:
-            self._valores[p["clave"]] = config.get("accessibility", p["clave"], p["default"]) or p["default"]
+            clave = p["clave"]
+            val = config.get("accessibility", clave, p["default"]) or p["default"]
+            self._valores[clave] = val
+            es_preset = any(plant == val for _n, plant in p.get("presets", []))
+            if not es_preset:
+                self._personalizado[clave] = val
+            else:
+                self._personalizado[clave] = config.get("accessibility", f"{clave}_custom", "") or val
         # Copia para detectar al guardar si hubo cambios (para avisar de que hay que reiniciar).
         self._valores_iniciales = dict(self._valores)
         self.hubo_cambios = False
@@ -115,6 +123,14 @@ class EditorPlantillasDialog(wx.Dialog):
         self.SetSizer(s)
 
     # --- carga / cambio de plantilla ---
+    def _sincronizar_choice_preset(self, texto: str):
+        """Selecciona en el desplegable el modelo que coincide con `texto`, o Personalizada (0)."""
+        for i, (_nom, plant) in enumerate(self._presets_actuales):
+            if plant == texto:
+                self.choice_preset.SetSelection(i + 1)
+                return
+        self.choice_preset.SetSelection(0)
+
     def _cargar_plantilla(self, idx):
         d = self._plantillas[idx]
         self._clave_actual = d["clave"]
@@ -128,12 +144,13 @@ class EditorPlantillasDialog(wx.Dialog):
         # Presets.
         self.choice_preset.Clear()
         self._presets_actuales = list(d.get("presets", []))
-        self.choice_preset.Append(_("(elige un modelo)"))
+        self.choice_preset.Append(_("Personalizada (configuración guardada)"))
         for nombre, _plant in self._presets_actuales:
             self.choice_preset.Append(nombre())
-        self.choice_preset.SetSelection(0)
-        # Texto (esto dispara _on_texto_cambiado, que refresca la vista previa).
-        self.txt_plantilla.ChangeValue(self._valores.get(d["clave"], d["default"]))
+        valor = self._valores.get(d["clave"], d["default"])
+        # Texto (ChangeValue no dispara _on_texto_cambiado; sincronizamos y refrescamos).
+        self.txt_plantilla.ChangeValue(valor)
+        self._sincronizar_choice_preset(valor)
         self._refrescar_preview()
 
     def _on_cambiar_plantilla(self, event):
@@ -143,10 +160,16 @@ class EditorPlantillasDialog(wx.Dialog):
 
     def _on_preset(self, event):
         sel = self.choice_preset.GetSelection()
-        if sel <= 0 or sel - 1 >= len(self._presets_actuales):
+        if sel == 0:
+            plantilla = self._personalizado.get(self._clave_actual) or self._valores_iniciales.get(self._clave_actual, "")
+            if not plantilla:
+                return
+        elif 1 <= sel <= len(self._presets_actuales):
+            _nombre, plantilla = self._presets_actuales[sel - 1]
+        else:
             return
-        _nombre, plantilla = self._presets_actuales[sel - 1]
         self.txt_plantilla.ChangeValue(plantilla)
+        self._valores[self._clave_actual] = plantilla
         self._refrescar_preview()
 
     # --- edición ---
@@ -163,6 +186,10 @@ class EditorPlantillasDialog(wx.Dialog):
         speak(_("Insertado {0}.").format(marcador), interrupt=True)
 
     def _on_texto_cambiado(self, event):
+        texto = self.txt_plantilla.GetValue()
+        self._valores[self._clave_actual] = texto
+        self._personalizado[self._clave_actual] = texto
+        self._sincronizar_choice_preset(texto)
         self._refrescar_preview()
 
     def _refrescar_preview(self):
@@ -185,6 +212,7 @@ class EditorPlantillasDialog(wx.Dialog):
         d = definicion(self._clave_actual)
         self.txt_plantilla.ChangeValue(d["default"])
         self._valores[self._clave_actual] = d["default"]
+        self._sincronizar_choice_preset(d["default"])
         self._refrescar_preview()
         speak(_("Plantilla restaurada a su valor por defecto."), interrupt=True)
 
@@ -195,7 +223,9 @@ class EditorPlantillasDialog(wx.Dialog):
             return
         for p in PLANTILLAS:
             self._valores[p["clave"]] = p["default"]
-        self.txt_plantilla.ChangeValue(self._valores[self._clave_actual])
+        val_actual = self._valores[self._clave_actual]
+        self.txt_plantilla.ChangeValue(val_actual)
+        self._sincronizar_choice_preset(val_actual)
         self._refrescar_preview()
         speak(_("Todas las plantillas restauradas."), interrupt=True)
 
