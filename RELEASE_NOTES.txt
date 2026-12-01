@@ -1,4 +1,4 @@
-• Reparación integral de Carpetas de Telegram: añadir o quitar chats desde el menú contextual del chat ya funciona sin errores, y renombrar una carpeta conserva todos sus chats y filtros.
-• Nuevo botón e interacción «Editar chats/filtros...» (Intro o doble clic) en Telegram > Carpetas para editar los chats incluidos y filtros automáticos (Contactos, Grupos, Canales, Bots, Solo no leídos, Sin silenciados).
-• Las carpetas del árbol de navegación ahora muestran correctamente los chats fijados y los filtrados por categoría.
-• Corrección de «Restaurar todas» y «Restaurar esta» en el Editor de plantillas.
+• Corrección de accesibilidad total en descripciones de imágenes y resúmenes de texto con IA: ahora se abren siempre en un cuadro de texto de solo lectura 100 % alcanzable con Tab, legible línea a línea con lector de pantalla y con botones «Copiar texto» y «Aceptar» (Intro/Escape para cerrar).
+• Reparación integral de Carpetas de Telegram (añadir/quitar chats desde menú contextual, edición de chats y filtros automáticos, preservación al renombrar).
+• Corrección de «Restaurar todas» y «Restaurar esta» en el Editor de plantillas y memoria de plantillas personalizadas.
+• Manual de usuario, atajos de teclado y ficha técnica actualizados.

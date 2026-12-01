@@ -1,19 +1,17 @@
 # -*- coding: utf-8 -*-
-"""Visor genérico de resultados: si el texto es MARKDOWN lo convierte a HTML y lo muestra en un
-diálogo con vista web ACCESIBLE (navegable con el lector, como una página); si es texto plano,
-usa el diálogo de solo lectura de siempre.
-
-Pensado para respuestas de IA que a veces llegan en markdown (títulos, listas, negritas, enlaces)
-y a veces en texto plano. Se usa desde "Ponte al día" y sirve para cualquier otro resultado de IA.
+"""Visor genérico de resultados de IA: muestra siempre el resultado en un cuadro de texto
+multilínea accesible (navigable con flechas, tabulador, copia y lector de pantalla).
+Si la librería opcional `wx_accessible_webview` está instalada y el texto es markdown,
+puede usar la vista web accesible; NUNCA recurre a WebView clásico ni HtmlWindow porque
+impiden la lectura y navegación por teclado con lectores de pantalla.
 """
 import re
+import importlib.util
 import logging
 
 import wx
-import wx.html      # HtmlWindow (respaldo final)
-import wx.html2     # WebView de Edge (respaldo intermedio)
 
-from app.core.speech import speak
+from .accessible_controls import AccessibleTextCtrl
 
 log = logging.getLogger(__name__)
 
@@ -47,9 +45,35 @@ def parece_markdown(texto: str) -> bool:
     return False
 
 
+def limpiar_markdown_legible(texto: str) -> str:
+    """Convierte marcas markdown habituales en texto limpio y agradable para leer con teclado/voz."""
+    if not texto:
+        return ""
+    t = str(texto)
+    # Bloques de código ```lang ... ``` -> quitar cercas
+    t = re.sub(r"```[a-zA-Z0-9_-]*\n?", "", t)
+    # Enlaces [etiqueta](url) -> etiqueta (url)
+    t = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"\1 (\2)", t)
+    # Encabezados # Título -> Título
+    t = re.sub(r"(?m)^\s{0,3}#{1,6}\s+", "", t)
+    # Listas con viñetas * / - / + -> •
+    t = re.sub(r"(?m)^(\s*)[-*+]\s+", r"\1• ", t)
+    # Citas > texto -> texto
+    t = re.sub(r"(?m)^\s{0,3}>\s?", "", t)
+    # Reglas horizontales --- -> línea vacía
+    t = re.sub(r"(?m)^\s{0,3}(---|___|\*\*\*)\s*$", "", t)
+    # Negritas/cursivas **x**, __x__, `x`
+    t = re.sub(r"\*\*([^*]+)\*\*", r"\1", t)
+    t = re.sub(r"__([^_]+)__", r"\1", t)
+    t = re.sub(r"`([^`]+)`", r"\1", t)
+    # Cursiva simple *x* (evitando viñetas ya convertidas)
+    t = re.sub(r"(?<!\S)\*([^*\n]+)\*(?!\S)", r"\1", t)
+    t = re.sub(r"\n{3,}", "\n\n", t)
+    return t.strip()
+
+
 def markdown_a_html(texto: str) -> str:
-    """Convierte markdown a HTML (cuerpo). Si falta la librería 'markdown', hace un respaldo mínimo
-    para que no se pierda contenido (párrafos y saltos de línea)."""
+    """Convierte markdown a HTML (cuerpo)."""
     try:
         import markdown as _md
         return _md.markdown(texto or "", extensions=["extra", "sane_lists", "nl2br"])
@@ -61,36 +85,87 @@ def markdown_a_html(texto: str) -> str:
         return "\n".join(parrafos) or "<p></p>"
 
 
+class TextoResultadoDialog(wx.Dialog):
+    """Diálogo accesible de solo lectura para resultados de IA (descripciones, resúmenes...).
+    El foco arranca en el cuadro de texto multilínea y permite tabular a Copiar y Aceptar."""
+
+    def __init__(self, parent, titulo: str, texto: str):
+        super().__init__(parent, title=titulo, size=(660, 480),
+                         style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER, name=titulo)
+        self._texto = texto or ""
+        self._init_ui(titulo)
+        self.CenterOnParent()
+
+    def _init_ui(self, titulo: str):
+        s = wx.BoxSizer(wx.VERTICAL)
+        s.Add(wx.StaticText(self, label=_("Resultado (usa las flechas para leer o Tab para ir a los botones):")),
+              0, wx.LEFT | wx.TOP, 8)
+        self.txt = AccessibleTextCtrl(
+            self, value=self._texto, style=wx.TE_MULTILINE | wx.TE_READONLY,
+            name=titulo,
+            ayuda_texto=_("Texto del resultado. Muévete con las flechas para leerlo o pulsa Tab para copiar o cerrar.")
+        )
+        self.txt.SetInsertionPoint(0)
+
+        def _on_txt_key(ev):
+            if ev.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+                self.EndModal(wx.ID_OK)
+                return
+            ev.Skip()
+        self.txt.Bind(wx.EVT_KEY_DOWN, _on_txt_key)
+        s.Add(self.txt, 1, wx.EXPAND | wx.ALL, 8)
+
+        btns = wx.BoxSizer(wx.HORIZONTAL)
+        self.btn_copiar = wx.Button(self, label=_("&Copiar texto"))
+        self.btn_copiar.Bind(wx.EVT_BUTTON, self._on_copiar)
+        btns.Add(self.btn_copiar, 0, wx.ALL, 5)
+        btns.AddStretchSpacer()
+        self.btn_ok = wx.Button(self, wx.ID_OK, _("&Aceptar"))
+        self.btn_ok.Bind(wx.EVT_BUTTON, lambda e: self.EndModal(wx.ID_OK))
+        self.btn_ok.SetDefault()
+        btns.Add(self.btn_ok, 0, wx.ALL, 5)
+        s.Add(btns, 0, wx.EXPAND | wx.ALL, 6)
+
+        self.SetSizer(s)
+        self.Bind(wx.EVT_CLOSE, lambda e: self.EndModal(wx.ID_OK))
+        self.Bind(wx.EVT_CHAR_HOOK, self._on_char_hook)
+        self.txt.SetFocus()
+
+    def _on_copiar(self, event):
+        from app.core.speech import copiar_al_portapapeles
+        copiar_al_portapapeles(self._texto, _("Texto copiado al portapapeles."))
+
+    def _on_char_hook(self, event):
+        if event.GetKeyCode() == wx.WXK_ESCAPE:
+            self.EndModal(wx.ID_OK)
+            return
+        event.Skip()
+
+
 def mostrar_resultado(frame, titulo: str, texto: str, mostrar_texto_largo=None):
-    """Muestra un resultado (p. ej. de IA): en markdown -> visor HTML accesible; en texto plano ->
-    el diálogo de solo lectura de siempre. 'frame' es la ventana principal; 'mostrar_texto_largo'
-    es su método _mostrar_texto_largo (para el caso de texto plano)."""
-    if parece_markdown(texto):
+    """Muestra un resultado de IA de forma 100 % accesible por teclado y lector de pantalla."""
+    if parece_markdown(texto) and importlib.util.find_spec("wx_accessible_webview") is not None:
         try:
             dlg = HtmlViewerDialog(frame, titulo, markdown_a_html(texto), texto_plano=texto)
             dlg.ShowModal()
             dlg.Destroy()
             return
         except Exception as e:
-            log.debug(f"No se pudo abrir el visor HTML; se usa texto plano: {e}")
-    # Texto plano (o si el visor HTML falló): diálogo de solo lectura de siempre.
-    if mostrar_texto_largo is not None:
-        mostrar_texto_largo(titulo, texto)
-    else:
-        from app.ui.accessible_controls import mostrar_info
-        mostrar_info(frame, texto, titulo)
+            log.debug(f"No se pudo abrir HtmlViewerDialog; se usa visor de texto accesible: {e}")
+
+    texto_legible = limpiar_markdown_legible(texto) if parece_markdown(texto) else (texto or "")
+    dlg = TextoResultadoDialog(frame, titulo, texto_legible)
+    dlg.ShowModal()
+    dlg.Destroy()
 
 
 class HtmlViewerDialog(wx.Dialog):
-    """Diálogo que muestra HTML en una vista ACCESIBLE y navegable (AccessibleWebView; si no está,
-    wx.html2.WebView; y por último wx.html.HtmlWindow). Se cierra con Escape."""
+    """Diálogo con vista web accesible (wx_accessible_webview) para markdown."""
 
     def __init__(self, parent, titulo: str, html_cuerpo: str, texto_plano: str = ""):
         super().__init__(parent, title=titulo, size=(760, 560),
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER, name=titulo)
         self._titulo = titulo
-        # El HTML puede proceder de contenido remoto (o de una IA que lo resume):
-        # se sanea SIEMPRE con la lista blanca antes de pintarlo en el WebView.
         try:
             from app.core.html_utils import sanear_html
             self._html = sanear_html(html_cuerpo) or "<p></p>"
@@ -98,12 +173,8 @@ class HtmlViewerDialog(wx.Dialog):
             self._html = "<p></p>"
         self._texto_plano = texto_plano or ""
         self._awv = None
-        self._webview = None
-        self._html_win = None
         self._init_ui()
         self.CenterOnParent()
-        # Pintar el HTML DESPUÉS de que el diálogo se muestre: el WebView accesible necesita estar
-        # realizado para renderizar (si se pinta en el constructor, puede quedar en blanco).
         self._pintado = False
         self.Bind(wx.EVT_SHOW, self._on_show)
         wx.CallAfter(self._pintar_una_vez)
@@ -121,25 +192,10 @@ class HtmlViewerDialog(wx.Dialog):
 
     def _init_ui(self):
         s = wx.BoxSizer(wx.VERTICAL)
-        # Vista HTML accesible (preferente). Si no hay librería, cae a WebView y luego a HtmlWindow.
-        try:
-            from wx_accessible_webview import AccessibleWebView
-            self._awv = AccessibleWebView(self, title=self._titulo, lang="es",
-                                          live_region=False, open_links_externally=True)
-            s.Add(self._awv.control, 1, wx.EXPAND | wx.ALL, 8)
-        except Exception as e:
-            log.debug(f"wx-accessible-webview no disponible en el visor: {e}")
-            try:
-                if wx.html2.WebView.IsBackendAvailable(wx.html2.WebViewBackendEdge):
-                    self._webview = wx.html2.WebView.New(self, backend=wx.html2.WebViewBackendEdge, name=self._titulo)
-                else:
-                    self._webview = wx.html2.WebView.New(self, name=self._titulo)
-                self._webview.Bind(wx.html2.EVT_WEBVIEW_NAVIGATING, self._on_navegando)
-                s.Add(self._webview, 1, wx.EXPAND | wx.ALL, 8)
-            except Exception as e2:
-                log.debug(f"No hay WebView; se usa HtmlWindow: {e2}")
-                self._html_win = wx.html.HtmlWindow(self, name=self._titulo)
-                s.Add(self._html_win, 1, wx.EXPAND | wx.ALL, 8)
+        from wx_accessible_webview import AccessibleWebView
+        self._awv = AccessibleWebView(self, title=self._titulo, lang="es",
+                                      live_region=False, open_links_externally=True)
+        s.Add(self._awv.control, 1, wx.EXPAND | wx.ALL, 8)
 
         btns = wx.BoxSizer(wx.HORIZONTAL)
         b_copiar = wx.Button(self, label=_("&Copiar texto"))
@@ -149,52 +205,15 @@ class HtmlViewerDialog(wx.Dialog):
         btns.Add(wx.Button(self, wx.ID_CANCEL, _("Cerra&r")), 0, wx.ALL, 5)
         s.Add(btns, 0, wx.EXPAND | wx.ALL, 4)
         self.SetSizer(s)
-        # Escape cierra el diálogo (también desde el WebView, que se traga las teclas): filtro global.
         self.Bind(wx.EVT_CHAR_HOOK, self._on_char_hook)
         self.Bind(wx.EVT_BUTTON, lambda e: self.EndModal(wx.ID_CANCEL), id=wx.ID_CANCEL)
 
     def _pintar(self):
         import html as _html
         cuerpo = f'<h1>{_html.escape(self._titulo)}</h1>{self._html}'
-        if self._awv is not None:
-            try:
-                self._awv.set_content(cuerpo)
-                # Llevar el foco a la vista para poder navegar el HTML de inmediato.
-                try:
-                    self._awv.control.SetFocus()
-                except Exception:
-                    pass
-                return
-            except Exception as e:
-                log.debug(f"No se pudo pintar en AccessibleWebView: {e}")
-        # Documento autónomo para WebView / HtmlWindow.
+        self._awv.set_content(cuerpo)
         try:
-            from app.core.html_utils import html_a_documento
-            doc = html_a_documento(self._titulo, self._html)
-        except Exception:
-            doc = f"<!DOCTYPE html><html><body><h1>{self._titulo}</h1>{self._html}</body></html>"
-        if self._webview is not None:
-            try:
-                self._webview.SetPage(doc, "")
-                self._webview.SetFocus()
-                return
-            except Exception as e:
-                log.debug(f"No se pudo pintar en WebView: {e}")
-        if self._html_win is not None:
-            try:
-                self._html_win.SetPage(f"<body><h2>{self._titulo}</h2>{self._html}</body>")
-                self._html_win.SetFocus()
-            except Exception:
-                self._html_win.SetPage("<p>No se pudo mostrar el contenido.</p>")
-
-    def _on_navegando(self, event):
-        """Los enlaces se abren en el navegador del sistema; la carga inicial sí se permite."""
-        try:
-            url = event.GetURL()
-            if url and not url.startswith("about:") and url not in ("", "text/html"):
-                event.Veto()
-                from app.core.privacy import abrir_url
-                abrir_url(url)
+            self._awv.control.SetFocus()
         except Exception:
             pass
 
