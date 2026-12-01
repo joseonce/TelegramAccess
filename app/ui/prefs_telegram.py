@@ -62,6 +62,7 @@ class _PrefTelegramMixin:
         # Organizar descargas en subcarpetas
         self.cb_tg_subdirs = wx.CheckBox(panel, label=_("Organizar descargas en subcarpetas por chat y tipo"), name=_("Organizar descargas en subcarpetas"))
         self.cb_tg_subdirs.SetValue(config.get("telegram", "download_subdirs", True))
+        self.cb_tg_subdirs.SetHelpText(_("Crea subcarpetas con el nombre del chat y el tipo de archivo dentro de la carpeta de descargas."))
         sizer.Add(self.cb_tg_subdirs, 0, wx.ALL, 5)
 
         # Anunciar mensajes nuevos
@@ -126,6 +127,7 @@ class _PrefTelegramMixin:
         # Botonera de acciones bajo la lista de chats
         self.cb_tg_buttons = wx.CheckBox(panel, label=_("Mostrar la botonera de acciones bajo la lista de chats"), name=_("Mostrar botonera de acciones en Telegram"))
         self.cb_tg_buttons.SetValue(bool(config.get("telegram", "show_action_buttons", False)))
+        self.cb_tg_buttons.SetHelpText(_("Muestra u oculta botones rápidos debajo de la lista principal de chats en la ventana principal."))
         sizer.Add(self.cb_tg_buttons, 0, wx.LEFT | wx.BOTTOM, 10)
 
         panel.SetSizer(sizer)

@@ -63,10 +63,12 @@ class _PrefIAMixin:
         # Botones para enlace de Google AI Studio
         btn_link_sizer = wx.BoxSizer(wx.HORIZONTAL)
         self.btn_obtener_key = wx.Button(panel, label=_("&Obtener clave gratis en Google AI Studio..."))
+        self.btn_obtener_key.SetHelpText(_("Abre Google AI Studio en tu navegador web para crear o copiar tu clave gratuita de Gemini."))
         self.btn_obtener_key.Bind(wx.EVT_BUTTON, self._on_abrir_google_ai_studio)
         btn_link_sizer.Add(self.btn_obtener_key, 0, wx.RIGHT | wx.BOTTOM, 5)
 
         self.btn_copiar_url = wx.Button(panel, label=_("&Copiar enlace de obtención de clave"))
+        self.btn_copiar_url.SetHelpText(_("Copia al portapapeles la dirección web de Google AI Studio para abrirla manualmente."))
         self.btn_copiar_url.Bind(wx.EVT_BUTTON, self._on_copiar_url_ai_studio)
         btn_link_sizer.Add(self.btn_copiar_url, 0, wx.RIGHT | wx.BOTTOM, 5)
         sizer.Add(btn_link_sizer, 0, wx.ALL, 5)
@@ -83,9 +85,11 @@ class _PrefIAMixin:
             panel, value=modelo_actual, choices=opciones_modelos,
             style=wx.CB_DROPDOWN, name=_("Modelo de Gemini")
         )
+        self.combo_ai_model.SetHelpText(_("Selecciona o escribe el identificador del modelo de Gemini que se usará para describir imágenes, resumir y mejorar redacción."))
         model_sizer.Add(self.combo_ai_model, 1, wx.RIGHT | wx.ALIGN_CENTER_VERTICAL, 5)
 
         self.btn_consultar_modelos = wx.Button(panel, label=_("&Consultar modelos de la cuenta..."))
+        self.btn_consultar_modelos.SetHelpText(_("Consulta en línea qué modelos de Gemini tiene habilitados tu clave API y rellena la lista con ellos."))
         self.btn_consultar_modelos.Bind(wx.EVT_BUTTON, self._on_consultar_modelos_gemini)
         model_sizer.Add(self.btn_consultar_modelos, 0, wx.ALIGN_CENTER_VERTICAL)
         sizer.Add(model_sizer, 0, wx.EXPAND | wx.ALL, 5)
@@ -97,10 +101,12 @@ class _PrefIAMixin:
             name=_("Caché de respuestas de IA")
         )
         self.cb_ai_cache.SetValue(config.get("ai", "cache_responses", True))
+        self.cb_ai_cache.SetHelpText(_("Reutiliza resultados recientes de IA guardados localmente para no volver a consumir cuota ante la misma consulta."))
         sizer.Add(self.cb_ai_cache, 0, wx.ALL, 8)
 
         # 5. Probar conexión
         self.btn_probar_ia = wx.Button(panel, label=_("&Probar conexión con IA"), name=_("Probar conexión con la IA"))
+        self.btn_probar_ia.SetHelpText(_("Envía una petición de prueba con la clave y el modelo seleccionados para verificar que la IA responde."))
         self.btn_probar_ia.Bind(wx.EVT_BUTTON, self._on_probar_ia)
         sizer.Add(self.btn_probar_ia, 0, wx.ALL, 8)
 

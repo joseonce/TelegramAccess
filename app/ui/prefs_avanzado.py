@@ -109,6 +109,7 @@ class _PrefAvanzadoMixin:
 
         # Botón para probar sonidos
         self.btn_probar_sonidos = wx.Button(panel, label=_("Pro&bar sonidos..."), name=_("Abrir diálogo de prueba de sonidos"))
+        self.btn_probar_sonidos.SetHelpText(_("Abre una ventana donde puedes escuchar cada efecto de sonido individualmente."))
         self.btn_probar_sonidos.Bind(wx.EVT_BUTTON, self._on_probar_sonidos)
         sizer.Add(self.btn_probar_sonidos, 0, wx.ALL, 5)
 
@@ -129,15 +130,18 @@ class _PrefAvanzadoMixin:
 
         sizer.Add(wx.StaticText(panel, label=_("Micrófono para grabar notas de voz:")), 0, wx.ALL, 5)
         self.choice_mic = wx.Choice(panel, name=_("Selector de micrófono"))
+        self.choice_mic.SetHelpText(_("Elige el dispositivo de entrada que se usará al grabar notas de voz en los chats."))
         sizer.Add(self.choice_mic, 0, wx.EXPAND | wx.ALL, 5)
         self._mics = []
         self._cargar_microfonos()
 
         btn_mic_sizer = wx.BoxSizer(wx.HORIZONTAL)
         self.btn_refresh_mic = wx.Button(panel, label=_("&Actualizar lista de micrófonos"), name=_("Volver a detectar micrófonos"))
+        self.btn_refresh_mic.SetHelpText(_("Vuelve a buscar los micrófonos conectados al equipo y actualiza el selector."))
         self.btn_refresh_mic.Bind(wx.EVT_BUTTON, lambda e: self._cargar_microfonos())
         btn_mic_sizer.Add(self.btn_refresh_mic, 0, wx.ALL, 5)
         self.btn_test_mic = wx.Button(panel, label=_("&Probar micrófono"), name=_("Grabar una prueba y reproducirla"))
+        self.btn_test_mic.SetHelpText(_("Graba 4 segundos de audio con el micrófono seleccionado y los reproduce para comprobar el nivel."))
         self.btn_test_mic.Bind(wx.EVT_BUTTON, self._on_probar_microfono)
         btn_mic_sizer.Add(self.btn_test_mic, 0, wx.ALL, 5)
         sizer.Add(btn_mic_sizer, 0, wx.ALL, 2)

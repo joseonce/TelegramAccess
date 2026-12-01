@@ -136,6 +136,7 @@ class TelegramBusquedaChatDialog(wx.Dialog):
 
         self.cb_fechas = wx.CheckBox(self, label=_("Acotar por &fechas"),
                                      name=_("Acotar la búsqueda por fechas"))
+        self.cb_fechas.SetHelpText(_("Muestra los campos de fecha Desde y Hasta para limitar la búsqueda a un rango de días."))
         self.cb_fechas.Bind(wx.EVT_CHECKBOX, self._on_toggle_fechas)
         s.Add(self.cb_fechas, 0, wx.ALL, 6)
         self._panel_fechas = wx.Panel(self)
@@ -149,6 +150,7 @@ class TelegramBusquedaChatDialog(wx.Dialog):
 
         botb = wx.BoxSizer(wx.HORIZONTAL)
         self.btn_buscar = wx.Button(self, label=_("&Buscar"), name=_("Buscar"))
+        self.btn_buscar.SetHelpText(_("Ejecuta la búsqueda en el servidor de Telegram con el texto y las fechas elegidas."))
         self.btn_buscar.Bind(wx.EVT_BUTTON, lambda e: self._buscar())
         botb.Add(self.btn_buscar, 0, wx.ALL, 5)
         self.lbl = wx.StaticText(self, label="")
@@ -156,7 +158,8 @@ class TelegramBusquedaChatDialog(wx.Dialog):
         s.Add(botb, 0, wx.EXPAND)
 
         self.lista = AccessibleListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL | wx.BORDER_SUNKEN,
-                                        name=_("Resultados de la búsqueda"))
+                                        name=_("Resultados de la búsqueda"),
+                                        ayuda_texto=_("Mensajes encontrados en la búsqueda. Pulsa Intro para abrir el mensaje completo o usar Ir al mensaje."))
         self.lista.InsertColumn(0, _("Fecha"), width=150)
         self.lista.InsertColumn(1, _("Autor"), width=180)
         self.lista.InsertColumn(2, _("Mensaje"), width=380)
@@ -167,10 +170,13 @@ class TelegramBusquedaChatDialog(wx.Dialog):
         if self._conv is not None:
             self.btn_ir = wx.Button(self, label=_("&Ir al mensaje en la conversación"),
                                     name=_("Traer el mensaje a la conversación"))
+            self.btn_ir.SetHelpText(_("Cierra el buscador, descarga ese punto del historial si hace falta y sitúa el foco justo en ese mensaje dentro del chat."))
             self.btn_ir.Bind(wx.EVT_BUTTON, lambda e: self._ir_al_mensaje())
             fin.Add(self.btn_ir, 0, wx.ALL, 5)
         fin.AddStretchSpacer()
-        fin.Add(wx.Button(self, wx.ID_CANCEL, _("&Cerrar")), 0, wx.ALL, 5)
+        btn_cerrar = wx.Button(self, wx.ID_CANCEL, _("&Cerrar"))
+        btn_cerrar.SetHelpText(_("Cierra el buscador y vuelve a la conversación."))
+        fin.Add(btn_cerrar, 0, wx.ALL, 5)
         s.Add(fin, 0, wx.EXPAND | wx.ALL, 4)
 
         self.SetSizer(s)

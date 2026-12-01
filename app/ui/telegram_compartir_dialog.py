@@ -142,6 +142,7 @@ class CompartirTelegramDialog(wx.Dialog):
         fila.Add(self.txt_buscar, 1, wx.RIGHT, 12)
         fila.Add(wx.StaticText(self, label=_("&Mostrar:")), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
         self.ch_filtro = wx.Choice(self, choices=[f[0] for f in _filtros()], name=_("Mostrar"))
+        self.ch_filtro.SetHelpText(_("Filtra la lista de destinos para mostrar todos o solo personas, grupos, canales o bots."))
         self.ch_filtro.SetSelection(0)
         fila.Add(self.ch_filtro, 0)
         s.Add(fila, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
@@ -149,6 +150,7 @@ class CompartirTelegramDialog(wx.Dialog):
         s.Add(wx.StaticText(self, label=_("C&hats (Espacio marca o desmarca; puedes elegir varios):")),
               0, wx.LEFT | wx.TOP, 8)
         self.lista = AccessibleCheckListBox(self, name=_("Chats de destino"), size=(-1, 220))
+        self.lista.SetHelpText(_("Lista de chats y contactos disponibles. Muévete con flechas arriba y abajo y pulsa Espacio para marcar o desmarcar cada destino."))
         s.Add(self.lista, 1, wx.EXPAND | wx.ALL, 8)
         self.lbl_elegidos = wx.StaticText(self, label=_("Ningún chat elegido."))
         s.Add(self.lbl_elegidos, 0, wx.LEFT | wx.RIGHT, 8)
@@ -158,6 +160,7 @@ class CompartirTelegramDialog(wx.Dialog):
                       wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
         self.ch_tema = wx.Choice(self, choices=[_("Solo con un grupo con temas elegido")],
                                  name=_("Tema del foro"))
+        self.ch_tema.SetHelpText(_("Si eliges un único grupo organizado por temas (foro), selecciona en qué hilo publicar lo compartido."))
         self.ch_tema.SetSelection(0)
         self.ch_tema.Disable()
         fila_tema.Add(self.ch_tema, 1)
@@ -168,13 +171,16 @@ class CompartirTelegramDialog(wx.Dialog):
             choices=[_("&Reenviar (se ve quién lo escribió)"),
                      _("Enviar como co&pia (sin el autor original)")],
             majorDimension=1, style=wx.RA_SPECIFY_COLS, name=_("Cómo compartir"))
+        self.rb_modo.SetHelpText(_("Elige si quieres conservar la cabecera de reenviado con el autor original o enviar el contenido como un mensaje nuevo."))
         s.Add(self.rb_modo, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
         self.chk_pies = wx.CheckBox(self, label=_("&Quitar los pies de foto y descripciones"))
+        self.chk_pies.SetHelpText(_("Disponible al enviar como copia: elimina el texto que acompaña a fotos, vídeos o archivos."))
         self.chk_pies.Disable()
         s.Add(self.chk_pies, 0, wx.ALL, 8)
         self.chk_album = None
         if hay_album:
             self.chk_album = wx.CheckBox(self, label=_("Incluir el álbum comp&leto"))
+            self.chk_album.SetHelpText(_("Comparte todas las fotos o vídeos del álbum juntos en lugar de solo el elemento enfocado."))
             self.chk_album.SetValue(True)
             s.Add(self.chk_album, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
 
@@ -186,8 +192,10 @@ class CompartirTelegramDialog(wx.Dialog):
         s.Add(self.txt_comentario, 0, wx.EXPAND | wx.ALL, 8)
 
         self.chk_silencio = wx.CheckBox(self, label=_("Enviar &sin sonido (no avisa a los destinatarios)"))
+        self.chk_silencio.SetHelpText(_("Envía los mensajes de forma silenciosa para no hacer sonar las notificaciones de quien los reciba."))
         s.Add(self.chk_silencio, 0, wx.LEFT | wx.RIGHT, 8)
         self.chk_programar = wx.CheckBox(self, label=_("Pro&gramar el envío"))
+        self.chk_programar.SetHelpText(_("Habilita los campos de fecha y hora para dejar programado el envío para más tarde."))
         s.Add(self.chk_programar, 0, wx.ALL, 8)
 
         from datetime import datetime, timedelta
@@ -207,9 +215,12 @@ class CompartirTelegramDialog(wx.Dialog):
 
         botones = wx.BoxSizer(wx.HORIZONTAL)
         self.btn_compartir = wx.Button(self, wx.ID_OK, _("C&ompartir"))
+        self.btn_compartir.SetHelpText(_("Envía o programa los mensajes seleccionados hacia todos los chats marcados en la lista."))
         self.btn_compartir.SetDefault()
         botones.Add(self.btn_compartir, 0, wx.RIGHT, 8)
-        botones.Add(wx.Button(self, wx.ID_CANCEL, _("&Cancelar")), 0)
+        btn_cancel = wx.Button(self, wx.ID_CANCEL, _("&Cancelar"))
+        btn_cancel.SetHelpText(_("Cierra esta ventana sin compartir ni reenviar ningún mensaje."))
+        botones.Add(btn_cancel, 0)
         s.Add(botones, 0, wx.ALL | wx.ALIGN_RIGHT, 8)
 
         self.SetSizerAndFit(s)

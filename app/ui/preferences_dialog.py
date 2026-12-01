@@ -42,6 +42,7 @@ class PreferencesDialog(_PrefGeneralMixin, _PrefAccMixin, _PrefTelegramMixin, _P
             style=wx.TR_HAS_BUTTONS | wx.TR_HIDE_ROOT | wx.TR_LINES_AT_ROOT | wx.TR_SINGLE | wx.TR_FULL_ROW_HIGHLIGHT,
             size=(230, -1), name=_("Secciones de configuración")
         )
+        self.tree_cfg.SetHelpText(_("Árbol de categorías de preferencias. Usa las flechas para elegir sección y Tab para editar sus opciones."))
         self.book = wx.Simplebook(self, name=_("Contenido de la sección"))
 
         spec = [
@@ -90,11 +91,13 @@ class PreferencesDialog(_PrefGeneralMixin, _PrefAccMixin, _PrefTelegramMixin, _P
         # Botonera inferior: Guardar y Cancelar
         btn_sizer = wx.BoxSizer(wx.HORIZONTAL)
         self.btn_guardar = wx.Button(self, wx.ID_OK, label=_("&Guardar"), name=_("Guardar cambios"))
+        self.btn_guardar.SetHelpText(_("Aplica y guarda todos los cambios realizados en las distintas secciones de preferencias."))
         self.btn_guardar.SetDefault()
         self.btn_guardar.Bind(wx.EVT_BUTTON, self._on_save)
         btn_sizer.Add(self.btn_guardar, 0, wx.ALL, 5)
 
         self.btn_cancelar = wx.Button(self, wx.ID_CANCEL, label=_("&Cancelar"), name=_("Cancelar cambios"))
+        self.btn_cancelar.SetHelpText(_("Cierra el diálogo de preferencias descartando los cambios no guardados."))
         btn_sizer.Add(self.btn_cancelar, 0, wx.ALL, 5)
 
         sizer.Add(btn_sizer, 0, wx.ALIGN_RIGHT | wx.ALL, 8)

@@ -41,6 +41,10 @@ def main():
     from app.core.speech import speak
 
     app = wx.App(False)
+    try:
+        wx.HelpProvider.Set(wx.SimpleHelpProvider())
+    except Exception:
+        pass
     from app.ui.wx_plataforma import registrar as _registrar_wx
     _registrar_wx()
 

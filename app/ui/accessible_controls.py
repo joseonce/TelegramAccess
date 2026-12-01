@@ -14,6 +14,14 @@ from app.ui.ui_helpers import formatear_tiempo_relativo
 
 log = logging.getLogger(__name__)
 
+# Habilitar SimpleHelpProvider para que SetHelpText() / GetHelpText() almacenen y devuelvan
+# la ayuda contextual de botones, casillas, desplegables y listas en toda la aplicación.
+try:
+    if wx.HelpProvider.Get() is None:
+        wx.HelpProvider.Set(wx.SimpleHelpProvider())
+except Exception:
+    pass
+
 
 def describir_control_enfocado(ventana=None):
     """Anuncia por voz la AYUDA del control que tiene el foco (Ctrl+H): su nombre accesible y, si lo
@@ -76,7 +84,23 @@ def describir_control_enfocado(ventana=None):
     if not ayuda:
         # Ayuda contextual automática según el tipo de control cuando no tiene una específica.
         if isinstance(win, wx.Button):
-            ayuda = _("Botón. Pulsa Espacio o Intro para activarlo.")
+            wid = win.GetId()
+            lbl = (win.GetLabel() or "").replace("&", "").replace("...", "").strip().lower()
+            if wid == wx.ID_OK or lbl in ("aceptar", "guardar"):
+                ayuda = _("Confirma y guarda los cambios de esta ventana. Pulsa Espacio o Intro para activar.")
+            elif wid == wx.ID_CANCEL or lbl == "cancelar":
+                ayuda = _("Descarta los cambios y cierra esta ventana (atajo habitual: Escape).")
+            elif wid == wx.ID_CLOSE or lbl == "cerrar":
+                ayuda = _("Cierra esta ventana y regresa a la anterior (atajo habitual: Escape).")
+            elif wid == wx.ID_YES or lbl in ("sí", "si"):
+                ayuda = _("Confirma la acción solicitada y continúa.")
+            elif wid == wx.ID_NO or lbl == "no":
+                ayuda = _("Rechaza la acción solicitada y cancela la operación.")
+            else:
+                ayuda = _("Botón para ejecutar «{0}». Pulsa Espacio o Intro para activarlo.").format(nombre) if nombre else _("Botón. Pulsa Espacio o Intro para activarlo.")
+        elif isinstance(win, wx.RadioBox):
+            sel = win.GetStringSelection()
+            ayuda = _("Grupo de opciones excluyentes (seleccionado: {0}). Usa las flechas para cambiar de opción.").format(sel) if sel else _("Grupo de opciones excluyentes. Usa las flechas para elegir una.")
         elif isinstance(win, wx.CheckBox):
             estado = _("Marcada") if win.GetValue() else _("Desmarcada")
             ayuda = _("Casilla de verificación ({0}). Pulsa Espacio para cambiar.").format(estado)

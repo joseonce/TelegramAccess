@@ -1,4 +1,1 @@
-• F5 unificado para actualizar en toda la aplicación: ahora F5 sincroniza la lista de chats con aviso por voz, descarga y actualiza los mensajes dentro de cualquier conversación (junto con Alt+Z) y refresca la vista de Telegram Drive.
-• Ayuda contextual (Ctrl+H) disponible en toda la aplicación: funciona en listas, árboles, botones, casillas, desplegables, controles deslizantes y cuadros de texto de cualquier ventana o diálogo.
-• F1 y F3 liberados: F1 abre el Manual de usuario en HTML accesible y Ctrl+F1 los Atajos de teclado en HTML.
-• Control inteligente de audio con flechas (Izquierda/Derecha ±5 s mientras suena, Shift ±5 s, Ctrl ±15 s, Ctrl+Shift ±30 s).
+• Ayuda más extendida con Ctrl+H: ahora al pulsar Ctrl+H sobre botones y controles (por ejemplo «Ir al primer no leído», botoneras de conversación, plantillas, carpetas, búsqueda, compartir y preferencias) se describe de forma detallada qué hace cada acción y su atajo asociado, además de ofrecer mejores descripciones por defecto en botones estándar como Aceptar, Cancelar o Cerrar.

@@ -23,16 +23,19 @@ class _PrefAccMixin:
         # Modo lector de pantalla
         self.cb_screen_reader = wx.CheckBox(panel, label=_("Habilitar modo optimizado para lector de pantalla"), name=_("Modo lector de pantalla"))
         self.cb_screen_reader.SetValue(config.get("accessibility", "screen_reader_mode", True))
+        self.cb_screen_reader.SetHelpText(_("Activa mejoras específicas de accesibilidad para lectores de pantalla como NVDA o JAWS."))
         sizer.Add(self.cb_screen_reader, 0, wx.ALL, 10)
 
         # Activar sonidos
         self.cb_sounds = wx.CheckBox(panel, label=_("Activar efectos de sonido de navegación"), name=_("Efectos de sonido"))
         self.cb_sounds.SetValue(config.get("accessibility", "enable_sounds", True))
+        self.cb_sounds.SetHelpText(_("Reproduce tonos breves al moverte por listas, recibir mensajes, abrir el reproductor o completar acciones."))
         sizer.Add(self.cb_sounds, 0, wx.ALL, 10)
 
         # Anuncios verbales
         self.cb_speech = wx.CheckBox(panel, label=_("Habilitar anuncios de voz en eventos del sistema"), name=_("Anuncios de voz"))
         self.cb_speech.SetValue(config.get("accessibility", "speech_announcements", True))
+        self.cb_speech.SetHelpText(_("Permite que la aplicación hable automáticamente mediante el lector de pantalla al ocurrir eventos o avisos."))
         sizer.Add(self.cb_speech, 0, wx.ALL, 10)
 
         # Contador de caracteres EN VIVO al redactar (mensajes nuevos y respuestas). Si el usuario
@@ -92,12 +95,14 @@ class _PrefAccMixin:
             "Sin la casilla solo se dice el nombre; la posición sigue disponible con su tecla."))
         sizer.Add(self.cb_invisible_posicion, 0, wx.LEFT | wx.BOTTOM, 15)
         self.btn_editor_invisible = wx.Button(panel, label=_("Personalizar las teclas de la interfaz &invisible..."), name=_("Editor de teclas invisibles"))
+        self.btn_editor_invisible.SetHelpText(_("Abre la ventana para configurar las combinaciones de teclas globales de la interfaz invisible."))
         self.btn_editor_invisible.Bind(wx.EVT_BUTTON, self._on_abrir_editor_invisible)
         sizer.Add(self.btn_editor_invisible, 0, wx.LEFT | wx.BOTTOM, 15)
 
         # Feedback braille automático (como TWBlue)
         self.cb_braille = wx.CheckBox(panel, label=_("Enviar también los anuncios a la pantalla braille"), name=_("Anuncios en braille"))
         self.cb_braille.SetValue(config.get("accessibility", "braille_announcements", True))
+        self.cb_braille.SetHelpText(_("Envía los avisos verbales de la aplicación también a la línea braille conectada a tu lector de pantalla."))
         sizer.Add(self.cb_braille, 0, wx.ALL, 10)
 
         # Retardo de voz para no perder mensajes al cambiar el foco

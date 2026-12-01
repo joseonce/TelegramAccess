@@ -249,6 +249,7 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         # historial). Este botón amplía la ventana hacia atrás; solo se muestra si hay más.
         self.btn_anteriores = wx.Button(self, label=_("Cargar mensajes an&teriores"),
                                         name=_("Cargar mensajes anteriores de la conversación"))
+        self.btn_anteriores.SetHelpText(_("Descarga del servidor un lote de mensajes anteriores al primero que aparece en la lista."))
         self.btn_anteriores.Bind(wx.EVT_BUTTON, self._on_cargar_anteriores)
         self.btn_anteriores.Hide()
         sizer.Add(self.btn_anteriores, 0, wx.LEFT | wx.RIGHT, 5)
@@ -294,6 +295,7 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         # Botonera con aceleradores (&) únicos: Alt+letra ejecuta cada acción.
         btn_sizer = wx.BoxSizer(wx.HORIZONTAL)
         self.btn_enviar = wx.Button(self, label=_("&Enviar"), name=_("Enviar mensaje"))
+        self.btn_enviar.SetHelpText(_("Envía el texto escrito en el cuadro de mensaje (atajo: Intro en el cuadro de texto)."))
         self.btn_enviar.Bind(wx.EVT_BUTTON, self._on_enviar)
         btn_sizer.Add(self.btn_enviar, 0, wx.ALL, 5)
 
@@ -301,24 +303,29 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
             self, label=_("&Mejorar redacción"),
             name=_("Mejorar la redacción del mensaje con IA (Ctrl+Shift+R)")
         )
+        self.btn_mejorar_redaccion.SetHelpText(_("Usa la IA configurada para corregir ortografía, claridad o tono del borrador actual antes de enviarlo (atajo: Ctrl+Shift+R)."))
         self.btn_mejorar_redaccion.Bind(wx.EVT_BUTTON, lambda e: mejorar_redaccion_campo(self.txt_mensaje))
         btn_sizer.Add(self.btn_mejorar_redaccion, 0, wx.ALL, 5)
 
         self.btn_adjuntar = wx.Button(self, label=_("Ad&juntar archivo..."), name=_("Adjuntar y enviar archivo"))
+        self.btn_adjuntar.SetHelpText(_("Abre un selector de archivos para enviar documentos, imágenes, audio o vídeo con comentario opcional."))
         self.btn_adjuntar.Bind(wx.EVT_BUTTON, self._on_adjuntar)
         btn_sizer.Add(self.btn_adjuntar, 0, wx.ALL, 5)
 
         self.btn_album = wx.Button(self, label=_("Enviar á&lbum..."), name=_("Enviar varias fotos o vídeos como álbum"))
+        self.btn_album.SetHelpText(_("Permite seleccionar varias fotos o vídeos a la vez para enviarlos agrupados en un único álbum."))
         self.btn_album.Bind(wx.EVT_BUTTON, self._on_album)
         btn_sizer.Add(self.btn_album, 0, wx.ALL, 5)
 
         self._grabando = False
         self.btn_grabar = wx.Button(self, label=_("&Grabar nota de voz"), name=_("Grabar y enviar una nota de voz"))
+        self.btn_grabar.SetHelpText(_("Inicia o detiene la grabación de una nota de voz desde el micrófono para enviarla al chat (atajo configurable: Alt+R)."))
         self.btn_grabar.Bind(wx.EVT_BUTTON, self._on_grabar_voz)
         btn_sizer.Add(self.btn_grabar, 0, wx.ALL, 5)
 
         # Descartar la nota de voz que estás grabando SIN enviarla (solo activo mientras grabas).
         self.btn_cancelar_voz = wx.Button(self, label=_("Cancelar &grabación"), name=_("Cancelar la nota de voz que estás grabando"))
+        self.btn_cancelar_voz.SetHelpText(_("Descarta inmediatamente la nota de voz que estás grabando sin enviarla al chat (solo activo durante una grabación)."))
         self.btn_cancelar_voz.Bind(wx.EVT_BUTTON, self._on_cancelar_voz)
         self.btn_cancelar_voz.Disable()
         btn_sizer.Add(self.btn_cancelar_voz, 0, wx.ALL, 5)
@@ -329,15 +336,18 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         self.btn_admin = None
         if self.chat_type in ("group", "supergroup", "channel"):
             self.btn_admin = wx.Button(self, label=_("Ad&ministrar..."), name=_("Administrar grupo o canal"))
+            self.btn_admin.SetHelpText(_("Abre las herramientas de administración del grupo o canal: miembros, permisos, enlaces de invitación y ajustes."))
             self.btn_admin.Bind(wx.EVT_BUTTON, self._on_administrar)
             self.btn_admin.Hide()
             btn_sizer.Add(self.btn_admin, 0, wx.ALL, 5)
 
         self.btn_buscar = wx.Button(self, label=_("&Buscar..."), name=_("Buscar en la conversación"))
+        self.btn_buscar.SetHelpText(_("Abre el buscador de mensajes dentro de esta conversación para localizar texto o filtros concretos (atajo: Ctrl+F)."))
         self.btn_buscar.Bind(wx.EVT_BUTTON, self._on_buscar)
         btn_sizer.Add(self.btn_buscar, 0, wx.ALL, 5)
 
         self.btn_props = wx.Button(self, label=_("&Propiedades..."), name=_("Ver propiedades, perfil y multimedia"))
+        self.btn_props.SetHelpText(_("Muestra la ficha de información del contacto, grupo o canal, miembros, archivos compartidos y opciones del chat."))
         self.btn_props.Bind(wx.EVT_BUTTON, self._on_propiedades)
         btn_sizer.Add(self.btn_props, 0, wx.ALL, 5)
 
@@ -347,24 +357,30 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         btn_sizer.Add(self.btn_actualizar, 0, wx.ALL, 5)
 
         self.btn_exportar = wx.Button(self, label=_("E&xportar..."), name=_("Exportar conversación"))
+        self.btn_exportar.SetHelpText(_("Guarda el historial de la conversación actual en un archivo de texto, HTML o JSON en tu equipo."))
         self.btn_exportar.Bind(wx.EVT_BUTTON, self._on_exportar)
         btn_sizer.Add(self.btn_exportar, 0, wx.ALL, 5)
 
         # Navegación por los mensajes
         self.btn_primer_no_leido = wx.Button(self, label=_("Ir al primer &no leído"), name=_("Ir al primer mensaje no leído"))
+        self.btn_primer_no_leido.SetHelpText(_("Salta automáticamente al primer mensaje sin leer de la conversación (descargando historial previo si hace falta)."))
         self.btn_primer_no_leido.Bind(wx.EVT_BUTTON, self._on_ir_primer_no_leido)
         btn_sizer.Add(self.btn_primer_no_leido, 0, wx.ALL, 5)
 
         self.btn_final = wx.Button(self, label=_("Ir al &final"), name=_("Ir al último mensaje"))
+        self.btn_final.SetHelpText(_("Mueve el foco directamente al mensaje más reciente al final de la conversación."))
         self.btn_final.Bind(wx.EVT_BUTTON, self._on_ir_final)
         btn_sizer.Add(self.btn_final, 0, wx.ALL, 5)
 
         self.btn_mas = wx.Button(self, label=_("&Más acciones..."), name=_("Más acciones: encuesta, ubicación, programar, bloquear..."))
+        self.btn_mas.SetHelpText(_("Abre un menú adicional para crear encuestas, enviar ubicación o mensajes programados, silenciar, vaciar o bloquear el chat."))
         self.btn_mas.Bind(wx.EVT_BUTTON, self._on_mas_acciones)
         btn_sizer.Add(self.btn_mas, 0, wx.ALL, 5)
 
         btn_sizer.AddStretchSpacer()
-        btn_sizer.Add(wx.Button(self, wx.ID_CANCEL, _("&Cerrar")), 0, wx.ALL, 5)
+        btn_cerrar = wx.Button(self, wx.ID_CANCEL, _("&Cerrar"))
+        btn_cerrar.SetHelpText(_("Cierra esta ventana de conversación y vuelve a la lista principal de chats (atajo: Escape)."))
+        btn_sizer.Add(btn_cerrar, 0, wx.ALL, 5)
         sizer.Add(btn_sizer, 0, wx.EXPAND | wx.ALL, 8)
 
         self.SetSizer(sizer)

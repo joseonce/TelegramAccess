@@ -27,11 +27,13 @@ class _PrefGeneralMixin:
         # Confirmar salida
         self.cb_confirm_exit = wx.CheckBox(panel, label=_("Confirmar al salir de la aplicación"), name=_("Confirmación de salida"))
         self.cb_confirm_exit.SetValue(config.get("general", "confirm_exit", True))
+        self.cb_confirm_exit.SetHelpText(_("Muestra un aviso de confirmación antes de cerrar TelegramAccess por completo."))
         sizer.Add(self.cb_confirm_exit, 0, wx.ALL, 10)
 
         # Sonido y aviso "listo" al terminar el arranque
         self.cb_ready_sound = wx.CheckBox(panel, label=_("Reproducir sonido y aviso al terminar de cargar"), name=_("Aviso de arranque listo"))
         self.cb_ready_sound.SetValue(config.get("general", "ready_sound", True))
+        self.cb_ready_sound.SetHelpText(_("Emite un sonido y un aviso hablado cuando la aplicación ha iniciado y conectado tus cuentas."))
         sizer.Add(self.cb_ready_sound, 0, wx.ALL, 10)
 
         # Organizar los menús en subcategorías (submenús descriptivos). Se aplica EN CALIENTE

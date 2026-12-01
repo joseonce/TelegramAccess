@@ -56,6 +56,7 @@ class EditorPlantillasDialog(wx.Dialog):
         self.choice_plantilla = wx.Choice(
             self, choices=[p["nombre"]() for p in self._plantillas], name=_("Plantilla a editar")
         )
+        self.choice_plantilla.SetHelpText(_("Elige qué elemento de la aplicación quieres personalizar (mensajes de chat, lista de chats o Telegram Drive)."))
         self.choice_plantilla.SetSelection(0)
         self.choice_plantilla.Bind(wx.EVT_CHOICE, self._on_cambiar_plantilla)
         s.Add(self.choice_plantilla, 0, wx.EXPAND | wx.ALL, 8)
@@ -64,6 +65,7 @@ class EditorPlantillasDialog(wx.Dialog):
         s.Add(wx.StaticText(self, label=_("&Modelo rápido (rellena el texto de abajo):")),
               0, wx.LEFT | wx.TOP, 8)
         self.choice_preset = wx.Choice(self, choices=[], name=_("Modelo rápido de plantilla"))
+        self.choice_preset.SetHelpText(_("Aplica un formato predefinido (Completo, Compacto, Breve, etc.) como punto de partida en el cuadro de plantilla."))
         self.choice_preset.Bind(wx.EVT_CHOICE, self._on_preset)
         s.Add(self.choice_preset, 0, wx.EXPAND | wx.ALL, 8)
 
@@ -82,6 +84,7 @@ class EditorPlantillasDialog(wx.Dialog):
               0, wx.LEFT | wx.TOP, 8)
         fila = wx.BoxSizer(wx.HORIZONTAL)
         self.lista_campos = wx.ListBox(self, name=_("Campos disponibles"))
+        self.lista_campos.SetHelpText(_("Lista de variables disponibles para esta plantilla. Pulsa Intro o el botón Insertar para añadir el campo al texto."))
         self.lista_campos.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self._insertar_campo())
 
         def _campos_key(ev):
@@ -93,15 +96,19 @@ class EditorPlantillasDialog(wx.Dialog):
         fila.Add(self.lista_campos, 1, wx.EXPAND | wx.ALL, 4)
         col_btns = wx.BoxSizer(wx.VERTICAL)
         b_ins = wx.Button(self, label=_("&Insertar campo"))
+        b_ins.SetHelpText(_("Inserta el campo seleccionado de la lista en la posición actual del cuadro de texto de la plantilla."))
         b_ins.Bind(wx.EVT_BUTTON, lambda e: self._insertar_campo())
         col_btns.Add(b_ins, 0, wx.EXPAND | wx.ALL, 4)
         b_leer = wx.Button(self, label=_("&Leer la vista previa"))
+        b_leer.SetHelpText(_("Lee en voz alta el resultado de ejemplo tal como sonará en la lista con la plantilla actual."))
         b_leer.Bind(wx.EVT_BUTTON, lambda e: speak(self.txt_preview.GetValue(), interrupt=True))
         col_btns.Add(b_leer, 0, wx.EXPAND | wx.ALL, 4)
         b_def = wx.Button(self, label=_("&Restaurar esta"))
+        b_def.SetHelpText(_("Devuelve únicamente la plantilla seleccionada ahora a su formato original de fábrica."))
         b_def.Bind(wx.EVT_BUTTON, self._on_restaurar)
         col_btns.Add(b_def, 0, wx.EXPAND | wx.ALL, 4)
         b_def_all = wx.Button(self, label=_("Restaurar &todas"))
+        b_def_all.SetHelpText(_("Restaura todas las plantillas de la aplicación a sus formatos predeterminados."))
         b_def_all.Bind(wx.EVT_BUTTON, self._on_restaurar_todas)
         col_btns.Add(b_def_all, 0, wx.EXPAND | wx.ALL, 4)
         fila.Add(col_btns, 0)
