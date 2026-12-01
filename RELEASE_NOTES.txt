@@ -1,4 +1,4 @@
-• El editor de plantillas de lectura y columnas ahora recuerda y selecciona automáticamente tu configuración personalizada guardada (por ejemplo `{num}{date}`) al volver a abrirlo, evitando sobrescribirla accidentalmente.
-• Los submenús «Modelo de lectura de chats» y «Modelo de lectura de mensajes» muestran y recuerdan la opción «Personalizada» cuando tienes campos editados manualmente.
+• Corrección de «Restaurar todas» y «Restaurar esta» en el Editor de plantillas: ahora aplican los valores por defecto, limpian las plantillas personalizadas guardadas y actualizan al instante las listas y submenús de modelos.
+• El editor de plantillas de lectura y columnas recuerda y selecciona automáticamente tu configuración personalizada guardada al volver a abrirlo.
+• Los submenús «Modelo de lectura de chats» y «Modelo de lectura de mensajes» muestran la opción «Personalizada» cuando tienes campos editados manualmente.
 • Nueva sección de Inteligencia Artificial en Preferencias (Ctrl+P) con soporte para Gemini y mejora de redacción en vivo (Ctrl+Shift+R).
-• Corrección del menú contextual de mensajes en conversaciones y tecla Supr para borrar mensajes.

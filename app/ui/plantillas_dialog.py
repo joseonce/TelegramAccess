@@ -39,6 +39,7 @@ class EditorPlantillasDialog(wx.Dialog):
                 self._personalizado[clave] = config.get("accessibility", f"{clave}_custom", "") or val
         # Copia para detectar al guardar si hubo cambios (para avisar de que hay que reiniciar).
         self._valores_iniciales = dict(self._valores)
+        self._limpiar_custom = set()
         self.hubo_cambios = False
         self._plantillas = list(PLANTILLAS)
         self._clave_actual = self._plantillas[0]["clave"]
@@ -212,22 +213,43 @@ class EditorPlantillasDialog(wx.Dialog):
         d = definicion(self._clave_actual)
         self.txt_plantilla.ChangeValue(d["default"])
         self._valores[self._clave_actual] = d["default"]
+        self._personalizado[self._clave_actual] = d["default"]
+        self._limpiar_custom.add(self._clave_actual)
         self._sincronizar_choice_preset(d["default"])
         self._refrescar_preview()
-        speak(_("Plantilla restaurada a su valor por defecto."), interrupt=True)
+        speak(_("Plantilla restaurada a su valor por defecto. Pulsa Guardar para aplicar."), interrupt=True)
 
     def _on_restaurar_todas(self, event):
         from .accessible_controls import confirmar
         if confirmar(self, _("¿Restaurar TODAS las plantillas a sus valores por defecto?"),
                      _("Restaurar todas")) != wx.ID_YES:
             return
-        for p in PLANTILLAS:
-            self._valores[p["clave"]] = p["default"]
+        from app.core.event_bus import event_bus
+        with config.batch():
+            for p in PLANTILLAS:
+                clave = p["clave"]
+                defecto = p["default"]
+                self._valores[clave] = defecto
+                self._personalizado[clave] = defecto
+                self._valores_iniciales[clave] = defecto
+                self._limpiar_custom.add(clave)
+                config.set("accessibility", clave, defecto)
+                config.set("accessibility", f"{clave}_custom", "")
         val_actual = self._valores[self._clave_actual]
         self.txt_plantilla.ChangeValue(val_actual)
         self._sincronizar_choice_preset(val_actual)
         self._refrescar_preview()
-        speak(_("Todas las plantillas restauradas."), interrupt=True)
+        parent = self.GetParent()
+        if parent is not None:
+            for m in ("_cargar_listado_chats", "_actualizar_checks_presets"):
+                fn = getattr(parent, m, None)
+                if callable(fn):
+                    try:
+                        fn()
+                    except Exception:
+                        pass
+        event_bus.emit("plantillas_actualizadas")
+        speak(_("Todas las plantillas restauradas a sus valores por defecto."), interrupt=True)
 
     def _on_guardar(self, event):
         self._valores[self._clave_actual] = self.txt_plantilla.GetValue()

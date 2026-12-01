@@ -1544,6 +1544,8 @@ class MainFrame(wx.Frame):
                     d_pl = definicion(clave)
                     if d_pl and all(plant != val for _n, plant in d_pl.get("presets", [])):
                         config.set("accessibility", f"{clave}_custom", val)
+                    elif clave in getattr(dlg, "_limpiar_custom", set()):
+                        config.set("accessibility", f"{clave}_custom", "")
                 config.save()
                 self._cargar_listado_chats()
                 event_bus.emit("plantillas_actualizadas")
