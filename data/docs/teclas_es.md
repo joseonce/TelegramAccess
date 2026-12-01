@@ -1,5 +1,6 @@
 # TelegramAccess — Atajos de Teclado
 
+**Versión 1.0.50**  
 **Desarrollador / Adaptador:** José Manuel Fernández Cortés  
 **Autor original de Social RSS:** Héctor J. Benítez Corredera (xebolax)  
 **Licencia:** GPL (Licencia Pública General de GNU)  
@@ -11,38 +12,53 @@
 
 | Tecla | Acción | Dónde |
 |---|---|---|
-| **Alt+1** | Llevar el foco al árbol de navegación (cuentas y categorías) | Ventana principal |
+| **Alt+1** | Llevar el foco al árbol de navegación (cuentas, categorías y carpetas) | Ventana principal |
 | **Alt+2** | Llevar el foco a la lista de chats | Ventana principal |
 | **Intro** | Abrir la conversación del chat enfocado | Lista de chats |
 | **F5** | Actualizar la lista de chats desde el servidor | Lista de chats |
 | **Ctrl+M** | Marcar chat como leído / no leído | Lista de chats |
 | **Ctrl+B** | Fijar o desfijar el chat de la parte superior | Lista de chats |
 | **Supr** | Salir del grupo/canal o borrar conversación (con confirmación) | Lista de chats |
+| **Flecha Izquierda / Derecha** | Moverse por las columnas de la fila leyendo cada campo | Lista de chats / listas |
+| **Ctrl+1 .. Ctrl+9** | Leer en voz alta la columna 1..9 de la fila enfocada | Lista de chats / listas |
+| **Alt+Izquierda / Alt+Derecha** | Cambiar unidad de navegación rápida (tramos de tiempo / autor) | Listas |
+| **Alt+Arriba / Alt+Abajo** | Saltar al elemento anterior/siguiente según la unidad elegida | Listas |
 | **Ctrl+Tab** | Cambiar a la siguiente cuenta de Telegram conectada | Ventana principal |
 | **Ctrl+Mayús+Tab** | Cambiar a la cuenta de Telegram anterior | Ventana principal |
 | **Ctrl+Mayús+B** | Leer en voz alta el contenido de la barra de estado | Ventana principal |
-| **Tecla Aplicaciones** o **Mayús+F10** | Menú contextual con todas las acciones sobre el chat (abrir, fijar, archivar, silenciar, carpetas...) | Lista de chats |
+| **Tecla Aplicaciones** o **Mayús+F10** | Menú contextual del chat (abrir, fijar, archivar, silenciar, carpetas, modelo de lectura, propiedades...) | Lista de chats |
 
 ---
 
 ## 2. En la conversación de un chat
 
-| Tecla | Acción | Dónde |
-|---|---|---|
-| **Intro** o **Ctrl+Intro** | Enviar el mensaje escrito en el cuadro de edición | Cuadro de texto |
-| **Tab** | Avanzar desde el cuadro de texto hacia los botones de acción (Enviar, Adjuntar, Nota de voz, Más acciones, etc.) | Cuadro de texto |
-| **Shift+Tab** | Retroceder desde el cuadro de texto al historial de mensajes | Cuadro de texto |
-| **Escape** | Devolver el foco al listado de mensajes (o cerrar conversación si está en mensajes) | Conversación |
-| **Ctrl+Shift+J** | Abrir selector para insertar fragmentos de texto o plantillas guardadas | Cuadro de texto |
-| **Espacio** | Reproducir / pausar notas de voz, audios y vídeos | Lista de mensajes |
-| **Espacio** | Si el mensaje contiene botones interactivos de bot, abrir diálogo con la lista accesible de botones | Lista de mensajes |
-| **Ctrl+Espacio** | Marcar o desmarcar el mensaje enfocado para compartirlo en lote | Lista de mensajes |
-| **Ctrl+Mayús+C** | Abrir el diálogo para compartir los mensajes marcados (o el enfocado) con otros chats | Lista de mensajes |
-| **Ctrl+T** | Traducir el texto del mensaje al español | Lista de mensajes |
-| **Ctrl+I** | Describir con Inteligencia Artificial la imagen del mensaje | Lista de mensajes |
-| **Ctrl+C** | Copiar el texto del mensaje al portapapeles | Lista de mensajes |
-| **Intro** | Abrir el enlace web incluido en el mensaje (si hay varios, permite elegir) | Lista de mensajes |
-| **Tecla Aplicaciones** o **Mayús+F10** | Menú del mensaje: responder, fijar, reaccionar, editar, borrar, ver detalles, adjuntos... | Lista de mensajes |
+### En el cuadro de redacción
+| Tecla | Acción |
+|---|---|
+| **Ctrl+Intro** | Enviar el mensaje escrito (**Intro** inserta un salto de línea) |
+| **Ctrl+Mayús+R** | Mejorar la redacción del mensaje (o selección) con Inteligencia Artificial |
+| **Ctrl+Mayús+T** | Abrir *Redactar traduciendo* (escribir en tu idioma y pegar la traducción) |
+| **Ctrl+Mayús+J** | Insertar fragmentos de texto o respuestas guardadas (snippets) |
+| **Ctrl+Espacio** | Autocompletar una `@mención` con un miembro del grupo/supergrupo |
+| **Ctrl+M** | Abrir el menú contextual del mensaje enfocado sin salir del editor |
+| **Tab / Mayús+Tab** | Avanzar hacia los botones (Enviar, Mejorar redacción, Adjuntar...) o volver a la lista de mensajes |
+| **Escape** | Devolver el foco al listado de mensajes |
+
+### En la lista de mensajes
+| Tecla | Acción |
+|---|---|
+| **Espacio** | Reproducir / pausar nota de voz, audio o vídeo; o abrir botones interactivos si es un mensaje de bot |
+| **Supr** | Borrar el mensaje enfocado (con confirmación) |
+| **Intro** | Ver el mensaje completo / abrir enlace web o menú de acciones |
+| **Ctrl+Espacio** | Marcar o desmarcar el mensaje enfocado para compartirlo en lote |
+| **Ctrl+Mayús+C** | Abrir el diálogo para compartir los mensajes marcados (o el enfocado) con otros chats |
+| **Ctrl+T** | Traducir el texto del mensaje |
+| **Ctrl+I** | Describir con Inteligencia Artificial la imagen del mensaje |
+| **Ctrl+Mayús+D** | Leer y mostrar la descripción o pie del mensaje multimedia |
+| **Ctrl+C** | Copiar el texto del mensaje al portapapeles |
+| **Flecha Izquierda / Derecha** | Navegar columna a columna por la fila del mensaje |
+| **Ctrl+1 .. Ctrl+9** | Leer directamente la columna 1..9 del mensaje enfocado |
+| **Tecla Aplicaciones**, **Mayús+F10** o **Ctrl+M** | Menú del mensaje: responder, fijar, reaccionar, editar, borrar, resumir con IA, describir imagen con IA, adjuntos, modelo de lectura... |
 
 ---
 
@@ -74,7 +90,7 @@
 
 ## 4. Controles del reproductor de audio
 
-Disponibles globalmente mientras suena un audio o nota de voz:
+Disponibles en la ventana principal y dentro de la conversación (incluso mientras escribes):
 
 | Tecla | Acción |
 |---|---|
@@ -82,6 +98,8 @@ Disponibles globalmente mientras suena un audio o nota de voz:
 | **F2** | Reproducir o pausar |
 | **F3** | Avanzar en la reproducción |
 | **F4** | Detener reproducción |
+| **Mayús+Izquierda / Mayús+Derecha** | Retroceder / avanzar 5 segundos (en lista de mensajes) |
+| **Ctrl+Mayús+Izquierda / Ctrl+Mayús+Derecha** | Retroceder / avanzar 30 segundos (en lista de mensajes) |
 | **F7** | Reducir la velocidad de reproducción |
 | **F8** | Aumentar la velocidad de reproducción |
 | **F9** | Bajar el volumen |
@@ -93,7 +111,8 @@ Disponibles globalmente mientras suena un audio o nota de voz:
 
 | Tecla | Acción |
 |---|---|
-| **Ctrl+P** | Abrir diálogo de Preferencias |
+| **Ctrl+P** | Abrir diálogo de Preferencias (General, Accesibilidad, Telegram, IA, Sonidos, Traducción, Proxy) |
+| **Ctrl+H** | Leer ayuda contextual del control que tiene el foco |
 | **Ctrl+Shift+L** | Iniciar sesión en Telegram |
 | **Ctrl+Shift+U** | Abrir Telegram Drive |
 | **Ctrl+Shift+F** | Búsqueda global de mensajes |
@@ -101,6 +120,7 @@ Disponibles globalmente mientras suena un audio o nota de voz:
 | **Ctrl+Shift+K** | Buscar publicaciones de canales por hashtag |
 | **Ctrl+Shift+G** | Abrir chat de Mensajes guardados |
 | **Ctrl+Shift+T** | Resumen de la cuenta de Telegram |
+| **Ctrl+Shift+J** | Gestionar fragmentos de texto (snippets) |
 | **F1** | Abrir el manual de usuario |
 | **Ctrl+F1** | Ver este listado de atajos de teclado |
 | **Alt+F4** | Salir de la aplicación |

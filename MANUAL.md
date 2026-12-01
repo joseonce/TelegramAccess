@@ -1,6 +1,6 @@
 # TelegramAccess — Manual de Usuario
 
-**Versión 1.0.30**  
+**Versión 1.0.50**  
 **Desarrollador / Adaptador:** José Manuel Fernández Cortés  
 **Autor original de Social RSS:** Héctor J. Benítez Corredera (xebolax)  
 **Licencia:** GPL (Licencia Pública General de GNU)  
@@ -31,16 +31,23 @@ La última versión oficial (Latest Release) de **Social RSS** creada por xebola
 
 ## 2. Novedades e Implementaciones de TelegramAccess respecto a Social RSS
 
-En esta versión independiente adaptada y ampliada por **José Manuel Fernández Cortés**, se han implementado mejoras fundamentales y funciones exclusivas que no estaban presentes en el módulo de Telegram de Social RSS:
+En esta versión independiente adaptada y ampliada por **José Manuel Fernández Cortés**, se han implementado mejoras fundamentales y funciones exclusivas:
 
 1. **Telegram Drive (Almacenamiento en la Nube Personal):**
    - Gestión completa de tu almacenamiento personal de Telegram con soporte para carpetas anidadas, carga y descarga en lote, papelera de reciclaje y atajos rápidos tipo explorador de archivos.
 
-2. **Sistema de Actualización Automática Integrada:**
-   - Comprobación transparente de nuevas versiones desde GitHub Releases con confirmación, descarga protegida y sonido acústico de progreso (`updating.wav`).
+2. **Inteligencia Artificial integrada (Google Gemini y más proveedores):**
+   - Sección dedicada en **Preferencias → Inteligencia Artificial** con rotación automática de claves API, prueba de conexión y consulta de modelos.
+   - **Descripción de imágenes con IA (`Ctrl+I`)**, **resumen de mensajes largos con IA** desde el menú contextual y **mejora de redacción con IA (`Ctrl+Shift+R`)** mientras escribes tu mensaje.
 
-3. **Optimización Extrema de Accesibilidad y Teclado:**
-   - Navegación fluida y reactiva en listas de chats y mensajes sin bloqueos del lector de pantalla ni interferencias de hilos nativos.
+3. **Plantillas de lectura, columnas y modelos rápidos:**
+   - Menús rápidos **"Modelo de lectura de chats"** y **"Modelo de lectura de mensajes"** en el menú **Ver** y en los menús contextuales, además del editor avanzado en **Herramientas → Plantillas de lectura y columnas...** con memoria de configuración personalizada y restauración a valores por defecto.
+
+4. **Carpetas de Telegram completas:**
+   - Soporte integral para crear, renombrar, reordenar, compartir por enlace y editar tanto los chats incluidos como los filtros automáticos (Contactos, Grupos, Canales, Bots, Solo no leídos, Sin silenciados).
+
+5. **Sistema de Actualización Automática Integrada:**
+   - Comprobación transparente de nuevas versiones desde GitHub Releases con verificación SHA-256, descarga protegida y **sonido continuo de espera** que se reproduce tras confirmar el reinicio mientras se instalan los archivos hasta que la nueva versión arranca.
 
 ---
 
@@ -68,7 +75,7 @@ En el menú **Archivo → Iniciar sesión en Telegram...** (**Ctrl+Shift+L**):
 
 La ventana principal se compone de dos áreas principales:
 
-### Árbol de Navegación Izquierdo (Alt+1)
+### Árbol de Navegación Izquierdo (`Alt+1`)
 Organizado por cuentas y categorías para filtrar los chats rápidamente:
 - **Todos los chats:** Muestra todas las conversaciones activas.
 - **No leídos:** Muestra únicamente los chats con mensajes pendientes de lectura.
@@ -77,23 +84,26 @@ Organizado por cuentas y categorías para filtrar los chats rápidamente:
 - **Grupos y Supergrupos:** Comunidades, grupos de debate y temas/foros.
 - **Canales:** Canales de difusión, noticias y contenido multimedia.
 - **Contactos:** Libreta de contactos sincronizada.
-- **Carpetas personalizadas:** Tus carpetas organizadas en la nube de Telegram.
+- **Carpetas personalizadas (`Carpeta: <nombre>`):** Tus carpetas organizadas en la nube de Telegram (incluidos chats fijados y filtros automáticos por tipo).
 
-### Lista Central de Chats (Alt+2)
-Lista accesible con columnas que informan del título del chat, tipo, contador de no leídos, fecha del último mensaje y estado (fijado, silenciado, bloqueado).
+### Lista Central de Chats (`Alt+2`)
+Lista accesible con columnas personalizables que informan del título del chat, tipo, contador de no leídos, fecha del último mensaje y estado (fijado, silenciado, verificado, protegido).
 - **Intro:** Abre la conversación completa del chat enfocado.
 - **F5:** Actualiza la lista de chats desde los servidores de Telegram.
 - **Ctrl+M:** Alterna el estado entre leído y no leído.
 - **Ctrl+B:** Fija o desfija el chat en la parte superior.
 - **Supr:** Salir del grupo/canal o borrar conversación (con confirmación).
+- **Flecha Izquierda / Derecha:** Navegar columna a columna por la fila actual.
+- **Ctrl+1 .. Ctrl+9:** Leer directamente la columna correspondiente.
 - **Tecla Aplicaciones / Shift+F10:** Menú contextual con acciones completas:
   - Abrir conversación.
   - Marcar como leído / no leído.
   - Fijar / Desfijar.
   - Archivar / Desarchivar.
   - Silenciar notificaciones (1 hora, 8 horas, 2 días, para siempre o reactivar).
-  - Asignar a carpetas de Telegram.
-  - Propiedades del chat.
+  - **Carpetas:** Añadir o quitar el chat de cualquier carpeta existente, o acceder a *Gestionar carpetas...*.
+  - **Modelo de lectura de chats:** Cambiar al instante la plantilla de lectura y columnas (incluyendo tu opción *Personalizada*).
+  - Propiedades del chat, miembros, canales similares o historias.
 
 ---
 
@@ -102,99 +112,118 @@ Lista accesible con columnas que informan del título del chat, tipo, contador d
 Al pulsar **Intro** en un chat se abre su ventana de conversación:
 - La lista de mensajes sitúa el foco automáticamente en el **primer mensaje no leído** o en el último mensaje revisado.
 - Los mensajes no leídos se señalan con la etiqueta **"(nuevo)"** y una línea divisoria accesible **"--- Mensajes no leídos ---"**.
-- **Controles de mensaje:**
-  - **Intro / Ctrl+Intro:** Envía el texto escrito en el cuadro de edición.
-  - **Tab:** Navega desde el cuadro de texto hacia los botones de acción (Enviar, Adjuntar, Nota de voz, Más acciones, etc.).
-  - **Shift+Tab:** Regresa al historial de mensajes.
-  - **Escape:** Devuelve el foco a la lista de mensajes si estás en el editor.
-  - **Espacio:** En mensajes con audio, nota de voz o vídeo, alterna reproducción y pausa. En mensajes con botones interactivos de bots, abre el panel de botones.
-  - **Ctrl+C:** Copia el texto completo del mensaje al portapapeles.
-  - **Ctrl+T:** Traduce el mensaje al español mediante los motores de traducción configurados.
-  - **Ctrl+I:** Genera una descripción accesible con Inteligencia Artificial de las imágenes adjuntas.
-  - **Ctrl+Shift+J:** Abre el gestor para insertar fragmentos de texto y plantillas rápidas.
-  - **Ctrl+Shift+C:** Diálogo para reenviar o compartir los mensajes marcados.
-  - **Ctrl+Espacio:** Marca o desmarca mensajes para acciones en lote.
-- **Menú contextual sobre un mensaje (Tecla Aplicaciones):**
-  - Responder al mensaje.
-  - Reaccionar con emojis.
-  - Fijar mensaje en el chat.
-  - Editar mensaje (en mensajes propios).
-  - Borrar mensaje (para mí o para todos).
-  - Guardar en Mensajes Guardados.
-  - Descargar archivo / multimedia adjunto.
-  - Abrir enlaces en el navegador web.
+
+### En la Lista de Mensajes
+- **Flecha Arriba / Abajo:** Recorre los mensajes; **Flecha Izquierda / Derecha** lee columna a columna; **Ctrl+1 .. Ctrl+9** lee una columna concreta.
+- **Alt+Izquierda / Alt+Derecha** y **Alt+Arriba / Alt+Abajo:** Cambian la unidad de navegación y saltan por tramos o autor.
+- **Espacio:** En mensajes con audio, nota de voz o vídeo, alterna reproducción y pausa. En mensajes con botones interactivos de bot, abre el diálogo de botones.
+- **Supr:** Borra el mensaje enfocado (con confirmación).
+- **Ctrl+C:** Copia el texto completo del mensaje al portapapeles.
+- **Ctrl+T:** Traduce el mensaje mediante el motor configurado.
+- **Ctrl+I:** Describe con Inteligencia Artificial la imagen adjunta en el mensaje.
+- **Ctrl+Shift+D:** Muestra o lee el pie/descripción de la multimedia.
+- **Ctrl+Espacio:** Marca o desmarca mensajes para compartirlos en lote.
+- **Ctrl+Shift+C:** Abre el diálogo para compartir o reenviar los mensajes marcados.
+- **Tecla Aplicaciones / Shift+F10 / Ctrl+M:** Menú contextual del mensaje con todas las acciones:
+  - Ver mensaje, botones, abrir enlaces.
+  - Responder, responder en privado, editar texto o pie, reemplazar archivo, borrar, reaccionar, ver quién reaccionó, fijar/desfijar.
+  - Copiar texto, compartir, marcar para compartir, reenviar a Mensajes guardados.
+  - Traducir (Telegram o con la app), **Resumir con IA**, **Describir imagen con IA**, Leer en voz alta (TTS).
+  - Reproducir en streaming, descargar, abrir archivo o carpeta, borrar descarga local.
+  - **Modelo de lectura de mensajes:** Cambiar al instante el formato de lectura de la conversación.
+
+### En el Cuadro de Redacción
+- **Ctrl+Intro:** Envía el mensaje redactado (**Intro** inserta un salto de línea).
+- **Ctrl+Shift+R** (o botón **Mejorar redacción** / `Alt+M`): Mejora la ortografía, gramática y estilo del texto que estás escribiendo (o de la selección) usando la IA, permitiéndote revisar o retocar la propuesta antes de aplicarla con **Intro**.
+- **Ctrl+Shift+T:** Abre *"Redactar traduciendo"* para escribir en tu idioma y pegar la traducción en el mensaje.
+- **Ctrl+Shift+J:** Abre el selector para insertar fragmentos de texto guardados (snippets).
+- **Ctrl+Espacio** (en grupos y supergrupos): Autocompleta una `@mención` con un miembro del grupo.
+- **Ctrl+M:** Abre el menú contextual del mensaje enfocado sin salir del cuadro de edición.
+- **Tab / Shift+Tab / Escape:** Avanza hacia los botones de acción o regresa a la lista de mensajes.
 
 ---
 
-## 7. Telegram Drive (Tu nube personal)
+## 7. Inteligencia Artificial y Traducción
 
-Accesible desde el menú **Telegram → Telegram Drive (tu nube personal)...** o con **Ctrl+Shift+U**:
-- Almacena cualquier tipo de archivo o carpeta en un canal privado seguro de tu cuenta de Telegram.
-- **Espacio ilimitado:** Sin restricciones de cuota general.
+En **Preferencias (`Ctrl+P`) → Inteligencia Artificial**:
+1. Elige tu proveedor de IA (por defecto **Google Gemini**; también OpenAI, Anthropic, Llama local u otros servicios compatibles).
+2. Pega tu clave API de Google Gemini (puedes añadir varias claves, una por línea, para rotación automática si se agota la cuota gratuita). Incluye botones directos para abrir **Google AI Studio** o copiar el enlace de obtención.
+3. Elige o consulta los modelos disponibles en tu cuenta y pulsa **Probar conexión con IA** para verificar que todo responde correctamente.
+4. La caché SQLite opcional guarda descripciones de imágenes y resúmenes previos para ahorrar cuota y tiempo.
+
+---
+
+## 8. Telegram Drive (Tu nube personal)
+
+Accesible desde el menú **Archivo / Telegram → Telegram Drive (tu nube personal)...** o con **Ctrl+Shift+U**:
+- Almacena cualquier tipo de archivo o carpeta en un canal privado seguro de tu cuenta de Telegram sin límites de cuota general.
 - **Gestión de archivos:**
   - Crear carpetas (**Ctrl+Mayús+N**).
-  - Subir archivos (**Ctrl+U**).
-  - Subir carpetas completas recursivamente (**Ctrl+Mayús+U**).
+  - Subir archivos (**Ctrl+U**) o carpetas completas recursivamente (**Ctrl+Mayús+U**).
   - Descargar archivos o carpetas (**Ctrl+D**).
-  - Renombrar (**Ctrl+F2**).
-  - Enviar a la papelera / Borrar (**Supr**).
-  - Buscar en la nube (**Ctrl+F**).
+  - Renombrar (**Ctrl+F2**), cortar/copiar/pegar (**Ctrl+X / C / V**), propiedades (**Alt+Intro**).
+  - Enviar a la papelera (**Supr**) o eliminar definitivamente (**Mayús+Supr**).
+  - Buscar en la nube (**Ctrl+F**) y leer estado (**Ctrl+Mayús+B**).
 - **Archivos grandes:** Se particionan de forma automática al subir y se recomponen al descargar de manera transparente.
 
 ---
 
-## 8. Ajustes, Privacidad y Seguridad
+## 9. Carpetas, Plantillas, Seguridad y Actualizaciones
 
-- **Preferencias (Ctrl+P):** Ajustes de accesibilidad (avisos de voz, sonidos de navegación, modo braille), idioma, descargas automáticas y configuración de MTProto.
-- **Privacidad (Menú Telegram):** Configuración de última vez en línea, foto de perfil, reenvíos y grupos.
-- **Sesiones activas:** Ver los dispositivos y aplicaciones donde tu cuenta está iniciada y cerrar sesiones no deseadas.
-- **Verificación en dos pasos (2FA):** Configurar y gestionar tu contraseña adicional de seguridad en la nube.
-- **Carpetas de chats:** Crear y organizar carpetas con reglas de inclusión y exclusión de chats.
-- **Búsqueda global (Ctrl+Shift+F):** Búsqueda de mensajes en todos tus chats históricos.
-- **Buscar usuarios y canales (Ctrl+Shift+S):** Búsqueda pública por nombre, @usuario o hashtag.
-- **Actualizaciones automáticas (Menú Ayuda → Buscar actualizaciones...):** TelegramAccess comprueba e instala nuevas versiones desde su repositorio oficial de GitHub (`https://github.com/joseonce/TelegramAccess`). Durante la descarga e instalación en caliente, reproduce un **sonido continuo de espera** que guía al usuario acústicamente hasta que la aplicación arranca de nuevo en su versión actualizada, protegiendo al 100 % la base de datos de usuario y sesiones.
+- **Carpetas de chats (`Telegram → Carpetas...`):** Crea carpetas, edita con **Intro** o el botón **Editar chats/filtros...** qué chats o categorías (*Contactos*, *No contactos*, *Grupos*, *Canales*, *Bots*, *Excluir silenciados*, *Solo no leídos*) incluyen, renómbralas conservando su contenido, reordénalas o compártelas mediante enlace de invitación.
+- **Plantillas de lectura y columnas (`Herramientas → Plantillas de lectura y columnas...`):** Personaliza los campos y columnas de chats, mensajes, miembros y Telegram Drive. Recuerda tu configuración personalizada y permite volver a los valores de fábrica con **Restaurar esta** o **Restaurar todas**.
+- **Personalizar teclas (`Edición / Herramientas → Personalizar atajos de teclado...`):** Adapta los atajos principales a tu preferencia.
+- **Fragmentos de texto (`Herramientas → Fragmentos de texto (snippets)...`):** Guarda respuestas o textos frecuentes para insertarlos rápidamente con `Ctrl+Shift+J`.
+- **Actualizaciones automáticas (`Ayuda → Buscar actualizaciones...`):** Descarga y verifica por SHA-256 las nuevas versiones desde GitHub (`https://github.com/joseonce/TelegramAccess`). Tras aceptar el diálogo final de confirmación (*"La nueva versión se ha descargado y verificado correctamente..."* —donde **Intro** activa **Aceptar** directamente desde el texto—), suena un **aviso acústico continuo de espera** mientras se instalan los archivos y hasta que la app reinicia en la nueva versión.
 
 ---
 
-## 9. Resumen de Atajos de Teclado
+## 10. Resumen de Atajos de Teclado
 
 ### Generales y Navegación
 | Tecla | Acción |
 |---|---|
 | **F1** | Abrir este manual de usuario |
-| **Ctrl+F1** | Ver listado resumido de teclas |
+| **Ctrl+F1** | Ver listado de teclas de la aplicación |
+| **Ctrl+H** | Ayuda contextual sobre el control enfocado |
 | **Ctrl+P** | Abrir Preferencias |
-| **Alt+1** | Enfocar árbol de navegación |
+| **Alt+1** | Enfocar árbol de navegación y carpetas |
 | **Alt+2** | Enfocar lista de chats |
 | **F5** | Actualizar chats del servidor |
-| **Ctrl+M** | Alternar estado leído / no leído |
+| **Ctrl+M** | Alternar leído / no leído (en lista de chats) |
 | **Ctrl+B** | Fijar o desfijar chat |
-| **Ctrl+Tab** | Siguiente cuenta de Telegram |
-| **Ctrl+Shift+Tab** | Cuenta de Telegram anterior |
+| **Supr** | Salir del chat o borrar conversación (en lista de chats) |
+| **Ctrl+Tab / Ctrl+Shift+Tab** | Cambiar a la cuenta siguiente / anterior |
 | **Ctrl+Shift+U** | Abrir Telegram Drive |
 | **Ctrl+Shift+F** | Búsqueda global de mensajes |
 | **Ctrl+Shift+S** | Buscar canales y usuarios públicos |
+| **Ctrl+Shift+K** | Buscar publicaciones de canales por hashtag |
 | **Ctrl+Shift+G** | Abrir Mensajes Guardados |
+| **Ctrl+Shift+T** | Resumen de la cuenta de Telegram |
 | **Ctrl+Shift+B** | Leer la barra de estado |
 
 ### En la Conversación
 | Tecla | Acción |
 |---|---|
-| **Intro / Ctrl+Intro** | Enviar mensaje escrito |
-| **Tab** | Avanzar desde el cuadro de texto hacia los botones |
-| **Shift+Tab** | Retroceder a la lista de mensajes |
-| **Escape** | Volver al listado de mensajes |
+| **Ctrl+Intro** | Enviar mensaje redactado (Intro inserta salto de línea) |
+| **Ctrl+Shift+R** | Mejorar redacción con IA (en el cuadro de edición) |
+| **Ctrl+Shift+T** | Redactar traduciendo al idioma destino (en el cuadro de edición) |
+| **Ctrl+Shift+J** | Insertar fragmento de texto / snippet (en el cuadro de edición) |
+| **Ctrl+Espacio** | Autocompletar `@mención` en grupos (en el cuadro de edición) |
+| **Tab / Shift+Tab / Escape** | Ir a los botones o regresar a la lista de mensajes |
 | **Espacio** | Pausar/Reproducir audio o abrir botones interactivos |
+| **Supr** | Borrar el mensaje enfocado (en la lista de mensajes) |
 | **Ctrl+C** | Copiar texto del mensaje |
 | **Ctrl+T** | Traducir mensaje enfocado |
 | **Ctrl+I** | Describir imagen con Inteligencia Artificial |
-| **Ctrl+Shift+J** | Insertar fragmento o plantilla de texto |
+| **Ctrl+Shift+D** | Ver descripción / pie de la multimedia |
 | **Ctrl+Shift+C** | Compartir / reenviar mensajes seleccionados |
-| **Ctrl+Espacio** | Seleccionar mensaje para acciones múltiples |
+| **Ctrl+Espacio** | Marcar / desmarcar mensaje para compartir en lote |
+| **Aplicaciones / Shift+F10 / Ctrl+M** | Abrir menú contextual del mensaje |
 
 ---
 
-## 10. Créditos y Agradecimientos
+## 11. Créditos y Agradecimientos
 
 - **Desarrollador / Adaptador:** José Manuel Fernández Cortés
 - **Autor original de Social RSS:** Héctor J. Benítez Corredera (xebolax)

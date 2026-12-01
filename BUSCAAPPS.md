@@ -9,12 +9,12 @@ Este proyecto surge como una evolución e independización directa del módulo d
 ## Ficha técnica
 
 * **Nombre de la aplicación:** TelegramAccess
-* **Versión:** 1.0.38
+* **Versión:** 1.0.50
 * **Desarrollador / Adaptador:** José Manuel Fernández Cortés
 * **Autor original del módulo matriz ([Social RSS](https://github.com/hxebolax/SocialRSS/releases/latest)):** Héctor J. Benítez Corredera (xebolax)
 * **Licencia:** Software Libre (GNU General Public License v3)
 * **Sistema operativo:** Windows 10 y Windows 11 (64 bits)
-* **Compatibilidad:** Diseñado para ser perfectamente manejable por todos independientemente de su discapacidad, con soporte completo para tecnologías de asistencia, lectores de pantalla y navegación íntegra por teclado.
+* **Compatibilidad:** Diseñado para ser perfectamente manejable por todos independientemente de su discapacidad, con soporte completo para lectores de pantalla (NVDA, JAWS, Narrador) y navegación íntegra por teclado.
 * **Idioma:** Español
 * **Tipo de distribución:** Portable (sin necesidad de instalador)
 * **Repositorio oficial en GitHub:** [https://github.com/joseonce/TelegramAccess](https://github.com/joseonce/TelegramAccess)
@@ -30,7 +30,12 @@ A diferencia de los clientes web o la aplicación estándar de escritorio, Teleg
 ### Lectura y navegación de conversaciones
 * **Foco inteligente en mensajes no leídos:** Al abrir una conversación, el foco se sitúa de inmediato en el primer mensaje que aún no has leído (o en el último revisado si ya están todos al día), facilitando una lectura ordenada y sin desplazamientos innecesarios.
 * **Separador y avisos claros:** Incluye divisores informativos `--- Mensajes no leídos ---` y avisos acústicos al recibir nuevos mensajes.
-* **Gestión total por teclado:** Responder, reenviar mensajes individuales o en bloque, editar mensajes propios, borrarlos (para ti o para todos), fijar mensajes en el chat y guardar en Mensajes Guardados desde el menú contextual (**Tecla Aplicaciones** o **Mayús+F10**).
+* **Plantillas y modelos rápidos de lectura:** Elige al vuelo desde el menú **Ver** o los menús contextuales cómo se leen y qué columnas muestran los chats y mensajes, o personaliza tus propios campos desde **Herramientas → Plantillas de lectura y columnas...**.
+* **Gestión total por teclado:** Responder, reenviar mensajes individuales o en bloque, editar mensajes propios, borrarlos (con **Supr** o desde el menú), fijar mensajes, reaccionar y guardar en Mensajes Guardados desde el menú contextual (**Tecla Aplicaciones**, **Mayús+F10** o **Ctrl+M**).
+
+### Carpetas de Telegram y organización de chats
+* Acceso directo a tus carpetas de Telegram desde el árbol de navegación (**Alt+1**), incluyendo chats fijados y filtros automáticos por tipo (*Contactos*, *Grupos*, *Canales*, *Bots*, *Solo no leídos*, *Sin silenciados*).
+* Creación, edición de chats y filtros, renombrado, reordenación y compartición por enlace desde **Telegram → Carpetas...**, así como asignación rápida desde el menú contextual de cada chat.
 
 ### Telegram Drive: Nube personal ilimitada
 Ventana adaptada para explorar y organizar tu almacenamiento personal en Telegram como si fuera una unidad de disco local:
@@ -40,20 +45,23 @@ Ventana adaptada para explorar y organizar tu almacenamiento personal en Telegra
 * Papelera de reciclaje y búsqueda de elementos por nombre.
 
 ### Herramientas de inclusión e Inteligencia Artificial
-* **Descripción de imágenes con IA (Ctrl+I):** Analiza y describe detalladamente en texto cualquier foto o captura adjunta en un mensaje.
-* **Traducción automática al español (Ctrl+T):** Traduce al instante el contenido del mensaje seleccionado.
-* **Plantillas y fragmentos de texto (Ctrl+Shift+J):** Inserta con un par de pulsaciones textos frecuentes o plantillas predefinidas.
+* **Configuración gráfica de IA en Preferencias (Ctrl+P):** Añade una o varias claves API de Google Gemini (con rotación automática de cuota), consulta los modelos disponibles de tu cuenta y prueba la conexión con un clic.
+* **Descripción de imágenes con IA (Ctrl+I):** Analiza y describe detalladamente en español cualquier foto o captura adjunta en un mensaje.
+* **Resumir mensajes largos con IA:** Disponible en el menú contextual de cualquier mensaje de texto.
+* **Mejorar redacción con IA (Ctrl+Shift+R):** Corrige ortografía, gramática y estilo de tu borrador antes de enviarlo, con revisión previa editable.
+* **Traducción automática (Ctrl+T / Ctrl+Shift+T):** Traduce mensajes recibidos o redacta directamente en tu idioma para enviar traducido al idioma destino.
+* **Fragmentos de texto rápidos (Ctrl+Shift+J):** Inserta textos frecuentes o firmas con un par de pulsaciones.
 
 ### Reproductor multimedia integrado con teclas de función
 Controla notas de voz, audios y vídeos directamente desde el teclado sin perder el contexto de la conversación:
-* **F1 / F3:** Retroceder / Avanzar en la pista.
+* **F1 / F3:** Retroceder / Avanzar en la pista (**Shift+Izquierda/Derecha** 5 s y **Ctrl+Shift+Izquierda/Derecha** 30 s).
 * **F2 / Espacio:** Pausar o reanudar reproducción.
 * **F4:** Detener la reproducción.
 * **F7 / F8:** Disminuir o aumentar la velocidad de reproducción.
 * **F9 / F10:** Bajar o subir el volumen.
 
 ### Actualizaciones automáticas con guía acústica
-Cuenta con un actualizador integrado que comprueba automáticamente si existe una nueva versión en el [repositorio de TelegramAccess](https://github.com/joseonce/TelegramAccess/releases/latest). Durante la descarga y sustitución de archivos en caliente, emite un sonido acústico continuo de espera (`updating.wav`) para que el usuario sepa en todo momento que el proceso sigue en curso, preservando de manera totalmente segura las credenciales, sesiones y bases de datos locales.
+Cuenta con un actualizador integrado que comprueba automáticamente si existe una nueva versión en el [repositorio de TelegramAccess](https://github.com/joseonce/TelegramAccess/releases/latest) con verificación SHA-256. Tras aceptar la confirmación de reinicio, reproduce un sonido continuo de espera (`updating.wav`) mientras se instalan los archivos hasta que la nueva versión vuelve a abrirse, preservando de manera totalmente segura las credenciales, sesiones y bases de datos locales.
 
 ---
 
@@ -79,7 +87,7 @@ Este trámite se realiza **una sola vez en la vida** directamente en los servido
    * **App api_id:** Es un número entero (por ejemplo: `12345678`).
    * **App api_hash:** Es una cadena de 32 caracteres compuesta por letras y números (por ejemplo: `0123456789abcdef0123456789abcdef`).
 9. Copia ambos valores y guárdalos en un lugar seguro (por ejemplo, en el Bloc de notas).
-10. Abre **TelegramAccess**, introduce tu `api_id` y tu `api_hash` en el diálogo inicial de conexión, y pulsa Aceptar. A partir de ese instante quedarán guardados permanentemente en tu configuración local y no tendrás que volver a solicitarlos nunca más.
+10. Abre **TelegramAccess**, introduce tu `api_id` y tu `api_hash` en el diálogo inicial de conexión (o en **Preferencias → Telegram**), y pulsa Aceptar. A partir de ese instante quedarán guardados permanentemente en tu configuración local y no tendrás que volver a solicitarlos nunca más.
 
 ---
 
@@ -93,14 +101,16 @@ Este trámite se realiza **una sola vez en la vida** directamente en los servido
 | **Ctrl+Tab / Ctrl+Mayús+Tab** | Cambiar a la cuenta siguiente / anterior | Ventana principal |
 | **Ctrl+Shift+F** | Búsqueda global de mensajes en todos los chats | Ventana principal |
 | **Ctrl+Shift+U** | Abrir Telegram Drive (Nube personal) | Ventana principal / Global |
-| **Ctrl+Intro / Intro** | Enviar el mensaje redactado | Conversación (Editor) |
-| **Tab** | Avanzar hacia los controles y botones | Conversación |
-| **Shift+Tab** | Retroceder al historial de mensajes | Conversación |
+| **Ctrl+Intro** | Enviar el mensaje redactado | Conversación (Editor) |
+| **Ctrl+Shift+R** | Mejorar redacción con IA | Conversación (Editor) |
+| **Ctrl+Shift+T** | Redactar traduciendo | Conversación (Editor) |
+| **Tab / Shift+Tab** | Avanzar hacia los controles / Retroceder al historial | Conversación |
 | **Espacio** | Reproducir nota de voz / Activar botones de bot | Lista de mensajes |
+| **Supr** | Borrar mensaje enfocado (con confirmación) | Lista de mensajes |
 | **Ctrl+I** | Describir imagen con Inteligencia Artificial | Lista de mensajes |
-| **Ctrl+T** | Traducir texto del mensaje al español | Lista de mensajes |
-| **Ctrl+Shift+J** | Abrir selector de plantillas y textos rápidos | Conversación |
-| **Tecla Aplicaciones** o **Mayús+F10** | Menú contextual con todas las acciones | Chats / Mensajes |
+| **Ctrl+T** | Traducir texto del mensaje | Lista de mensajes |
+| **Ctrl+Shift+J** | Insertar fragmentos de texto rápidos | Conversación (Editor) |
+| **Tecla Aplicaciones**, **Mayús+F10** o **Ctrl+M** | Menú contextual con todas las acciones | Chats / Mensajes |
 
 ---
 
