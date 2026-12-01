@@ -254,7 +254,10 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         sizer.Add(self.btn_anteriores, 0, wx.LEFT | wx.RIGHT, 5)
         self.lista_msgs = AccessibleListCtrl(
             self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL | wx.BORDER_SUNKEN,
-            name=_("Lista de mensajes de la conversación")
+            name=_("Lista de mensajes de la conversación"),
+            ayuda_texto=_(
+                "Lista de mensajes. Flechas arriba y abajo para leer mensajes, F5 o Alt+Z para actualizar, Espacio para audio o botones de bot, Supr para borrar, Ctrl+I para describir imagen con IA, Ctrl+T para traducir, Ctrl+C para copiar y Aplicaciones, Mayús+F10 o Ctrl+M para el menú de acciones."
+            )
         )
         # Lista tipo buffer con columnas. La plantilla "telegram_message" define qué
         # columnas tiene y en qué orden (el lector anuncia la fila por columnas).
@@ -338,7 +341,8 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         self.btn_props.Bind(wx.EVT_BUTTON, self._on_propiedades)
         btn_sizer.Add(self.btn_props, 0, wx.ALL, 5)
 
-        self.btn_actualizar = wx.Button(self, label=_("Actuali&zar"), name=_("Actualizar mensajes"))
+        self.btn_actualizar = wx.Button(self, label=_("Actuali&zar"), name=_("Actualizar mensajes (F5 o Alt+Z)"))
+        self.btn_actualizar.SetHelpText(_("Descarga los mensajes más recientes del chat desde el servidor (atajo: F5 o Alt+Z)."))
         self.btn_actualizar.Bind(wx.EVT_BUTTON, lambda e: self._descargar_historial())
         btn_sizer.Add(self.btn_actualizar, 0, wx.ALL, 5)
 
@@ -377,6 +381,9 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         if code == wx.WXK_F1 and mods == wx.MOD_CONTROL:
             from app.core.html_utils import abrir_ayuda_html
             abrir_ayuda_html("teclas_es", "TelegramAccess — Atajos de Teclado", self)
+            return
+        if code == wx.WXK_F5 and mods == wx.MOD_NONE:
+            self._descargar_historial()
             return
         if mods == wx.MOD_CONTROL and code in (ord('M'), ord('m')):
             self._on_context_menu(None)

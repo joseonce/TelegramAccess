@@ -73,11 +73,37 @@ def describir_control_enfocado(ventana=None):
                 ayuda = (tt.GetTip() or "").strip()
         except Exception:
             pass
+    if not ayuda:
+        # Ayuda contextual automática según el tipo de control cuando no tiene una específica.
+        if isinstance(win, wx.Button):
+            ayuda = _("Botón. Pulsa Espacio o Intro para activarlo.")
+        elif isinstance(win, wx.CheckBox):
+            estado = _("Marcada") if win.GetValue() else _("Desmarcada")
+            ayuda = _("Casilla de verificación ({0}). Pulsa Espacio para cambiar.").format(estado)
+        elif isinstance(win, (wx.Choice, wx.ComboBox)):
+            ayuda = _("Lista desplegable. Usa flechas arriba y abajo para elegir una opción.")
+        elif isinstance(win, wx.CheckListBox):
+            ayuda = _("Lista con casillas. Flechas arriba y abajo para moverte y Espacio para marcar o desmarcar.")
+        elif isinstance(win, wx.ListBox):
+            ayuda = _("Lista de opciones. Usa flechas arriba y abajo para moverte.")
+        elif isinstance(win, wx.ListCtrl):
+            if win.GetColumnCount() > 1:
+                ayuda = _("Lista con columnas. Flechas arriba y abajo para recorrer elementos, flechas izquierda y derecha para leer columna a columna, o Aplicaciones para el menú de opciones.")
+            else:
+                ayuda = _("Lista. Flechas arriba y abajo para moverte e Intro o Aplicaciones para interactuar.")
+        elif isinstance(win, wx.TreeCtrl):
+            ayuda = _("Árbol de navegación. Flechas arriba y abajo para moverte, derecha para expandir e izquierda para contraer.")
+        elif isinstance(win, wx.Slider):
+            ayuda = _("Control deslizante. Usa flechas izquierda y derecha para ajustar el valor.")
+        elif isinstance(win, wx.SpinCtrl):
+            ayuda = _("Campo numérico. Escribe un número o usa flechas arriba y abajo.")
+        elif isinstance(win, wx.TextCtrl):
+            if win.HasFlag(wx.TE_READONLY):
+                ayuda = _("Cuadro de texto de solo lectura. Usa las flechas para leer o copiar.")
+            else:
+                ayuda = _("Cuadro de edición de texto. Escribe normalmente y usa Tab para avanzar.")
     etiqueta = nombre or _("este control")
-    if ayuda:
-        speak(_("Ayuda sobre {0}: {1}").format(etiqueta, ayuda), interrupt=True)
-    else:
-        speak(_("{0}. No hay ayuda detallada para este control.").format(etiqueta), interrupt=True)
+    speak(_("Ayuda sobre {0}: {1}").format(etiqueta, ayuda) if ayuda else etiqueta, interrupt=True)
 
 
 # Catálogo de "unidades de movimiento" para la navegación por saltos (Alt+flechas), inspirado en
@@ -99,13 +125,14 @@ class AccessibleListCtrl(wx.ListCtrl):
     Soporta navegación por columnas con flechas izquierda/derecha y atajos Ctrl+1..9.
     """
     
-    def __init__(self, parent, id=wx.ID_ANY, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.LC_REPORT, name="Lista", virtual=False):
+    def __init__(self, parent, id=wx.ID_ANY, pos=wx.DefaultPosition, size=wx.DefaultSize, style=wx.LC_REPORT, name="Lista", virtual=False, ayuda_texto=""):
         # MODO VIRTUAL (LC_VIRTUAL): el control nativo NO guarda los elementos; solo pide a
         # OnGetItemText el texto de las celdas VISIBLES. Así una lista con miles de filas se
         # pinta en O(filas visibles) y no bloquea la interfaz al refrescar (como TWBlue/FastSM).
         # Los datos viven en los diccionarios por fila de Python (self._celdas, etc.), que ya
         # existían para leer el texto completo; en virtual son además la ÚNICA fuente de verdad.
         self._virtual = bool(virtual)
+        self.ayuda_texto = ayuda_texto
         if self._virtual:
             style |= wx.LC_VIRTUAL
         super().__init__(parent, id, pos, size, style, name=name)

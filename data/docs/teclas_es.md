@@ -1,6 +1,6 @@
 # TelegramAccess — Atajos de Teclado
 
-**Versión 1.0.52**  
+**Versión 1.0.53**  
 **Desarrollador / Adaptador:** José Manuel Fernández Cortés  
 **Autor original de Social RSS:** Héctor J. Benítez Corredera (xebolax)  
 **Licencia:** GPL (Licencia Pública General de GNU)  
@@ -48,6 +48,7 @@
 | Tecla | Acción |
 |---|---|
 | **Espacio** | Reproducir / pausar nota de voz, audio o vídeo; o abrir botones interactivos si es un mensaje de bot |
+| **F5** (o **Alt+Z**) | Actualizar mensajes de la conversación desde el servidor |
 | **Supr** | Borrar el mensaje enfocado (con confirmación) |
 | **Intro** | Ver el mensaje completo / abrir enlace web o menú de acciones |
 | **Ctrl+Espacio** | Marcar o desmarcar el mensaje enfocado para compartirlo en lote |
@@ -112,7 +113,7 @@ Disponibles en la ventana principal y dentro de la conversación (las teclas **F
 | Tecla | Acción |
 |---|---|
 | **Ctrl+P** | Abrir diálogo de Preferencias (General, Accesibilidad, Telegram, IA, Sonidos, Traducción, Proxy) |
-| **Ctrl+H** | Leer ayuda contextual del control que tiene el foco |
+| **Ctrl+H** | Leer ayuda contextual de cualquier botón, lista, árbol o cuadro enfocado en toda la app |
 | **Ctrl+Shift+L** | Iniciar sesión en Telegram |
 | **Ctrl+Shift+U** | Abrir Telegram Drive |
 | **Ctrl+Shift+F** | Búsqueda global de mensajes |

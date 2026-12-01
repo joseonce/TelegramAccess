@@ -71,7 +71,10 @@ class TelegramDriveFrame(wx.Frame):
         s.Add(self.lbl_ruta, 0, wx.ALL, 6)
         self.lista = AccessibleListCtrl(
             self._panel, style=wx.LC_REPORT | wx.BORDER_SUNKEN,
-            name=_("Contenido de Telegram Drive"))
+            name=_("Contenido de Telegram Drive"),
+            ayuda_texto=_(
+                "Lista de archivos y carpetas de Telegram Drive. Intro para abrir carpeta o descargar, Retroceso para subir un nivel, F5 para actualizar, Espacio para marcar varios, Ctrl+U para subir, Ctrl+D para descargar, Supr para papelera y Aplicaciones o Mayús+F10 para más opciones."
+            ))
         # Las COLUMNAS (y su orden) salen de la plantilla configurable "Telegram Drive (nube)".
         self._cols = self._crear_columnas()
         self.lista.Bind(wx.EVT_LIST_ITEM_ACTIVATED, lambda e: self._abrir())
@@ -172,7 +175,7 @@ class TelegramDriveFrame(wx.Frame):
         barra.Append(m_editar, _("&Editar"))
 
         m_ver = wx.Menu()
-        self._add(m_ver, _("Actualizar (Ctrl+Mayús+R)"), self._refrescar, "refrescar")
+        self._add(m_ver, _("Actualizar (F5 / Ctrl+Mayús+R)"), self._refrescar, "refrescar")
         self._add(m_ver, _("Buscar... (Ctrl+F)"), self._buscar, "buscar")
         self._add(m_ver, _("Subir a la carpeta anterior (Retroceso)"), self._subir_nivel, "subir_nivel")
         self._add(m_ver, _("Ir atrás (Alt+Izquierda)"), self._atras, "atras")
@@ -245,6 +248,8 @@ class TelegramDriveFrame(wx.Frame):
             self._eliminar_definitivo()
         elif code == wx.WXK_DELETE and mod == wx.MOD_NONE:
             self._a_papelera()
+        elif code == wx.WXK_F5 and mod == wx.MOD_NONE:
+            self._refrescar(event)
         elif code in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and mod == wx.MOD_ALT:
             self._propiedades()
         else:
@@ -336,6 +341,8 @@ class TelegramDriveFrame(wx.Frame):
         if self._items:
             self._enfocar_fila(nuevo_foco, silencioso)
         self._actualizar_estado()
+        if event is not None and not silencioso:
+            speak(_("Actualizado: {0} elementos.").format(len(self._items)), interrupt=True)
 
     def _enfocar_fila(self, idx, silencioso=False):
         """Coloca foco+selección en una fila. Si `silencioso`, usa la marca de ventana que hace

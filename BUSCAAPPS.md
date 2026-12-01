@@ -9,7 +9,7 @@ Este proyecto surge como una evolución e independización directa del módulo d
 ## Ficha técnica
 
 * **Nombre de la aplicación:** TelegramAccess
-* **Versión:** 1.0.52
+* **Versión:** 1.0.53
 * **Desarrollador / Adaptador:** José Manuel Fernández Cortés
 * **Autor original del módulo matriz ([Social RSS](https://github.com/hxebolax/SocialRSS/releases/latest)):** Héctor J. Benítez Corredera (xebolax)
 * **Licencia:** Software Libre (GNU General Public License v3)
@@ -99,7 +99,8 @@ Este trámite se realiza **una sola vez en la vida** directamente en los servido
 |---|---|---|
 | **Alt+1** | Enfocar árbol de navegación y carpetas | Ventana principal |
 | **Alt+2** | Enfocar lista de chats | Ventana principal |
-| **F5** | Actualizar chats desde el servidor | Ventana principal |
+| **F5** | Actualizar chats, mensajes dentro de una conversación o Telegram Drive | Ventana principal / Chat / Drive |
+| **Ctrl+H** | Ayuda contextual del control enfocado | Toda la aplicación |
 | **Ctrl+Tab / Ctrl+Mayús+Tab** | Cambiar a la cuenta siguiente / anterior | Ventana principal |
 | **Ctrl+Shift+F** | Búsqueda global de mensajes en todos los chats | Ventana principal |
 | **Ctrl+Shift+U** | Abrir Telegram Drive (Nube personal) | Ventana principal / Global |

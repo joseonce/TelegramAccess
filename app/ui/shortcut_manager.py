@@ -15,7 +15,7 @@ SEC_TELEGRAM = "Telegram"
 SEC_REPRODUCTOR = "Reproductores de audio"
 
 CATALOGO: List[Tuple[str, str, str, str]] = [
-    ("actualizar_buffer", "Actualizar lista de chats", SEC_GENERALES, "F5"),
+    ("actualizar_buffer", "Actualizar vista actual (chats, mensajes o Drive)", SEC_GENERALES, "F5"),
     ("buscar_global", "Búsqueda global de mensajes", SEC_GENERALES, "Ctrl+Shift+F"),
     ("leer_barra_estado", "Leer en voz la barra de estado", SEC_GENERALES, "Ctrl+Shift+B"),
     ("cuenta_siguiente", "Cuenta siguiente", SEC_GENERALES, "Ctrl+Tab"),

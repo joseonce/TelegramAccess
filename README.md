@@ -1,6 +1,6 @@
 # TelegramAccess
 
-**Cliente de Telegram accesible para Windows (MTProto / Kurigram) — Versión 1.0.52**  
+**Cliente de Telegram accesible para Windows (MTProto / Kurigram) — Versión 1.0.53**  
 Diseñado al 100 % para el manejo completo por teclado y optimizado para lectores de pantalla (**NVDA**, **JAWS** y **Narrador de Windows**).
 
 ---

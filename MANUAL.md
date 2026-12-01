@@ -1,6 +1,6 @@
 # TelegramAccess — Manual de Usuario
 
-**Versión 1.0.52**  
+**Versión 1.0.53**  
 **Desarrollador / Adaptador:** José Manuel Fernández Cortés  
 **Autor original de Social RSS:** Héctor J. Benítez Corredera (xebolax)  
 **Licencia:** GPL (Licencia Pública General de GNU)  
@@ -115,6 +115,7 @@ Al pulsar **Intro** en un chat se abre su ventana de conversación:
 
 ### En la Lista de Mensajes
 - **Flecha Arriba / Abajo:** Recorre los mensajes; **Flecha Izquierda / Derecha** lee columna a columna; **Ctrl+1 .. Ctrl+9** lee una columna concreta.
+- **F5** (o **Alt+Z**): Descarga y actualiza los mensajes recientes de la conversación desde el servidor.
 - **Alt+Izquierda / Alt+Derecha** y **Alt+Arriba / Alt+Abajo:** Cambian la unidad de navegación y saltan por tramos o autor.
 - **Espacio:** En mensajes con audio, nota de voz o vídeo, alterna reproducción y pausa. En mensajes con botones interactivos de bot, abre el diálogo de botones.
 - **Supr:** Borra el mensaje enfocado (con confirmación).
@@ -185,11 +186,11 @@ Accesible desde el menú **Archivo / Telegram → Telegram Drive (tu nube person
 |---|---|
 | **F1** | Abrir este manual de usuario (en HTML accesible) |
 | **Ctrl+F1** | Ver listado de teclas de la aplicación (en HTML accesible) |
-| **Ctrl+H** | Ayuda contextual sobre el control enfocado |
+| **F5** | Actualizar chats, mensajes dentro de un chat o lista en Telegram Drive |
+| **Ctrl+H** | Ayuda contextual sobre cualquier control enfocado en toda la app |
 | **Ctrl+P** | Abrir Preferencias |
 | **Alt+1** | Enfocar árbol de navegación y carpetas |
 | **Alt+2** | Enfocar lista de chats |
-| **F5** | Actualizar chats del servidor |
 | **Ctrl+M** | Alternar leído / no leído (en lista de chats) |
 | **Ctrl+B** | Fijar o desfijar chat |
 | **Supr** | Salir del chat o borrar conversación (en lista de chats) |

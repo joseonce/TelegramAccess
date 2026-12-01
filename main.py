@@ -44,6 +44,19 @@ def main():
     from app.ui.wx_plataforma import registrar as _registrar_wx
     _registrar_wx()
 
+    # Atajo global Ctrl+H (ayuda contextual sobre cualquier control enfocado de la app).
+    def _on_global_char_hook(event):
+        try:
+            from app.ui.shortcut_manager import shortcut_manager
+            if shortcut_manager.evento_coincide("ayuda_contexto", event):
+                from app.ui.accessible_controls import describir_control_enfocado
+                describir_control_enfocado()
+                return
+        except Exception:
+            pass
+        event.Skip()
+    app.Bind(wx.EVT_CHAR_HOOK, _on_global_char_hook)
+
     try:
         wx_locale = wx.Locale(wx.LANGUAGE_SPANISH)
     except Exception as e:

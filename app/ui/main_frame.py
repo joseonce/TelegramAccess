@@ -137,6 +137,9 @@ class MainFrame(wx.Frame):
             style=wx.TR_DEFAULT_STYLE | wx.TR_HIDE_ROOT | wx.TR_SINGLE,
             name="Árbol de navegación de Telegram"
         )
+        self.tree_nav.ayuda_texto = _(
+            "Árbol de cuentas, categorías y carpetas. Muévete con flechas arriba y abajo para filtrar la lista de chats. Pulsa Alt+2 para pasar a los chats y F5 para sincronizar."
+        )
         sizer_nav.Add(lbl_nav, 0, wx.ALL, 4)
         sizer_nav.Add(self.tree_nav, 1, wx.EXPAND)
         panel_nav.SetSizer(sizer_nav)
@@ -148,7 +151,10 @@ class MainFrame(wx.Frame):
         self.lista_items = AccessibleListCtrl(
             panel_lista,
             style=wx.LC_REPORT | wx.LC_SINGLE_SEL,
-            name="Lista de chats"
+            name="Lista de chats",
+            ayuda_texto=_(
+                "Lista de chats. Pulsa Intro para abrir la conversación, F5 para actualizar desde Telegram, Ctrl+M para marcar leído/no leído, Ctrl+B para fijar, Supr para salir o borrar, y Aplicaciones o Mayús+F10 para ver todas las acciones."
+            )
         )
         sizer_lista.Add(self.lbl_lista, 0, wx.ALL, 4)
         sizer_lista.Add(self.lista_items, 1, wx.EXPAND)
@@ -361,7 +367,7 @@ class MainFrame(wx.Frame):
 
     def _aplicar_atajos(self):
         mapa = {
-            "actualizar_buffer": lambda e: self._cargar_listado_chats(),
+            "actualizar_buffer": self._on_refrescar_chats,
             "buscar_global": self._on_tg_buscar_global,
             "leer_barra_estado": lambda e: speak(self.status_bar.GetStatusText(0), interrupt=True),
             "cuenta_siguiente": self._on_cuenta_siguiente,
@@ -432,9 +438,11 @@ class MainFrame(wx.Frame):
 
     def _on_refrescar_chats(self, event=None):
         if self.active_account_id:
+            speak(_("Actualizando chats..."), interrupt=True)
             self._sincronizar_en_segundo_plano(self.active_account_id, manual=True)
         else:
             self._cargar_listado_chats()
+            speak(_("Sin cuentas conectadas."), interrupt=True)
 
     # --- NAVEGACIÓN Y ÁRBOL ---
     def _construir_arbol(self):
