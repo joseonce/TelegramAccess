@@ -69,7 +69,7 @@ class _DriveStorageMixin:
                 raise
         if ultimo:
             raise ultimo
-        raise RuntimeError("Telegram Drive: operación fallida sin excepción.")
+        raise RuntimeError(_("Telegram Drive: operación fallida sin excepción."))
 
     async def _asegurar_peer_canal(self, client, account_id: int, channel_id: int):
         """Pre-resuelve el canal en la sesión para poder operar por su id numérico. Sin esto,

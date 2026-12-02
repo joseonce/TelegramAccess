@@ -824,6 +824,10 @@ class TelegramPropiedadesDialog(wx.Dialog):
         ("photo", "Fotos"), ("video", "Vídeos"), ("audio", "Audios"),
         ("voice", "Notas de voz"), ("document", "Documentos"), ("url", "Enlaces"),
     ]
+    _EXTRAIBLES_CATS = (
+        lambda: _("Fotos"), lambda: _("Vídeos"), lambda: _("Audios"),
+        lambda: _("Notas de voz"), lambda: _("Documentos"), lambda: _("Enlaces"),
+    )
 
     def __init__(self, parent, account_id, chat_id, chat_title=""):
         if not chat_title:
@@ -862,7 +866,7 @@ class TelegramPropiedadesDialog(wx.Dialog):
             panel = wx.Panel(self.notebook)
             s = wx.BoxSizer(wx.VERTICAL)
             lista = AccessibleListCtrl(panel, style=wx.LC_REPORT | wx.LC_SINGLE_SEL | wx.BORDER_SUNKEN,
-                                       name=_("Lista de {0}").format(etiqueta))
+                                       name=_("Lista de {0}").format(_(etiqueta)))
             lista.InsertColumn(0, _("Elemento"), width=360)
             lista.InsertColumn(1, _("Fecha"), width=120)
             # La columna de estado solo tiene sentido en los adjuntos descargables (no en Enlaces).

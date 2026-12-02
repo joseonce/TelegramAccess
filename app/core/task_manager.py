@@ -387,7 +387,7 @@ class TaskManager:
                 speak(f"{error_msg}: {str(error)}")
             elif error_sound:
                 # Fallback verbal básico si falla y hay sonido
-                speak(f"Error en operación: {str(error)}")
+                speak(_("Error en operación: {0}").format(error))
         else:
             if success_sound:
                 event_bus.emit("sound_trigger", success_sound)

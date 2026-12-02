@@ -178,7 +178,7 @@ def descargar_zip(version, ruta_destino, progreso=None, cancelado=None, timeout=
             log.warning(f"Error descargando desde {url}: {e}")
     if ultimo_error:
         raise ultimo_error
-    raise RuntimeError(f"No se pudo descargar la versión {version} desde GitHub.")
+    raise RuntimeError(_("No se pudo descargar la versión {0} desde GitHub.").format(version))
 
 
 def _descargar_de(url, ruta_destino, progreso, cancelado, timeout):
@@ -191,7 +191,7 @@ def _descargar_de(url, ruta_destino, progreso, cancelado, timeout):
         with open(ruta_destino, "wb") as f:
             while True:
                 if cancelado and cancelado():
-                    raise DescargaCancelada("Descarga cancelada por el usuario.")
+                    raise DescargaCancelada(_("Descarga cancelada por el usuario."))
                 bloque = resp.read(65536)
                 if not bloque:
                     break

@@ -118,7 +118,7 @@ class AIService:
         """Describe una imagen local usando el prompt configurado."""
         prov = self.obtener_proveedor_activo()
         if not prov:
-            raise AIError("No hay ningún proveedor de IA activo en la configuración.")
+            raise AIError(_("No hay ningún proveedor de IA activo en la configuración."))
             
         prompt = config.get("ai", "prompt_image_description", "")
         # El hash incluye el prompt, el nombre del archivo y su tamaño para detectar cambios
@@ -143,7 +143,7 @@ class AIService:
         """Extrae (transcribe) el texto literal que aparece en una imagen (OCR)."""
         prov = self.obtener_proveedor_activo()
         if not prov:
-            raise AIError("No hay ningún proveedor de IA activo.")
+            raise AIError(_("No hay ningún proveedor de IA activo."))
         prompt = ("Transcribe literalmente TODO el texto que aparezca en esta imagen, "
                   "respetando saltos de línea. Si no hay texto, responde exactamente: "
                   "(La imagen no contiene texto).")
@@ -165,7 +165,7 @@ class AIService:
         """Genera un texto alternativo conciso para publicaciones (alt text)."""
         prov = self.obtener_proveedor_activo()
         if not prov:
-            raise AIError("No hay ningún proveedor de IA activo.")
+            raise AIError(_("No hay ningún proveedor de IA activo."))
             
         prompt = config.get("ai", "prompt_alt_text", "")
         import os
@@ -190,7 +190,7 @@ class AIService:
         """Resume un texto largo."""
         prov = self.obtener_proveedor_activo()
         if not prov:
-            raise AIError("No hay ningún proveedor de IA activo.")
+            raise AIError(_("No hay ningún proveedor de IA activo."))
             
         prompt = config.get("ai", "prompt_text_summary", "")
         hash_key = self._calcular_hash(prompt, texto)
@@ -208,7 +208,7 @@ class AIService:
         """Sugiere hashtags para un post."""
         prov = self.obtener_proveedor_activo()
         if not prov:
-            raise AIError("No hay ningún proveedor de IA activo.")
+            raise AIError(_("No hay ningún proveedor de IA activo."))
             
         prompt = config.get("ai", "prompt_hashtags", "")
         hash_key = self._calcular_hash(prompt, texto)
@@ -226,7 +226,7 @@ class AIService:
         """Corrige la redacción y ortografía del texto."""
         prov = self.obtener_proveedor_activo()
         if not prov:
-            raise AIError("No hay ningún proveedor de IA activo.")
+            raise AIError(_("No hay ningún proveedor de IA activo."))
             
         # Para mejorar redacción no usamos caché porque suele ser sobre borradores en edición dinámica
         respuesta = prov.mejorar_redaccion(texto)

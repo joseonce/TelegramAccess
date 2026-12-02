@@ -12,18 +12,26 @@ from .paths import get_locales_path
 
 log = logging.getLogger(__name__)
 
-# Nombres legibles de los códigos de idioma (ISO 639-1)
+# Nombres legibles de los códigos de idioma (ISO 639-1). Se envuelven al consultarse en nombre_idioma().
 NOMBRES_IDIOMA = {
     "es": "Español", "en": "Inglés", "fr": "Francés", "de": "Alemán", "pt": "Portugués",
     "it": "Italiano", "ca": "Catalán", "gl": "Gallego", "eu": "Euskera", "nl": "Neerlandés",
     "ru": "Ruso", "pl": "Polaco", "tr": "Turco", "ar": "Árabe", "zh": "Chino", "ja": "Japonés",
     "ko": "Coreano",
 }
+_NOMBRES_IDIOMA_EXTRAIBLES = (
+    lambda: _("Español"), lambda: _("Inglés"), lambda: _("Francés"), lambda: _("Alemán"),
+    lambda: _("Portugués"), lambda: _("Italiano"), lambda: _("Catalán"), lambda: _("Gallego"),
+    lambda: _("Euskera"), lambda: _("Neerlandés"), lambda: _("Ruso"), lambda: _("Polaco"),
+    lambda: _("Turco"), lambda: _("Árabe"), lambda: _("Chino"), lambda: _("Japonés"),
+    lambda: _("Coreano"),
+)
 
 
 def nombre_idioma(codigo: str) -> str:
-    """Nombre legible de un código de idioma (p. ej. 'es' -> 'Español'). Si no se conoce, el código."""
-    return NOMBRES_IDIOMA.get((codigo or "").lower(), codigo)
+    """Nombre legible y traducido de un código de idioma (p. ej. 'es' -> 'Español')."""
+    base = NOMBRES_IDIOMA.get((codigo or "").lower())
+    return _(base) if base else codigo
 
 
 def idioma_sistema() -> str:

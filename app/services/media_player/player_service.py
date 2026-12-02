@@ -315,7 +315,7 @@ class PlayerService:
             m, s = int(pos) // 60, int(pos) % 60
             if dur > 0:
                 dm, ds = int(dur) // 60, int(dur) % 60
-                speak(f"{m}:{s:02d} de {dm}:{ds:02d}", interrupt=True)
+                speak(_("{0}:{1:02d} de {2}:{3:02d}").format(m, s, dm, ds), interrupt=True)
             else:
                 speak(f"{m}:{s:02d}", interrupt=True)
         else:
@@ -330,7 +330,7 @@ class PlayerService:
             m, s = int(pos) // 60, int(pos) % 60
             if dur > 0:
                 dm, ds = int(dur) // 60, int(dur) % 60
-                speak(f"{m}:{s:02d} de {dm}:{ds:02d}", interrupt=True)
+                speak(_("{0}:{1:02d} de {2}:{3:02d}").format(m, s, dm, ds), interrupt=True)
             else:
                 speak(f"{m}:{s:02d}", interrupt=True)
         else:
@@ -416,7 +416,7 @@ class PlayerService:
             
         self.historial.guardar_progreso(
             self.current_url,
-            self.current_title or "Sin título",
+            self.current_title or _("Sin título"),
             self.current_service_origin,
             self.current_account_origin_id,
             pos,

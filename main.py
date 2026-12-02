@@ -62,22 +62,31 @@ def main():
     app.Bind(wx.EVT_CHAR_HOOK, _on_global_char_hook)
 
     try:
-        wx_locale = wx.Locale(wx.LANGUAGE_SPANISH)
+        lang_cfg = (config.get("general", "language", "es") or "es").lower()
+        _wx_langs = {
+            "es": getattr(wx, "LANGUAGE_SPANISH", wx.LANGUAGE_DEFAULT),
+            "en": getattr(wx, "LANGUAGE_ENGLISH", wx.LANGUAGE_DEFAULT),
+            "pt": getattr(wx, "LANGUAGE_PORTUGUESE", wx.LANGUAGE_DEFAULT),
+            "fr": getattr(wx, "LANGUAGE_FRENCH", wx.LANGUAGE_DEFAULT),
+            "de": getattr(wx, "LANGUAGE_GERMAN", wx.LANGUAGE_DEFAULT),
+            "it": getattr(wx, "LANGUAGE_ITALIAN", wx.LANGUAGE_DEFAULT),
+        }
+        wx_locale = wx.Locale(_wx_langs.get(lang_cfg, wx.LANGUAGE_DEFAULT))
     except Exception as e:
-        log.warning(f"No se pudo fijar la locale de wx a español: {e}")
+        log.warning(f"No se pudo fijar la locale de wx: {e}")
 
     # Comprobación de instancia única
     global _instance_checker
     _instance_checker = wx.SingleInstanceChecker("TelegramAccess-" + wx.GetUserId())
     if _instance_checker.IsAnotherRunning():
-        aviso = "Ya hay otra instancia de TelegramAccess en ejecución."
+        aviso = _("Ya hay otra instancia de TelegramAccess en ejecución.")
         log.warning(aviso)
-        print(f"\n[AVISO] {aviso} Ciérrala antes de iniciar una nueva.\n")
+        print(f"\n[AVISO] {aviso}\n")
         speak(aviso, interrupt=True)
         return
 
     # Aviso de inicio por voz
-    speak("Iniciando TelegramAccess. Espere por favor.", interrupt=True, sync=True)
+    speak(_("Iniciando TelegramAccess. Espere por favor."), interrupt=True, sync=True)
 
     # Migraciones de base de datos
     from app.core.migrations import ejecutar_migraciones
@@ -85,7 +94,7 @@ def main():
         ejecutar_migraciones()
     except Exception as e:
         log.critical(f"Error grave al inicializar la base de datos: {e}")
-        speak("Error grave al inicializar la base de datos.", interrupt=True)
+        speak(_("Error grave al inicializar la base de datos."), interrupt=True)
         sys.exit(1)
 
     # Inicializar motor de sonido
@@ -111,7 +120,7 @@ def main():
     if config.get("general", "ready_sound", True):
         sound_manager.reproducir("ready")
     if config.get("general", "ready_message", True):
-        speak("TelegramAccess listo.", interrupt=False)
+        speak(_("TelegramAccess listo."), interrupt=False)
 
     app.MainLoop()
 

@@ -264,10 +264,10 @@ class TgDriveRepo:
             return False
         if nuevo_parent_id is not None:
             if nuevo_parent_id == item_id or self.es_descendiente(item_id, nuevo_parent_id):
-                raise ValueError("No se puede mover una carpeta dentro de sí misma.")
+                raise ValueError(_("No se puede mover una carpeta dentro de sí misma."))
             destino = self.obtener_item(nuevo_parent_id)
             if not destino or not destino.es_carpeta:
-                raise ValueError("El destino no es una carpeta.")
+                raise ValueError(_("El destino no es una carpeta."))
         db.execute("UPDATE tgdrive_items SET parent_id = ?, modified_at = ? WHERE id = ?",
                    (nuevo_parent_id, _ahora(), item_id))
         self._recalcular_paths_descendientes(item_id)

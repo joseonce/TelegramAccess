@@ -145,7 +145,7 @@ class _BotsMixin:
             if isinstance(markup, InlineKeyboardMarkup):
                 botones = [b for row in markup.inline_keyboard for b in row]
                 if not (0 <= indice < len(botones)):
-                    raise TelegramError("Ese botón ya no existe.")
+                    raise TelegramError(_("Ese botón ya no existe."))
                 b = botones[indice]
                 if getattr(b, "callback_data", None) is not None:
                     kw = {"timeout": 15}
@@ -177,7 +177,7 @@ class _BotsMixin:
             elif isinstance(markup, ReplyKeyboardMarkup):
                 botones = [b for row in markup.keyboard for b in row]
                 if not (0 <= indice < len(botones)):
-                    raise TelegramError("Ese botón ya no existe.")
+                    raise TelegramError(_("Ese botón ya no existe."))
                 b = botones[indice]
                 if getattr(b, "request_contact", None):
                     # CONSENTIMIENTO (TG-011): compartir TU número de teléfono es revelar un dato

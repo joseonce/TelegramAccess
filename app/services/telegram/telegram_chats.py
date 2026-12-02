@@ -93,7 +93,7 @@ class _ChatsMixin:
         for f in await client.get_folders():
             if getattr(f, "id", None) == folder_id:
                 return f
-        raise ValueError(f"No se encontró la carpeta con ID {folder_id}.")
+        raise ValueError(_("No se encontró la carpeta con ID {0}.").format(folder_id))
 
     async def _editar_carpeta_preservando(self, client, folder_id: int, actual=None, **cambios):
         """Lee la carpeta actual (si no se pasó) y aplica `cambios` preservando nombre,
@@ -103,7 +103,7 @@ class _ChatsMixin:
         datos = self._folder_to_dict(actual)
         datos.update({k: v for k, v in cambios.items() if v is not None})
         if not (datos.get("title") or "").strip():
-            raise ValueError("El nombre de la carpeta no puede estar vacío.")
+            raise ValueError(_("El nombre de la carpeta no puede estar vacío."))
         kw = {
             "name": datos["title"],
             "pinned_chats": datos["pinned_chats"] or None,

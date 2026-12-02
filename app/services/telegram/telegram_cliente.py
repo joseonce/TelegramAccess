@@ -142,17 +142,17 @@ class _ClienteMixin:
         """Traduce una acción de chat (typing) a texto."""
         nombre = accion.__class__.__name__ if accion is not None else ""
         mapa = {
-            "SendMessageTypingAction": "escribiendo",
-            "SendMessageRecordAudioAction": "grabando un audio",
-            "SendMessageRecordRoundAction": "grabando un videomensaje",
-            "SendMessageUploadAudioAction": "enviando un audio",
-            "SendMessageUploadPhotoAction": "enviando una foto",
-            "SendMessageUploadVideoAction": "enviando un vídeo",
-            "SendMessageUploadDocumentAction": "enviando un archivo",
-            "SendMessageGeoLocationAction": "compartiendo ubicación",
-            "SendMessageChooseStickerAction": "eligiendo un sticker",
+            "SendMessageTypingAction": _("escribiendo"),
+            "SendMessageRecordAudioAction": _("grabando un audio"),
+            "SendMessageRecordRoundAction": _("grabando un videomensaje"),
+            "SendMessageUploadAudioAction": _("enviando un audio"),
+            "SendMessageUploadPhotoAction": _("enviando una foto"),
+            "SendMessageUploadVideoAction": _("enviando un vídeo"),
+            "SendMessageUploadDocumentAction": _("enviando un archivo"),
+            "SendMessageGeoLocationAction": _("compartiendo ubicación"),
+            "SendMessageChooseStickerAction": _("eligiendo un sticker"),
         }
-        return mapa.get(nombre, "escribiendo")
+        return mapa.get(nombre, _("escribiendo"))
 
     def podar_mensajes_antiguos(self, account_id: int, max_por_chat: int = 0):
         """Mantenimiento (Fase 6): recorta la caché de mensajes a los 'max_por_chat'

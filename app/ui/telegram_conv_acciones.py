@@ -308,7 +308,7 @@ class _ConvAccionesMixin:
     def _on_album(self, event):
         dlg = wx.FileDialog(self, message=_("Seleccionar fotos/vídeos para el álbum"),
                             style=wx.FD_OPEN | wx.FD_MULTIPLE | wx.FD_FILE_MUST_EXIST,
-                            wildcard="Imágenes y vídeos|*.jpg;*.jpeg;*.png;*.gif;*.mp4;*.mkv;*.mov;*.webm")
+                            wildcard=_("Imágenes y vídeos") + "|*.jpg;*.jpeg;*.png;*.gif;*.mp4;*.mkv;*.mov;*.webm")
         if dlg.ShowModal() == wx.ID_OK:
             rutas = dlg.GetPaths()
             caption = self.txt_mensaje.GetValue().strip()

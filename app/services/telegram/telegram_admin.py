@@ -179,8 +179,15 @@ class _AdminMixin:
                 chat_id, user_id, privileges=ChatPrivileges(**privilegios))
         return self._run(_coro())
 
-    # Campos de permisos de administrador (ChatPrivileges) que se ofrecen en la interfaz, con su
-    # etiqueta en español. Orden = orden de aparición en el diálogo de permisos.
+    # Marcadores gettext para PRIVILEGIOS_ADMIN
+    _EXTRAIBLES_ADMIN = (
+        lambda: _("Gestionar el chat"), lambda: _("Cambiar la información (nombre, foto)"),
+        lambda: _("Borrar mensajes"), lambda: _("Banear y restringir usuarios"),
+        lambda: _("Añadir nuevos administradores"), lambda: _("Invitar usuarios mediante enlace"),
+        lambda: _("Fijar mensajes"), lambda: _("Gestionar chats de voz/vídeo"),
+        lambda: _("Gestionar temas (foros)"), lambda: _("Publicar mensajes (canales)"),
+        lambda: _("Editar mensajes de otros (canales)"), lambda: _("Anónimo (ocultar quién administra)"),
+    )
     PRIVILEGIOS_ADMIN = [
         ("can_manage_chat", "Gestionar el chat"),
         ("can_change_info", "Cambiar la información (nombre, foto)"),

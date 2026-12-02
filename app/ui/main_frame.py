@@ -131,11 +131,11 @@ class MainFrame(wx.Frame):
         # 1. Panel de navegación (Árbol)
         panel_nav = wx.Panel(splitter)
         sizer_nav = wx.BoxSizer(wx.VERTICAL)
-        lbl_nav = wx.StaticText(panel_nav, label="Árbol de navegación (Alt+1):")
+        lbl_nav = wx.StaticText(panel_nav, label=_("Árbol de navegación (Alt+1):"))
         self.tree_nav = wx.TreeCtrl(
             panel_nav,
             style=wx.TR_DEFAULT_STYLE | wx.TR_HIDE_ROOT | wx.TR_SINGLE,
-            name="Árbol de navegación de Telegram"
+            name=_("Árbol de navegación de Telegram")
         )
         self.tree_nav.ayuda_texto = _(
             "Árbol de cuentas, categorías y carpetas. Muévete con flechas arriba y abajo para filtrar la lista de chats. Pulsa Alt+2 para pasar a los chats y F5 para sincronizar."
@@ -147,11 +147,11 @@ class MainFrame(wx.Frame):
         # 2. Panel central (Lista de chats)
         panel_lista = wx.Panel(splitter)
         sizer_lista = wx.BoxSizer(wx.VERTICAL)
-        self.lbl_lista = wx.StaticText(panel_lista, label="Chats de Telegram (Alt+2):")
+        self.lbl_lista = wx.StaticText(panel_lista, label=_("Chats de Telegram (Alt+2):"))
         self.lista_items = AccessibleListCtrl(
             panel_lista,
             style=wx.LC_REPORT | wx.LC_SINGLE_SEL,
-            name="Lista de chats",
+            name=_("Lista de chats"),
             ayuda_texto=_(
                 "Lista de chats. Pulsa Intro para abrir la conversación, F5 para actualizar desde Telegram, Ctrl+M para marcar leído/no leído, Ctrl+B para fijar, Supr para salir o borrar, y Aplicaciones o Mayús+F10 para ver todas las acciones."
             )
@@ -166,7 +166,7 @@ class MainFrame(wx.Frame):
         # Barra de estado
         self.status_bar = self.CreateStatusBar(2)
         self.status_bar.SetStatusWidths([-3, -1])
-        self.status_bar.SetStatusText("Listo.", 0)
+        self.status_bar.SetStatusText(_("Listo."), 0)
 
         panel.SetSizer(main_sizer)
 
@@ -187,48 +187,48 @@ class MainFrame(wx.Frame):
 
         # --- ARCHIVO ---
         menu_archivo = wx.Menu()
-        item_login = menu_archivo.Append(wx.ID_ANY, "Iniciar sesión en Telegram...\tCtrl+Shift+L", "Conectar una cuenta de Telegram")
+        item_login = menu_archivo.Append(wx.ID_ANY, _("Iniciar sesión en Telegram...\tCtrl+Shift+L"), _("Conectar una cuenta de Telegram"))
         self.Bind(wx.EVT_MENU, self._on_login, item_login)
 
-        item_cuentas = menu_archivo.Append(wx.ID_ANY, "Gestionar cuentas...", "Ver o eliminar cuentas guardadas")
+        item_cuentas = menu_archivo.Append(wx.ID_ANY, _("Gestionar cuentas..."), _("Ver o eliminar cuentas guardadas"))
         self.Bind(wx.EVT_MENU, self._on_gestionar_cuentas, item_cuentas)
 
-        item_logout = menu_archivo.Append(wx.ID_ANY, "Cerrar sesión de la cuenta activa...", "Cerrar sesión de Telegram")
+        item_logout = menu_archivo.Append(wx.ID_ANY, _("Cerrar sesión de la cuenta activa..."), _("Cerrar sesión de Telegram"))
         self.Bind(wx.EVT_MENU, self._on_logout, item_logout)
 
         menu_archivo.AppendSeparator()
-        item_drive = menu_archivo.Append(wx.ID_ANY, "Telegram Drive (tu nube personal)...\tCtrl+Shift+U", "Abrir el explorador de archivos en la nube")
+        item_drive = menu_archivo.Append(wx.ID_ANY, _("Telegram Drive (tu nube personal)...\tCtrl+Shift+U"), _("Abrir el explorador de archivos en la nube"))
         self.Bind(wx.EVT_MENU, self._on_tg_drive, item_drive)
 
         menu_archivo.AppendSeparator()
-        item_salir = menu_archivo.Append(wx.ID_EXIT, "Salir\tAlt+F4", "Cerrar la aplicación")
+        item_salir = menu_archivo.Append(wx.ID_EXIT, _("Salir\tAlt+F4"), _("Cerrar la aplicación"))
         self.Bind(wx.EVT_MENU, self._on_menu_salir, item_salir)
 
-        menubar.Append(menu_archivo, "&Archivo")
+        menubar.Append(menu_archivo, _("&Archivo"))
 
         # --- EDICIÓN ---
         menu_edicion = wx.Menu()
-        item_prefs = menu_edicion.Append(wx.ID_PREFERENCES, "Preferencias...\tCtrl+P", "Configurar TelegramAccess")
+        item_prefs = menu_edicion.Append(wx.ID_PREFERENCES, _("Preferencias...\tCtrl+P"), _("Configurar TelegramAccess"))
         self.Bind(wx.EVT_MENU, self._on_preferencias, item_prefs)
 
-        item_teclas = menu_edicion.Append(wx.ID_ANY, "Personalizar teclas...", "Editar atajos de teclado")
+        item_teclas = menu_edicion.Append(wx.ID_ANY, _("Personalizar teclas..."), _("Editar atajos de teclado"))
         self.Bind(wx.EVT_MENU, self._on_personalizar_teclas, item_teclas)
 
-        menubar.Append(menu_edicion, "&Edición")
+        menubar.Append(menu_edicion, _("&Edición"))
 
         # --- VER ---
         menu_ver = wx.Menu()
-        item_refrescar = menu_ver.Append(wx.ID_REFRESH, "Actualizar lista de chats\tF5", "Recargar chats del servidor")
+        item_refrescar = menu_ver.Append(wx.ID_REFRESH, _("Actualizar lista de chats\tF5"), _("Recargar chats del servidor"))
         self.Bind(wx.EVT_MENU, self._on_refrescar_chats, item_refrescar)
 
-        item_marcar_todo = menu_ver.Append(wx.ID_ANY, "Marcar todos los chats como leídos", "Poner el contador de no leídos a cero")
+        item_marcar_todo = menu_ver.Append(wx.ID_ANY, _("Marcar todos los chats como leídos"), _("Poner el contador de no leídos a cero"))
         self.Bind(wx.EVT_MENU, self._on_marcar_todos_leidos, item_marcar_todo)
 
         menu_ver.AppendSeparator()
-        item_ir_arbol = menu_ver.Append(wx.ID_ANY, "Ir al árbol de navegación\tAlt+1", "Enfocar el árbol")
+        item_ir_arbol = menu_ver.Append(wx.ID_ANY, _("Ir al árbol de navegación\tAlt+1"), _("Enfocar el árbol"))
         self.Bind(wx.EVT_MENU, lambda e: self.tree_nav.SetFocus(), item_ir_arbol)
 
-        item_ir_lista = menu_ver.Append(wx.ID_ANY, "Ir a la lista de chats\tAlt+2", "Enfocar la lista de chats")
+        item_ir_lista = menu_ver.Append(wx.ID_ANY, _("Ir a la lista de chats\tAlt+2"), _("Enfocar la lista de chats"))
         self.Bind(wx.EVT_MENU, lambda e: self.lista_items.SetFocus(), item_ir_lista)
 
         menu_ver.AppendSeparator()
@@ -236,132 +236,132 @@ class MainFrame(wx.Frame):
         # Submenú Modelo de lectura de chats
         self._sub_modelos_chats = wx.Menu()
         self._poblar_submenu_modelos(self._sub_modelos_chats, "telegram_chat", self._aplicar_preset_chat)
-        menu_ver.AppendSubMenu(self._sub_modelos_chats, "Modelo de lectura de chats")
+        menu_ver.AppendSubMenu(self._sub_modelos_chats, _("Modelo de lectura de chats"))
 
         # Submenú Modelo de lectura de mensajes
         self._sub_modelos_msgs = wx.Menu()
         self._poblar_submenu_modelos(self._sub_modelos_msgs, "telegram_message", self._aplicar_preset_msg)
-        menu_ver.AppendSubMenu(self._sub_modelos_msgs, "Modelo de lectura de mensajes")
+        menu_ver.AppendSubMenu(self._sub_modelos_msgs, _("Modelo de lectura de mensajes"))
 
-        menubar.Append(menu_ver, "&Ver")
+        menubar.Append(menu_ver, _("&Ver"))
 
         # --- TELEGRAM ---
         menu_tg = wx.Menu()
-        item_perfil = menu_tg.Append(wx.ID_ANY, "Mi perfil...", "Ver y editar tu perfil de Telegram")
+        item_perfil = menu_tg.Append(wx.ID_ANY, _("Mi perfil..."), _("Ver y editar tu perfil de Telegram"))
         self.Bind(wx.EVT_MENU, self._on_tg_perfil, item_perfil)
 
-        item_sesiones = menu_tg.Append(wx.ID_ANY, "Sesiones activas...", "Ver y cerrar sesiones de Telegram")
+        item_sesiones = menu_tg.Append(wx.ID_ANY, _("Sesiones activas..."), _("Ver y cerrar sesiones de Telegram"))
         self.Bind(wx.EVT_MENU, self._on_tg_sesiones, item_sesiones)
 
-        item_buscar_chats = menu_tg.Append(wx.ID_ANY, "Buscar usuarios, grupos y canales...\tCtrl+Shift+S", "Buscar por nombre o @usuario")
+        item_buscar_chats = menu_tg.Append(wx.ID_ANY, _("Buscar usuarios, grupos y canales...\tCtrl+Shift+S"), _("Buscar por nombre o @usuario"))
         self.Bind(wx.EVT_MENU, self._on_tg_buscar_chats, item_buscar_chats)
 
-        item_buscar_msg = menu_tg.Append(wx.ID_ANY, "Búsqueda global de mensajes...\tCtrl+Shift+F", "Buscar mensajes en todos los chats")
+        item_buscar_msg = menu_tg.Append(wx.ID_ANY, _("Búsqueda global de mensajes...\tCtrl+Shift+F"), _("Buscar mensajes en todos los chats"))
         self.Bind(wx.EVT_MENU, self._on_tg_buscar_global, item_buscar_msg)
 
-        item_buscar_canales = menu_tg.Append(wx.ID_ANY, "Buscar publicaciones de canales por hashtag...\tCtrl+Shift+K", "Buscar en canales públicos")
+        item_buscar_canales = menu_tg.Append(wx.ID_ANY, _("Buscar publicaciones de canales por hashtag...\tCtrl+Shift+K"), _("Buscar en canales públicos"))
         self.Bind(wx.EVT_MENU, self._on_tg_buscar_canales, item_buscar_canales)
 
-        item_guardados = menu_tg.Append(wx.ID_ANY, "Mensajes guardados...\tCtrl+Shift+G", "Abrir tu chat de Mensajes guardados")
+        item_guardados = menu_tg.Append(wx.ID_ANY, _("Mensajes guardados...\tCtrl+Shift+G"), _("Abrir tu chat de Mensajes guardados"))
         self.Bind(wx.EVT_MENU, self._on_tg_guardados, item_guardados)
 
-        item_priv = menu_tg.Append(wx.ID_ANY, "Privacidad...", "Ajustar quién ve tu información")
+        item_priv = menu_tg.Append(wx.ID_ANY, _("Privacidad..."), _("Ajustar quién ve tu información"))
         self.Bind(wx.EVT_MENU, self._on_tg_privacidad, item_priv)
 
-        item_priv_glob = menu_tg.Append(wx.ID_ANY, "Privacidad global...", "Archivar chats nuevos, hora de lectura...")
+        item_priv_glob = menu_tg.Append(wx.ID_ANY, _("Privacidad global..."), _("Archivar chats nuevos, hora de lectura..."))
         self.Bind(wx.EVT_MENU, self._on_tg_privacidad_global, item_priv_glob)
 
-        item_ajustes = menu_tg.Append(wx.ID_ANY, "Ajustes de cuenta...", "Autodestrucción por inactividad, número...")
+        item_ajustes = menu_tg.Append(wx.ID_ANY, _("Ajustes de cuenta..."), _("Autodestrucción por inactividad, número..."))
         self.Bind(wx.EVT_MENU, self._on_tg_ajustes_cuenta, item_ajustes)
 
-        item_block = menu_tg.Append(wx.ID_ANY, "Usuarios bloqueados...", "Ver y desbloquear contactos")
+        item_block = menu_tg.Append(wx.ID_ANY, _("Usuarios bloqueados..."), _("Ver y desbloquear contactos"))
         self.Bind(wx.EVT_MENU, self._on_tg_bloqueados, item_block)
 
-        item_carpetas = menu_tg.Append(wx.ID_ANY, "Carpetas...", "Gestionar carpetas de chats")
+        item_carpetas = menu_tg.Append(wx.ID_ANY, _("Carpetas..."), _("Gestionar carpetas de chats"))
         self.Bind(wx.EVT_MENU, self._on_tg_carpetas, item_carpetas)
 
-        item_frecuentes = menu_tg.Append(wx.ID_ANY, "Chats frecuentes...", "Tus chats más usados")
+        item_frecuentes = menu_tg.Append(wx.ID_ANY, _("Chats frecuentes..."), _("Tus chats más usados"))
         self.Bind(wx.EVT_MENU, self._on_tg_frecuentes, item_frecuentes)
 
-        item_resumen = menu_tg.Append(wx.ID_ANY, "Resumen de Telegram\tCtrl+Shift+T", "Total de chats y contactos")
+        item_resumen = menu_tg.Append(wx.ID_ANY, _("Resumen de Telegram\tCtrl+Shift+T"), _("Total de chats y contactos"))
         self.Bind(wx.EVT_MENU, self._on_tg_resumen, item_resumen)
 
-        item_historias = menu_tg.Append(wx.ID_ANY, "Historias...", "Ver y publicar historias")
+        item_historias = menu_tg.Append(wx.ID_ANY, _("Historias..."), _("Ver y publicar historias"))
         self.Bind(wx.EVT_MENU, self._on_tg_historias, item_historias)
 
-        item_2fa = menu_tg.Append(wx.ID_ANY, "Verificación en dos pasos (2FA)...", "Contraseña en la nube")
+        item_2fa = menu_tg.Append(wx.ID_ANY, _("Verificación en dos pasos (2FA)..."), _("Contraseña en la nube"))
         self.Bind(wx.EVT_MENU, self._on_tg_2fa, item_2fa)
 
         menu_tg.AppendSeparator()
 
-        item_unir = menu_tg.Append(wx.ID_ANY, "Unirse a grupo/canal por enlace...", "Unirse por enlace o @usuario")
+        item_unir = menu_tg.Append(wx.ID_ANY, _("Unirse a grupo/canal por enlace..."), _("Unirse por enlace o @usuario"))
         self.Bind(wx.EVT_MENU, self._on_tg_unirse, item_unir)
 
-        item_crear_grupo = menu_tg.Append(wx.ID_ANY, "Crear grupo...", "Crear un nuevo grupo")
+        item_crear_grupo = menu_tg.Append(wx.ID_ANY, _("Crear grupo..."), _("Crear un nuevo grupo"))
         self.Bind(wx.EVT_MENU, self._on_tg_crear_grupo, item_crear_grupo)
 
-        item_crear_super = menu_tg.Append(wx.ID_ANY, "Crear supergrupo...", "Crear supergrupo con temas/foros")
+        item_crear_super = menu_tg.Append(wx.ID_ANY, _("Crear supergrupo..."), _("Crear supergrupo con temas/foros"))
         self.Bind(wx.EVT_MENU, self._on_tg_crear_supergrupo, item_crear_super)
 
-        item_crear_canal = menu_tg.Append(wx.ID_ANY, "Crear canal...", "Crear un canal de difusión")
+        item_crear_canal = menu_tg.Append(wx.ID_ANY, _("Crear canal..."), _("Crear un canal de difusión"))
         self.Bind(wx.EVT_MENU, self._on_tg_crear_canal, item_crear_canal)
 
         menu_tg.AppendSeparator()
-        item_drive_m = menu_tg.Append(wx.ID_ANY, "Telegram Drive (tu nube personal)...", "Abrir la nube privada")
+        item_drive_m = menu_tg.Append(wx.ID_ANY, _("Telegram Drive (tu nube personal)..."), _("Abrir la nube privada"))
         self.Bind(wx.EVT_MENU, self._on_tg_drive, item_drive_m)
 
-        menubar.Append(menu_tg, "&Telegram")
+        menubar.Append(menu_tg, _("&Telegram"))
 
         # --- HERRAMIENTAS ---
         menu_herramientas = wx.Menu()
 
-        item_teclas_h = menu_herramientas.Append(wx.ID_ANY, "Personalizar atajos de teclado...", "Editar los atajos de teclado de la aplicación")
+        item_teclas_h = menu_herramientas.Append(wx.ID_ANY, _("Personalizar atajos de teclado..."), _("Editar los atajos de teclado de la aplicación"))
         self.Bind(wx.EVT_MENU, self._on_personalizar_teclas, item_teclas_h)
 
-        item_snippets = menu_herramientas.Append(wx.ID_ANY, "Fragmentos de texto (snippets)...\tCtrl+Shift+J", "Gestionar fragmentos de texto reutilizables")
+        item_snippets = menu_herramientas.Append(wx.ID_ANY, _("Fragmentos de texto (snippets)...\tCtrl+Shift+J"), _("Gestionar fragmentos de texto reutilizables"))
         self.Bind(wx.EVT_MENU, self._on_snippets, item_snippets)
 
-        item_plantillas = menu_herramientas.Append(wx.ID_ANY, "Plantillas de lectura y columnas...", "Personalizar columnas y formato de lectura de mensajes y chats")
+        item_plantillas = menu_herramientas.Append(wx.ID_ANY, _("Plantillas de lectura y columnas..."), _("Personalizar columnas y formato de lectura de mensajes y chats"))
         self.Bind(wx.EVT_MENU, self._on_plantillas, item_plantillas)
 
         menu_herramientas.AppendSeparator()
 
-        item_sonidos = menu_herramientas.Append(wx.ID_ANY, "Probar efectos de sonido...", "Comprobar sonidos del sistema")
+        item_sonidos = menu_herramientas.Append(wx.ID_ANY, _("Probar efectos de sonido..."), _("Comprobar sonidos del sistema"))
         self.Bind(wx.EVT_MENU, lambda e: SoundTestDialog(self).ShowModal(), item_sonidos)
 
         menu_herramientas.AppendSeparator()
 
-        item_descargas = menu_herramientas.Append(wx.ID_ANY, "Abrir carpeta de descargas...", "Abrir la carpeta donde se descargan los archivos")
+        item_descargas = menu_herramientas.Append(wx.ID_ANY, _("Abrir carpeta de descargas..."), _("Abrir la carpeta donde se descargan los archivos"))
         self.Bind(wx.EVT_MENU, self._on_abrir_carpeta_descargas, item_descargas)
 
-        item_data = menu_herramientas.Append(wx.ID_ANY, "Abrir carpeta de datos de la aplicación...", "Abrir la carpeta con la configuración y base de datos")
+        item_data = menu_herramientas.Append(wx.ID_ANY, _("Abrir carpeta de datos de la aplicación..."), _("Abrir la carpeta con la configuración y base de datos"))
         self.Bind(wx.EVT_MENU, self._on_abrir_carpeta_datos, item_data)
 
-        item_logs = menu_herramientas.Append(wx.ID_ANY, "Abrir carpeta de registros (logs)...", "Ver los archivos de registro y diagnóstico de la aplicación")
+        item_logs = menu_herramientas.Append(wx.ID_ANY, _("Abrir carpeta de registros (logs)..."), _("Ver los archivos de registro y diagnóstico de la aplicación"))
         self.Bind(wx.EVT_MENU, self._on_abrir_carpeta_logs, item_logs)
 
-        menubar.Append(menu_herramientas, "&Herramientas")
+        menubar.Append(menu_herramientas, _("&Herramientas"))
 
         # --- AYUDA ---
         menu_ayuda = wx.Menu()
-        item_manual = menu_ayuda.Append(wx.ID_HELP, "Manual de usuario\tF1", "Abrir el manual completo")
+        item_manual = menu_ayuda.Append(wx.ID_HELP, _("Manual de usuario\tF1"), _("Abrir el manual completo"))
         self.Bind(wx.EVT_MENU, self._on_ver_manual, item_manual)
 
-        item_ver_teclas = menu_ayuda.Append(wx.ID_ANY, "Teclas de la aplicación\tCtrl+F1", "Listado de atajos")
+        item_ver_teclas = menu_ayuda.Append(wx.ID_ANY, _("Teclas de la aplicación\tCtrl+F1"), _("Listado de atajos"))
         self.Bind(wx.EVT_MENU, self._on_ver_teclas, item_ver_teclas)
 
         menu_ayuda.AppendSeparator()
-        item_actualizaciones = menu_ayuda.Append(wx.ID_ANY, "Buscar actualizaciones...", "Comprobar si hay una nueva versión de TelegramAccess")
+        item_actualizaciones = menu_ayuda.Append(wx.ID_ANY, _("Buscar actualizaciones..."), _("Comprobar si hay una nueva versión de TelegramAccess"))
         self.Bind(wx.EVT_MENU, self._on_buscar_actualizaciones, item_actualizaciones)
 
         menu_ayuda.AppendSeparator()
-        item_cafe = menu_ayuda.Append(wx.ID_ANY, "Invitar a un café (Donaciones)...", "Apoyar el desarrollo del software libre")
+        item_cafe = menu_ayuda.Append(wx.ID_ANY, _("Invitar a un café (Donaciones)..."), _("Apoyar el desarrollo del software libre"))
         self.Bind(wx.EVT_MENU, lambda e: abrir_url("https://www.paypal.com/paypalme/hjbcdonaciones?country.x=ES&locale.x=es_ES"), item_cafe)
 
-        item_acerca = menu_ayuda.Append(wx.ID_ABOUT, "Acerca de Telegram Accesible...", "Créditos y versión")
+        item_acerca = menu_ayuda.Append(wx.ID_ABOUT, _("Acerca de Telegram Accesible..."), _("Créditos y versión"))
         self.Bind(wx.EVT_MENU, self._on_acerca_de, item_acerca)
 
-        menubar.Append(menu_ayuda, "A&yuda")
+        menubar.Append(menu_ayuda, _("A&yuda"))
 
         self.SetMenuBar(menubar)
 
@@ -406,7 +406,7 @@ class MainFrame(wx.Frame):
         self._construir_arbol()
         if not self.active_account_id:
             # Si no hay cuentas, avisar amablemente
-            wx.CallLater(600, lambda: notificar("No hay cuentas de Telegram conectadas. Vaya al menú Archivo para Iniciar sesión."))
+            wx.CallLater(600, lambda: notificar(_("No hay cuentas de Telegram conectadas. Vaya al menú Archivo para Iniciar sesión.")))
         else:
             self._sincronizar_en_segundo_plano(self.active_account_id, manual=False)
 
@@ -417,7 +417,7 @@ class MainFrame(wx.Frame):
         def _worker():
             try:
                 if manual:
-                    wx.CallAfter(lambda: self.status_bar.SetStatusText("Sincronizando chats de Telegram...", 0))
+                    wx.CallAfter(lambda: self.status_bar.SetStatusText(_("Sincronizando chats de Telegram..."), 0))
                 telegram_service.obtener_cliente(account_id)
                 n = telegram_service.cargar_chats(account_id, limit=0)
                 log.info(f"Sincronizados {n} chats para la cuenta {account_id}.")
@@ -425,13 +425,13 @@ class MainFrame(wx.Frame):
                 def _ui():
                     self._construir_arbol()
                     self._cargar_listado_chats()
-                    self.status_bar.SetStatusText(f"Listo. {n} chats sincronizados.", 0)
+                    self.status_bar.SetStatusText(_("Listo. {0} chats sincronizados.").format(n), 0)
                     if manual:
-                        speak(f"{n} chats actualizados.", interrupt=False)
+                        speak(_("{0} chats actualizados.").format(n), interrupt=False)
                 wx.CallAfter(_ui)
             except Exception as e:
                 log.error(f"Error sincronizando chats: {e}")
-                wx.CallAfter(lambda: self.status_bar.SetStatusText("Error al sincronizar chats.", 0))
+                wx.CallAfter(lambda: self.status_bar.SetStatusText(_("Error al sincronizar chats."), 0))
 
         import threading
         threading.Thread(target=_worker, daemon=True, name=f"SyncChats-{account_id}").start()
@@ -454,20 +454,20 @@ class MainFrame(wx.Frame):
         primer_item = None
 
         buffer_labels = [
-            ("all", "Todos los chats"),
-            ("unread", "No leídos"),
-            ("private", "Usuarios"),
-            ("bot", "Bots"),
-            ("group", "Grupos"),
-            ("supergroup", "Supergrupos"),
-            ("channel", "Canales"),
-            ("contacts", "Contactos"),
+            ("all", _("Todos los chats")),
+            ("unread", _("No leídos")),
+            ("private", _("Usuarios")),
+            ("bot", _("Bots")),
+            ("group", _("Grupos")),
+            ("supergroup", _("Supergrupos")),
+            ("channel", _("Canales")),
+            ("contacts", _("Contactos")),
         ]
 
         for acc_id, acc_name in cuentas:
             fila = db.query_one("SELECT COALESCE(SUM(unread_count), 0) FROM telegram_chats WHERE account_id = ?", (acc_id,))
             no_leidos = fila[0] if fila else 0
-            badge = f" ({no_leidos} sin leer)" if no_leidos > 0 else ""
+            badge = _(" ({0} sin leer)").format(no_leidos) if no_leidos > 0 else ""
             acc_node = self.tree_nav.AppendItem(root, f"{acc_name}{badge}", data={"type": "account", "account_id": acc_id})
 
             for b_id, b_label in buffer_labels:
@@ -488,7 +488,7 @@ class MainFrame(wx.Frame):
                     f_c = db.query_one("SELECT COUNT(*), COALESCE(SUM(unread_count), 0) FROM telegram_chats WHERE account_id = ? AND unread_count > 0", (acc_id,))
                     tot_chats, tot_msgs = f_c if f_c else (0, 0)
                     if tot_msgs > 0:
-                        b_txt = f"{b_label} ({tot_chats} chats, {tot_msgs} sin leer)"
+                        b_txt = _("{0} ({1} chats, {2} sin leer)").format(b_label, tot_chats, tot_msgs)
                     elif tot_chats > 0:
                         b_txt = f"{b_label} ({tot_chats})"
                     else:
@@ -500,7 +500,7 @@ class MainFrame(wx.Frame):
                     )
                     tot_chats, tot_msgs = f_c if f_c else (0, 0)
                     if tot_msgs > 0:
-                        b_txt = f"{b_label} ({tot_chats} chats, {tot_msgs} sin leer)"
+                        b_txt = _("{0} ({1} chats, {2} sin leer)").format(b_label, tot_chats, tot_msgs)
                     elif tot_chats > 0:
                         b_txt = f"{b_label} ({tot_chats})"
                     else:
@@ -513,7 +513,7 @@ class MainFrame(wx.Frame):
             # Carpetas de Telegram de esta cuenta
             carpetas = db.query("SELECT folder_id, title FROM telegram_folders WHERE account_id = ? ORDER BY folder_id", (acc_id,))
             for f_id, f_title in carpetas:
-                self.tree_nav.AppendItem(acc_node, f"Carpeta: {f_title}", data={"type": "buffer", "account_id": acc_id, "buffer": f"folder:{f_id}"})
+                self.tree_nav.AppendItem(acc_node, _("Carpeta: {0}").format(f_title), data={"type": "buffer", "account_id": acc_id, "buffer": f"folder:{f_id}"})
 
             self.tree_nav.Expand(acc_node)
 
@@ -523,7 +523,7 @@ class MainFrame(wx.Frame):
             self.tree_nav.SelectItem(primer_item)
         elif not cuentas:
             self.lista_items.DeleteAllItems()
-            self.status_bar.SetStatusText("Sin cuentas configuradas.", 0)
+            self.status_bar.SetStatusText(_("Sin cuentas configuradas."), 0)
 
     def _on_tree_selection(self, event):
         item = event.GetItem()
@@ -578,11 +578,11 @@ class MainFrame(wx.Frame):
             if self.active_timeline_type == "contacts":
                 while self.lista_items.GetColumnCount() > 0:
                     self.lista_items.DeleteColumn(0)
-                self.lista_items.InsertColumn(0, "Contacto", width=220)
-                self.lista_items.InsertColumn(1, "Tipo", width=100)
+                self.lista_items.InsertColumn(0, _("Contacto"), width=220)
+                self.lista_items.InsertColumn(1, _("Tipo"), width=100)
                 self.lista_items.InsertColumn(2, "", width=50)
-                self.lista_items.InsertColumn(3, "Usuario", width=150)
-                self.lista_items.InsertColumn(4, "Teléfono", width=150)
+                self.lista_items.InsertColumn(3, _("Usuario"), width=150)
+                self.lista_items.InsertColumn(4, _("Teléfono"), width=150)
                 self.lista_items.InsertColumn(5, "", width=50)
                 self._cargar_contactos()
                 return
@@ -636,25 +636,25 @@ class MainFrame(wx.Frame):
             rows = db.query(sql, tuple(params))
 
             tipo_labels = {
-                "private": "Privado", "bot": "Bot", "group": "Grupo",
-                "supergroup": "Supergrupo", "channel": "Canal"
+                "private": _("Privado"), "bot": _("Bot"), "group": _("Grupo"),
+                "supergroup": _("Supergrupo"), "channel": _("Canal")
             }
 
             for idx, r in enumerate(rows):
                 db_id, chat_id, title, chat_type, unread, last_msg, last_date, muted, pinned, verified, protected, blocked = r
-                tipo_txt = tipo_labels.get(chat_type, chat_type or "Chat")
+                tipo_txt = tipo_labels.get(chat_type, chat_type or _("Chat"))
                 fecha_rel = formatear_tiempo_relativo(str(last_date)) if last_date else ""
 
                 valores = {
-                    "chat": title or "Sin título",
+                    "chat": title or _("Sin título"),
                     "type": tipo_txt,
-                    "unread": f"{unread} sin leer" if unread > 0 else "",
+                    "unread": _("{0} sin leer").format(unread) if unread > 0 else "",
                     "content": (last_msg or "").replace("\n", " "),
                     "date": fecha_rel,
-                    "silenciado": "Silenciado" if muted else "",
-                    "fijado": "Fijado" if pinned else "",
-                    "verificado": "Verificado" if verified else "",
-                    "protegido": "Protegido" if protected else "",
+                    "silenciado": _("Silenciado") if muted else "",
+                    "fijado": _("Fijado") if pinned else "",
+                    "verificado": _("Verificado") if verified else "",
+                    "protegido": _("Protegido") if protected else "",
                 }
 
                 for col_idx, (campo, _enc) in enumerate(cols_chat):
@@ -686,8 +686,8 @@ class MainFrame(wx.Frame):
                 }
 
             total_chats = len(rows)
-            self.status_bar.SetStatusText(f"Mostrando {total_chats} chats.", 0)
-            self.status_bar.SetStatusText(f"Cuenta ID: {self.active_account_id}", 1)
+            self.status_bar.SetStatusText(_("Mostrando {0} chats.").format(total_chats), 0)
+            self.status_bar.SetStatusText(_("Cuenta ID: {0}").format(self.active_account_id), 1)
 
             if total_chats > 0 and self.lista_items.GetSelectedItemCount() == 0:
                 self.lista_items.Select(0)
@@ -701,19 +701,19 @@ class MainFrame(wx.Frame):
             (self.active_account_id,)
         )
         for idx, (uid, fn, ln, uname, phone) in enumerate(rows):
-            nombre = f"{fn or ''} {ln or ''}".strip() or uname or f"Usuario {uid}"
+            nombre = f"{fn or ''} {ln or ''}".strip() or uname or _("Usuario {0}").format(uid)
             uname_txt = f"@{uname}" if uname else ""
             self.lista_items.InsertItem(idx, nombre)
-            self.lista_items.SetItem(idx, 1, "Contacto")
+            self.lista_items.SetItem(idx, 1, _("Contacto"))
             self.lista_items.SetItem(idx, 2, "")
             self.lista_items.SetItem(idx, 3, uname_txt)
             self.lista_items.SetItem(idx, 4, phone or "")
             self.lista_items.SetItem(idx, 5, "")
 
-            self.lista_items.establecer_lectura(idx, f"Contacto: {nombre}. {uname_txt}. Teléfono: {phone or 'No disponible'}.")
+            self.lista_items.establecer_lectura(idx, _("Contacto: {0}. {1}. Teléfono: {2}.").format(nombre, uname_txt, phone or _("No disponible")))
             self.lista_items_db_ids.append(f"{self.active_account_id}|{uid}|{nombre}")
 
-        self.status_bar.SetStatusText(f"Mostrando {len(rows)} contactos.", 0)
+        self.status_bar.SetStatusText(_("Mostrando {0} contactos.").format(len(rows)), 0)
 
     # --- ACCIONES SOBRE CHAT ---
     def _on_chat_activated(self, event):
@@ -779,42 +779,42 @@ class MainFrame(wx.Frame):
 
         menu = wx.Menu()
 
-        item_abrir = menu.Append(wx.ID_ANY, "Abrir conversación (Enter)")
+        item_abrir = menu.Append(wx.ID_ANY, _("Abrir conversación (Enter)"))
         self.Bind(wx.EVT_MENU, lambda e, i=idx: self._abrir_conversacion(i), item_abrir)
 
         if unread > 0:
-            item_leido = menu.Append(wx.ID_ANY, f"Marcar como leído ({unread} sin leer)")
+            item_leido = menu.Append(wx.ID_ANY, _("Marcar como leído ({0} sin leer)").format(unread))
             self.Bind(wx.EVT_MENU, lambda e, c=chat_id: self._chat_accion(c, "leido"), item_leido)
         else:
-            item_no_leido = menu.Append(wx.ID_ANY, "Marcar como no leído")
+            item_no_leido = menu.Append(wx.ID_ANY, _("Marcar como no leído"))
             self.Bind(wx.EVT_MENU, lambda e, c=chat_id: self._chat_accion(c, "no_leido"), item_no_leido)
 
-        item_pin = menu.Append(wx.ID_ANY, "Desfijar de la lista" if pinned else "Fijar en la lista")
+        item_pin = menu.Append(wx.ID_ANY, _("Desfijar de la lista") if pinned else _("Fijar en la lista"))
         self.Bind(wx.EVT_MENU, lambda e, c=chat_id: self._chat_accion(c, "fijar"), item_pin)
 
         # Archivar / Desarchivar
         sub_arch = wx.Menu()
-        it_a = sub_arch.Append(wx.ID_ANY, "Archivar este chat")
+        it_a = sub_arch.Append(wx.ID_ANY, _("Archivar este chat"))
         self.Bind(wx.EVT_MENU, lambda e, c=chat_id: self._chat_accion(c, "archivar"), it_a)
-        it_da = sub_arch.Append(wx.ID_ANY, "Sacar del archivo")
+        it_da = sub_arch.Append(wx.ID_ANY, _("Sacar del archivo"))
         self.Bind(wx.EVT_MENU, lambda e, c=chat_id: self._chat_accion(c, "desarchivar"), it_da)
-        menu.AppendSubMenu(sub_arch, "Archivar / desarchivar")
+        menu.AppendSubMenu(sub_arch, _("Archivar / desarchivar"))
 
         # Silenciar
         if muted:
-            item_mute = menu.Append(wx.ID_ANY, "Reactivar notificaciones (ahora silenciado)")
+            item_mute = menu.Append(wx.ID_ANY, _("Reactivar notificaciones (ahora silenciado)"))
             self.Bind(wx.EVT_MENU, lambda e, c=chat_id: self._chat_accion(c, "reactivar"), item_mute)
         else:
             sub_mute = wx.Menu()
             for etiqueta, accion in (
-                ("1 hora", "silenciar_min:60"),
-                ("8 horas", "silenciar_min:480"),
-                ("2 días", "silenciar_min:2880"),
-                ("Para siempre", "silenciar_siempre")
+                (_("1 hora"), "silenciar_min:60"),
+                (_("8 horas"), "silenciar_min:480"),
+                (_("2 días"), "silenciar_min:2880"),
+                (_("Para siempre"), "silenciar_siempre")
             ):
                 it = sub_mute.Append(wx.ID_ANY, etiqueta)
                 self.Bind(wx.EVT_MENU, lambda e, c=chat_id, a=accion: self._chat_accion(c, a), it)
-            menu.AppendSubMenu(sub_mute, "Silenciar notificaciones")
+            menu.AppendSubMenu(sub_mute, _("Silenciar notificaciones"))
 
         menu.AppendSeparator()
 
@@ -824,37 +824,37 @@ class MainFrame(wx.Frame):
             str_chat_id = str(chat_id)
             for f_id, f_title, c_ids in self._carpetas_cache:
                 if str_chat_id in c_ids:
-                    s_del = sub_carp.Append(wx.ID_ANY, f"Quitar de «{f_title}»")
+                    s_del = sub_carp.Append(wx.ID_ANY, _("Quitar de «{0}»").format(f_title))
                     self.Bind(wx.EVT_MENU, lambda e, c=chat_id, fi=f_id: self._chat_carpeta(c, fi, False), s_del)
                 else:
-                    s_add = sub_carp.Append(wx.ID_ANY, f"Añadir a «{f_title}»")
+                    s_add = sub_carp.Append(wx.ID_ANY, _("Añadir a «{0}»").format(f_title))
                     self.Bind(wx.EVT_MENU, lambda e, c=chat_id, fi=f_id: self._chat_carpeta(c, fi, True), s_add)
             sub_carp.AppendSeparator()
-        s_gest = sub_carp.Append(wx.ID_ANY, "Gestionar carpetas...")
+        s_gest = sub_carp.Append(wx.ID_ANY, _("Gestionar carpetas..."))
         self.Bind(wx.EVT_MENU, self._on_tg_carpetas, s_gest)
-        menu.AppendSubMenu(sub_carp, "Carpetas")
+        menu.AppendSubMenu(sub_carp, _("Carpetas"))
 
         # Acciones según tipo
         if tipo in ("private", "bot"):
             if blocked:
-                it_bl = menu.Append(wx.ID_ANY, "Desbloquear usuario")
+                it_bl = menu.Append(wx.ID_ANY, _("Desbloquear usuario"))
                 self.Bind(wx.EVT_MENU, lambda e, c=chat_id: self._chat_accion(c, "desbloquear"), it_bl)
             else:
-                it_bl = menu.Append(wx.ID_ANY, "Bloquear usuario")
+                it_bl = menu.Append(wx.ID_ANY, _("Bloquear usuario"))
                 self.Bind(wx.EVT_MENU, lambda e, c=chat_id: self._chat_accion(c, "bloquear"), it_bl)
-            it_del = menu.Append(wx.ID_ANY, "Borrar este chat...")
+            it_del = menu.Append(wx.ID_ANY, _("Borrar este chat..."))
             self.Bind(wx.EVT_MENU, lambda e, c=chat_id: self._chat_accion(c, "borrar"), it_del)
         elif tipo in ("group", "supergroup"):
-            it_mb = menu.Append(wx.ID_ANY, "Ver miembros...")
+            it_mb = menu.Append(wx.ID_ANY, _("Ver miembros..."))
             self.Bind(wx.EVT_MENU, lambda e, c=chat_id: self._on_ver_miembros(c), it_mb)
-            it_out = menu.Append(wx.ID_ANY, "Salir del grupo...")
+            it_out = menu.Append(wx.ID_ANY, _("Salir del grupo..."))
             self.Bind(wx.EVT_MENU, lambda e, c=chat_id: self._chat_accion(c, "salir"), it_out)
         elif tipo == "channel":
-            it_sim = menu.Append(wx.ID_ANY, "Canales similares...")
+            it_sim = menu.Append(wx.ID_ANY, _("Canales similares..."))
             self.Bind(wx.EVT_MENU, lambda e, c=chat_id, t=title: self._on_canales_similares(c, t), it_sim)
-            it_hist = menu.Append(wx.ID_ANY, "Historias del canal...")
+            it_hist = menu.Append(wx.ID_ANY, _("Historias del canal..."))
             self.Bind(wx.EVT_MENU, lambda e, c=chat_id, t=title: self._on_historias_canal(c, t), it_hist)
-            it_out = menu.Append(wx.ID_ANY, "Dejar de seguir el canal...")
+            it_out = menu.Append(wx.ID_ANY, _("Dejar de seguir el canal..."))
             self.Bind(wx.EVT_MENU, lambda e, c=chat_id: self._chat_accion(c, "salir"), it_out)
 
         menu.AppendSeparator()
@@ -862,9 +862,9 @@ class MainFrame(wx.Frame):
         # Submenú Modelo de lectura de chats
         sub_modelos_chats = wx.Menu()
         self._poblar_submenu_modelos(sub_modelos_chats, "telegram_chat", self._aplicar_preset_chat)
-        menu.AppendSubMenu(sub_modelos_chats, "Modelo de lectura de chats")
+        menu.AppendSubMenu(sub_modelos_chats, _("Modelo de lectura de chats"))
 
-        it_prop = menu.Append(wx.ID_ANY, "Propiedades del chat...")
+        it_prop = menu.Append(wx.ID_ANY, _("Propiedades del chat..."))
         self.Bind(wx.EVT_MENU, lambda e, c=chat_id, t=title: self._on_chat_propiedades(c, t), it_prop)
 
         self.PopupMenu(menu)
@@ -906,7 +906,7 @@ class MainFrame(wx.Frame):
                     telegram_service.salir_chat(cuenta, chat_id, eliminar=False)
                 wx.CallAfter(self._cargar_listado_chats)
             except Exception as e:
-                wx.CallAfter(lambda: mostrar_error(self, str(e), "Error en Telegram"))
+                wx.CallAfter(lambda: mostrar_error(self, str(e), _("Error en Telegram")))
 
         import threading
         threading.Thread(target=_bg, daemon=True).start()
@@ -922,7 +922,7 @@ class MainFrame(wx.Frame):
                 wx.CallAfter(_ok)
             except Exception as e:
                 err_txt = str(e)
-                wx.CallAfter(lambda msg=err_txt: mostrar_error(self, msg, "Error en carpetas"))
+                wx.CallAfter(lambda msg=err_txt: mostrar_error(self, msg, _("Error en carpetas")))
         import threading
         threading.Thread(target=_bg, daemon=True).start()
 
@@ -934,7 +934,7 @@ class MainFrame(wx.Frame):
                 self._abrir_conversacion(idx)
         elif kc in (wx.WXK_DELETE, wx.WXK_NUMPAD_DELETE):
             idx = self.lista_items.GetFirstSelected()
-            if idx != -1 and confirmar(self, "¿Desea eliminar o salir de este chat?"):
+            if idx != -1 and confirmar(self, _("¿Desea eliminar o salir de este chat?")):
                 parts = self.lista_items_db_ids[idx].split("|", 2)
                 self._chat_accion(int(parts[1]), "borrar")
         else:
@@ -993,29 +993,29 @@ class MainFrame(wx.Frame):
     def _on_gestionar_cuentas(self, event):
         cuentas = db.query("SELECT id, name FROM accounts WHERE service_id = 'telegram'")
         if not cuentas:
-            mostrar_info(self, "No hay cuentas registradas.")
+            mostrar_info(self, _("No hay cuentas registradas."))
             return
-        msg = "Cuentas de Telegram registradas:\n\n"
+        msg = _("Cuentas de Telegram registradas:") + "\n\n"
         for cid, cname in cuentas:
             msg += f"• ID {cid}: {cname}\n"
-        mostrar_info(self, msg, "Gestionar Cuentas")
+        mostrar_info(self, msg, _("Gestionar Cuentas"))
 
     def _on_logout(self, event):
         if not self.active_account_id:
             return
-        if confirmar(self, "¿Seguro que desea cerrar la sesión de esta cuenta de Telegram?"):
+        if confirmar(self, _("¿Seguro que desea cerrar la sesión de esta cuenta de Telegram?")):
             try:
                 telegram_service.logout(self.active_account_id)
                 db.execute("DELETE FROM accounts WHERE id = ?", (self.active_account_id,))
                 self.active_account_id = None
                 self._construir_arbol()
-                notificar("Sesión cerrada correctamente.")
+                notificar(_("Sesión cerrada correctamente."))
             except Exception as e:
-                mostrar_error(self, str(e), "Error al cerrar sesión")
+                mostrar_error(self, str(e), _("Error al cerrar sesión"))
 
     def _on_tg_drive(self, event):
         if not self.active_account_id:
-            mostrar_error(self, "Inicie sesión en Telegram para usar Telegram Drive.")
+            mostrar_error(self, _("Inicie sesión en Telegram para usar Telegram Drive."))
             return
         frame = TelegramDriveFrame(self, self.active_account_id)
         frame.Show()
@@ -1026,27 +1026,27 @@ class MainFrame(wx.Frame):
         def _bg():
             telegram_service.marcar_todos_leidos(self.active_account_id)
             wx.CallAfter(self._construir_arbol)
-            wx.CallAfter(lambda: notificar("Todos los chats se han marcado como leídos."))
+            wx.CallAfter(lambda: notificar(_("Todos los chats se han marcado como leídos.")))
         import threading
         threading.Thread(target=_bg, daemon=True).start()
 
     def _on_tg_perfil(self, event):
         if not self.active_account_id:
             return
-        speak("Cargando perfil...", interrupt=True)
+        speak(_("Cargando perfil..."), interrupt=True)
         def _bg():
             try:
                 res = telegram_service.obtener_mi_perfil(self.active_account_id)
                 def _abrir():
                     if not res:
-                        notificar("No se pudo obtener el perfil.")
+                        notificar(_("No se pudo obtener el perfil."))
                         return
                     dlg = TelegramProfileDialog(self, self.active_account_id, res)
                     dlg.ShowModal()
                     dlg.Destroy()
                 wx.CallAfter(_abrir)
             except Exception as e:
-                wx.CallAfter(lambda: notificar(f"Error al cargar el perfil: {e}"))
+                wx.CallAfter(lambda: notificar(_("Error al cargar el perfil: {0}").format(e)))
         import threading
         threading.Thread(target=_bg, daemon=True).start()
 
@@ -1057,7 +1057,7 @@ class MainFrame(wx.Frame):
     def _on_tg_buscar_chats(self, event):
         if not self.active_account_id:
             return
-        dlg = CustomTextEntryDialog(self, "Nombre o @usuario de la persona, grupo o canal a buscar:", "Buscar en Telegram")
+        dlg = CustomTextEntryDialog(self, _("Nombre o @usuario de la persona, grupo o canal a buscar:"), _("Buscar en Telegram"))
         if dlg.ShowModal() != wx.ID_OK:
             dlg.Destroy()
             return
@@ -1070,9 +1070,9 @@ class MainFrame(wx.Frame):
             try:
                 res = telegram_service.buscar_contactos(self.active_account_id, query)
                 if not res:
-                    wx.CallAfter(lambda: speak("Sin resultados.", interrupt=True))
+                    wx.CallAfter(lambda: speak(_("Sin resultados."), interrupt=True))
                     return
-                tipo_label = {"private": "Usuario", "bot": "Bot", "group": "Grupo", "supergroup": "Supergrupo", "channel": "Canal"}
+                tipo_label = {"private": _("Usuario"), "bot": _("Bot"), "group": _("Grupo"), "supergroup": _("Supergrupo"), "channel": _("Canal")}
                 opciones = []
                 for r in res:
                     etiqueta = tipo_label.get(r.get("tipo"), "")
@@ -1080,7 +1080,7 @@ class MainFrame(wx.Frame):
                     opciones.append(" — ".join(p for p in [r.get("nombre", ""), etiqueta, usuario] if p))
 
                 def _mostrar_res():
-                    sel = wx.SingleChoiceDialog(self, "Resultados (Aceptar abre la conversación):", "Buscar en Telegram", opciones)
+                    sel = wx.SingleChoiceDialog(self, _("Resultados (Aceptar abre la conversación):"), _("Buscar en Telegram"), opciones)
                     if sel.ShowModal() == wx.ID_OK:
                         r = res[sel.GetSelection()]
                         d = TelegramConversationDialog(self, self.active_account_id, r["id"], r["nombre"], chat_type=r.get("tipo", "private"))
@@ -1089,16 +1089,16 @@ class MainFrame(wx.Frame):
                     sel.Destroy()
                 wx.CallAfter(_mostrar_res)
             except Exception as e:
-                wx.CallAfter(lambda: mostrar_error(self, str(e), "Error"))
+                wx.CallAfter(lambda: mostrar_error(self, str(e), _("Error")))
 
-        speak("Buscando...", interrupt=True)
+        speak(_("Buscando..."), interrupt=True)
         import threading
         threading.Thread(target=_bg, daemon=True).start()
 
     def _on_tg_buscar_global(self, event):
         if not self.active_account_id:
             return
-        dlg = CustomTextEntryDialog(self, "Texto a buscar en todos los chats:", "Búsqueda global en Telegram")
+        dlg = CustomTextEntryDialog(self, _("Texto a buscar en todos los chats:"), _("Búsqueda global en Telegram"))
         if dlg.ShowModal() != wx.ID_OK:
             dlg.Destroy()
             return
@@ -1111,12 +1111,12 @@ class MainFrame(wx.Frame):
             try:
                 res = telegram_service.buscar_global(self.active_account_id, query)
                 if not res:
-                    wx.CallAfter(lambda: speak("Sin resultados.", interrupt=True))
+                    wx.CallAfter(lambda: speak(_("Sin resultados."), interrupt=True))
                     return
                 opciones = [f"{r.get('chat_title', '')}: {r.get('text', '')}" for r in res]
 
                 def _mostrar_res():
-                    sel = wx.SingleChoiceDialog(self, "Resultados (Aceptar abre la conversación):", "Resultados", opciones)
+                    sel = wx.SingleChoiceDialog(self, _("Resultados (Aceptar abre la conversación):"), _("Resultados"), opciones)
                     if sel.ShowModal() == wx.ID_OK:
                         r = res[sel.GetSelection()]
                         d = TelegramConversationDialog(self, self.active_account_id, r["chat_id"], r["chat_title"])
@@ -1125,16 +1125,16 @@ class MainFrame(wx.Frame):
                     sel.Destroy()
                 wx.CallAfter(_mostrar_res)
             except Exception as e:
-                wx.CallAfter(lambda: mostrar_error(self, str(e), "Error"))
+                wx.CallAfter(lambda: mostrar_error(self, str(e), _("Error")))
 
-        speak("Buscando...", interrupt=True)
+        speak(_("Buscando..."), interrupt=True)
         import threading
         threading.Thread(target=_bg, daemon=True).start()
 
     def _on_tg_buscar_canales(self, event):
         if not self.active_account_id:
             return
-        dlg = CustomTextEntryDialog(self, "Hashtag a buscar en canales públicos (con o sin #):", "Buscar publicaciones de canales")
+        dlg = CustomTextEntryDialog(self, _("Hashtag a buscar en canales públicos (con o sin #):"), _("Buscar publicaciones de canales"))
         if dlg.ShowModal() != wx.ID_OK:
             dlg.Destroy()
             return
@@ -1147,12 +1147,12 @@ class MainFrame(wx.Frame):
             try:
                 res = telegram_service.buscar_publicaciones_canales(self.active_account_id, query)
                 if not res:
-                    wx.CallAfter(lambda: speak("Sin resultados.", interrupt=True))
+                    wx.CallAfter(lambda: speak(_("Sin resultados."), interrupt=True))
                     return
                 opciones = [f"{r.get('chat_title', '')}: {r.get('text', '')[:120]}" for r in res]
 
                 def _mostrar_res():
-                    sel = wx.SingleChoiceDialog(self, "Publicaciones de canales (Aceptar abre el canal):", "Resultados", opciones)
+                    sel = wx.SingleChoiceDialog(self, _("Publicaciones de canales (Aceptar abre el canal):"), _("Resultados"), opciones)
                     if sel.ShowModal() == wx.ID_OK:
                         r = res[sel.GetSelection()]
                         d = TelegramConversationDialog(self, self.active_account_id, r["chat_id"], r.get("chat_title", ""))
@@ -1161,9 +1161,9 @@ class MainFrame(wx.Frame):
                     sel.Destroy()
                 wx.CallAfter(_mostrar_res)
             except Exception as e:
-                wx.CallAfter(lambda: mostrar_error(self, str(e), "Error"))
+                wx.CallAfter(lambda: mostrar_error(self, str(e), _("Error")))
 
-        speak("Buscando en canales públicos...", interrupt=True)
+        speak(_("Buscando en canales públicos..."), interrupt=True)
         import threading
         threading.Thread(target=_bg, daemon=True).start()
 
@@ -1191,7 +1191,7 @@ class MainFrame(wx.Frame):
 
     def _on_tg_privacidad(self, event):
         if self.active_account_id:
-            mostrar_info(self, "Los ajustes de privacidad se configuran en el diálogo de Ajustes de Cuenta o desde Telegram.")
+            mostrar_info(self, _("Los ajustes de privacidad se configuran en el diálogo de Ajustes de Cuenta o desde Telegram."))
 
     def _on_tg_privacidad_global(self, event):
         if self.active_account_id:
@@ -1207,12 +1207,12 @@ class MainFrame(wx.Frame):
         def _bg():
             try:
                 bloqs = telegram_service.obtener_bloqueados(self.active_account_id)
-                msg = f"Usuarios bloqueados ({len(bloqs)}):\n\n"
+                msg = _("Usuarios bloqueados ({0}):").format(len(bloqs)) + "\n\n"
                 for u in bloqs:
-                    msg += f"• {u.get('name', 'Usuario')} (@{u.get('username', '')})\n"
-                wx.CallAfter(lambda: mostrar_info(self, msg, "Bloqueados"))
+                    msg += f"• {u.get('name', _('Usuario'))} (@{u.get('username', '')})\n"
+                wx.CallAfter(lambda: mostrar_info(self, msg, _("Bloqueados")))
             except Exception as e:
-                wx.CallAfter(lambda: mostrar_error(self, str(e), "Error"))
+                wx.CallAfter(lambda: mostrar_error(self, str(e), _("Error")))
         import threading
         threading.Thread(target=_bg, daemon=True).start()
 
@@ -1233,12 +1233,12 @@ class MainFrame(wx.Frame):
         n_cont = db.query_one("SELECT COUNT(1) FROM telegram_contacts WHERE account_id = ?", (self.active_account_id,))[0]
         n_unread = db.query_one("SELECT COALESCE(SUM(unread_count), 0) FROM telegram_chats WHERE account_id = ?", (self.active_account_id,))[0]
         msg = (
-            f"Resumen de su cuenta de Telegram:\n\n"
-            f"• Total de chats en caché: {n_chats}\n"
-            f"• Mensajes sin leer: {n_unread}\n"
-            f"• Contactos sincronizados: {n_cont}"
+            _("Resumen de su cuenta de Telegram:") + "\n\n"
+            + _("• Total de chats en caché: {0}").format(n_chats) + "\n"
+            + _("• Mensajes sin leer: {0}").format(n_unread) + "\n"
+            + _("• Contactos sincronizados: {0}").format(n_cont)
         )
-        mostrar_info(self, msg, "Resumen de Telegram")
+        mostrar_info(self, msg, _("Resumen de Telegram"))
 
     def _on_tg_historias(self, event):
         if self.active_account_id:
@@ -1247,16 +1247,16 @@ class MainFrame(wx.Frame):
     def _on_tg_2fa(self, event):
         if not self.active_account_id:
             return
-        dlg = CustomTextEntryDialog(self, "Nueva contraseña 2FA en la nube:", "Verificación en dos pasos", password=True)
+        dlg = CustomTextEntryDialog(self, _("Nueva contraseña 2FA en la nube:"), _("Verificación en dos pasos"), password=True)
         if dlg.ShowModal() == wx.ID_OK:
             pwd = dlg.GetValue()
             if pwd:
                 def _bg():
                     try:
                         telegram_service.activar_2fa(self.active_account_id, pwd)
-                        wx.CallAfter(lambda: notificar("Contraseña 2FA configurada con éxito."))
+                        wx.CallAfter(lambda: notificar(_("Contraseña 2FA configurada con éxito.")))
                     except Exception as e:
-                        wx.CallAfter(lambda: mostrar_error(self, str(e), "Error 2FA"))
+                        wx.CallAfter(lambda: mostrar_error(self, str(e), _("Error 2FA")))
                 import threading
                 threading.Thread(target=_bg, daemon=True).start()
         dlg.Destroy()
@@ -1264,17 +1264,17 @@ class MainFrame(wx.Frame):
     def _on_tg_unirse(self, event):
         if not self.active_account_id:
             return
-        dlg = CustomTextEntryDialog(self, "Enlace de invitación o @usuario:", "Unirse a Grupo o Canal")
+        dlg = CustomTextEntryDialog(self, _("Enlace de invitación o @usuario:"), _("Unirse a Grupo o Canal"))
         if dlg.ShowModal() == wx.ID_OK:
             link = dlg.GetValue().strip()
             if link:
                 def _bg():
                     try:
                         telegram_service.unirse_por_enlace(self.active_account_id, link)
-                        wx.CallAfter(lambda: notificar("Se ha unido correctamente."))
+                        wx.CallAfter(lambda: notificar(_("Se ha unido correctamente.")))
                         wx.CallAfter(self._cargar_listado_chats)
                     except Exception as e:
-                        wx.CallAfter(lambda: mostrar_error(self, str(e), "Error al unirse"))
+                        wx.CallAfter(lambda: mostrar_error(self, str(e), _("Error al unirse")))
                 import threading
                 threading.Thread(target=_bg, daemon=True).start()
         dlg.Destroy()
@@ -1282,17 +1282,17 @@ class MainFrame(wx.Frame):
     def _on_tg_crear_grupo(self, event):
         if not self.active_account_id:
             return
-        dlg = CustomTextEntryDialog(self, "Nombre del nuevo grupo:", "Crear Grupo de Telegram")
+        dlg = CustomTextEntryDialog(self, _("Nombre del nuevo grupo:"), _("Crear Grupo de Telegram"))
         if dlg.ShowModal() == wx.ID_OK:
             titulo = dlg.GetValue().strip()
             if titulo:
                 def _bg():
                     try:
                         telegram_service.crear_grupo(self.active_account_id, titulo, [])
-                        wx.CallAfter(lambda: notificar("Grupo creado exitosamente."))
+                        wx.CallAfter(lambda: notificar(_("Grupo creado exitosamente.")))
                         wx.CallAfter(self._cargar_listado_chats)
                     except Exception as e:
-                        wx.CallAfter(lambda: mostrar_error(self, str(e), "Error creando grupo"))
+                        wx.CallAfter(lambda: mostrar_error(self, str(e), _("Error creando grupo")))
                 import threading
                 threading.Thread(target=_bg, daemon=True).start()
         dlg.Destroy()
@@ -1300,17 +1300,17 @@ class MainFrame(wx.Frame):
     def _on_tg_crear_supergrupo(self, event):
         if not self.active_account_id:
             return
-        dlg = CustomTextEntryDialog(self, "Nombre del nuevo supergrupo:", "Crear Supergrupo")
+        dlg = CustomTextEntryDialog(self, _("Nombre del nuevo supergrupo:"), _("Crear Supergrupo"))
         if dlg.ShowModal() == wx.ID_OK:
             titulo = dlg.GetValue().strip()
             if titulo:
                 def _bg():
                     try:
                         telegram_service.crear_supergrupo(self.active_account_id, titulo, "", es_foro=False)
-                        wx.CallAfter(lambda: notificar("Supergrupo creado."))
+                        wx.CallAfter(lambda: notificar(_("Supergrupo creado.")))
                         wx.CallAfter(self._cargar_listado_chats)
                     except Exception as e:
-                        wx.CallAfter(lambda: mostrar_error(self, str(e), "Error"))
+                        wx.CallAfter(lambda: mostrar_error(self, str(e), _("Error")))
                 import threading
                 threading.Thread(target=_bg, daemon=True).start()
         dlg.Destroy()
@@ -1318,17 +1318,17 @@ class MainFrame(wx.Frame):
     def _on_tg_crear_canal(self, event):
         if not self.active_account_id:
             return
-        dlg = CustomTextEntryDialog(self, "Nombre del nuevo canal de difusión:", "Crear Canal")
+        dlg = CustomTextEntryDialog(self, _("Nombre del nuevo canal de difusión:"), _("Crear Canal"))
         if dlg.ShowModal() == wx.ID_OK:
             titulo = dlg.GetValue().strip()
             if titulo:
                 def _bg():
                     try:
                         telegram_service.crear_canal(self.active_account_id, titulo)
-                        wx.CallAfter(lambda: notificar("Canal creado con éxito."))
+                        wx.CallAfter(lambda: notificar(_("Canal creado con éxito.")))
                         wx.CallAfter(self._cargar_listado_chats)
                     except Exception as e:
-                        wx.CallAfter(lambda: mostrar_error(self, str(e), "Error"))
+                        wx.CallAfter(lambda: mostrar_error(self, str(e), _("Error")))
                 import threading
                 threading.Thread(target=_bg, daemon=True).start()
         dlg.Destroy()
@@ -1337,12 +1337,12 @@ class MainFrame(wx.Frame):
         def _bg():
             try:
                 miembros = telegram_service.obtener_miembros(self.active_account_id, chat_id)
-                msg = f"Miembros del grupo ({len(miembros)}):\n\n"
+                msg = _("Miembros del grupo ({0}):").format(len(miembros)) + "\n\n"
                 for m in miembros:
-                    msg += f"• {m.get('name', '')} (@{m.get('username', '')}) - {m.get('role', 'miembro')}\n"
-                wx.CallAfter(lambda: mostrar_info(self, msg, "Miembros"))
+                    msg += f"• {m.get('name', '')} (@{m.get('username', '')}) - {m.get('role', _('miembro'))}\n"
+                wx.CallAfter(lambda: mostrar_info(self, msg, _("Miembros")))
             except Exception as e:
-                wx.CallAfter(lambda: mostrar_error(self, str(e), "Error"))
+                wx.CallAfter(lambda: mostrar_error(self, str(e), _("Error")))
         import threading
         threading.Thread(target=_bg, daemon=True).start()
 
@@ -1350,17 +1350,17 @@ class MainFrame(wx.Frame):
         def _bg():
             try:
                 canales = telegram_service.obtener_canales_similares(self.active_account_id, chat_id)
-                msg = f"Canales similares a {titulo} ({len(canales)}):\n\n"
+                msg = _("Canales similares a {0} ({1}):").format(titulo, len(canales)) + "\n\n"
                 for c in canales:
                     msg += f"• {c.get('title', '')} (@{c.get('username', '')})\n"
-                wx.CallAfter(lambda: mostrar_info(self, msg, "Canales similares"))
+                wx.CallAfter(lambda: mostrar_info(self, msg, _("Canales similares")))
             except Exception as e:
-                wx.CallAfter(lambda: mostrar_error(self, str(e), "Error"))
+                wx.CallAfter(lambda: mostrar_error(self, str(e), _("Error")))
         import threading
         threading.Thread(target=_bg, daemon=True).start()
 
     def _on_historias_canal(self, chat_id: int, titulo: str):
-        mostrar_info(self, f"Historias del canal {titulo}: Sin historias recientes.")
+        mostrar_info(self, _("Historias del canal {0}: Sin historias recientes.").format(titulo))
 
     def _on_chat_propiedades(self, chat_id: int, chat_title: str = ""):
         if not chat_title:
@@ -1396,7 +1396,7 @@ class MainFrame(wx.Frame):
             desc = kwargs["descripcion"]
         if desc:
             self.status_bar.SetStatusText(desc, 0)
-            wx.CallLater(3000, lambda: self.status_bar.SetStatusText("Listo.", 0))
+            wx.CallLater(3000, lambda: self.status_bar.SetStatusText(_("Listo."), 0))
 
     def _on_tg_evt_user_status(self, *args, **kwargs):
         pass
@@ -1409,16 +1409,16 @@ class MainFrame(wx.Frame):
     # --- AYUDA Y ACERCA DE ---
     def _on_ver_manual(self, event):
         from app.core.html_utils import abrir_ayuda_html
-        abrir_ayuda_html("manual_es", "TelegramAccess — Manual de Usuario", self)
+        abrir_ayuda_html("manual_es", _("TelegramAccess — Manual de Usuario"), self)
 
     def _on_ver_teclas(self, event):
         from app.core.html_utils import abrir_ayuda_html
-        abrir_ayuda_html("teclas_es", "TelegramAccess — Atajos de Teclado", self)
+        abrir_ayuda_html("teclas_es", _("TelegramAccess — Atajos de Teclado"), self)
 
     def _on_acerca_de(self, event):
-        texto = (
-            f"TelegramAccess\n"
-            f"Versión: {APP_VERSION}\n"
+        texto = _(
+            "TelegramAccess\n"
+            "Versión: {0}\n"
             "Desarrollador / Adaptador: José Manuel Fernández Cortés\n"
             "Autor original de Social RSS: Héctor J. Benítez Corredera (xebolax)\n"
             "Licencia: GPL (Licencia Pública General de GNU)\n\n"
@@ -1438,8 +1438,8 @@ class MainFrame(wx.Frame):
             "Mejoras e implementaciones de TelegramAccess:\n"
             "• Telegram Drive: almacenamiento ilimitado en tu nube privada personal con carpetas y papelera.\n"
             "• Totalmente optimizado para lectores de pantalla (NVDA, JAWS) y control 100 % por teclado."
-        )
-        mostrar_info(self, texto, "Acerca de TelegramAccess")
+        ).format(APP_VERSION)
+        mostrar_info(self, texto, _("Acerca de TelegramAccess"))
 
     def _on_buscar_actualizaciones(self, event=None, silencioso=False):
         """Comprueba en GitHub Releases si hay una versión nueva."""
@@ -1584,7 +1584,7 @@ class MainFrame(wx.Frame):
         except Exception as e:
             log.exception(f"Error al abrir diálogo de plantillas: {e}")
             from .accessible_controls import mostrar_error
-            mostrar_error(self, f"No se pudo abrir el editor de plantillas: {e}")
+            mostrar_error(self, _("No se pudo abrir el editor de plantillas: {0}").format(e))
 
     def _poblar_submenu_modelos(self, submenu: wx.Menu, clave: str, callback):
         """Rellena un submenú de modelos de lectura e incluye la opción Personalizada si existe."""
@@ -1651,7 +1651,7 @@ class MainFrame(wx.Frame):
                 wx.TheClipboard.Close()
         except Exception:
             pass
-        dlg = TTSReaderDialog(self, "Lector TTS", texto)
+        dlg = TTSReaderDialog(self, _("Lector TTS"), texto)
         dlg.ShowModal()
         dlg.Destroy()
 
@@ -1664,14 +1664,14 @@ class MainFrame(wx.Frame):
         try:
             os.startfile(str(p))
         except Exception as e:
-            mostrar_error(self, f"No se pudo abrir la carpeta: {e}")
+            mostrar_error(self, _("No se pudo abrir la carpeta: {0}").format(e))
 
     def _on_abrir_carpeta_datos(self, event):
         from app.core.paths import DATA_DIR
         try:
             os.startfile(str(DATA_DIR))
         except Exception as e:
-            mostrar_error(self, f"No se pudo abrir la carpeta: {e}")
+            mostrar_error(self, _("No se pudo abrir la carpeta: {0}").format(e))
 
     def _on_abrir_carpeta_logs(self, event):
         from app.core.paths import get_data_path
@@ -1680,14 +1680,14 @@ class MainFrame(wx.Frame):
         try:
             os.startfile(str(p))
         except Exception as e:
-            mostrar_error(self, f"No se pudo abrir la carpeta: {e}")
+            mostrar_error(self, _("No se pudo abrir la carpeta: {0}").format(e))
 
     def _on_menu_salir(self, event):
         self.Close()
 
     def _on_close(self, event):
         if config.get("general", "confirm_exit", True):
-            if not confirmar(self, "¿Desea salir de TelegramAccess?"):
+            if not confirmar(self, _("¿Desea salir de TelegramAccess?")):
                 event.Veto()
                 return
 

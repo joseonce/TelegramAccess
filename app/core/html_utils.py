@@ -605,7 +605,7 @@ def abrir_ayuda_html(nombre_base: str, titulo: str, parent=None) -> bool:
 	if parent is not None:
 		try:
 			from app.ui.accessible_controls import mostrar_info
-			mostrar_info(parent, "Documento de ayuda no encontrado.")
+			mostrar_info(parent, _("Documento de ayuda no encontrado."))
 		except Exception:
 			pass
 	return False

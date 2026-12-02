@@ -6,9 +6,16 @@ Gestor central de atajos de teclado para TelegramAccess.
 import wx
 import logging
 from typing import Dict, Tuple, List, Optional
+import builtins
+import app.core.i18n  # noqa: F401
 from app.core.config_manager import config
 
 log = logging.getLogger(__name__)
+
+
+def _t(s: str) -> str:
+    return getattr(builtins, "_", lambda x: x)(s)
+
 
 SEC_GENERALES = "Generales"
 SEC_TELEGRAM = "Telegram"
@@ -43,6 +50,31 @@ CATALOGO: List[Tuple[str, str, str, str]] = [
     ("media_bajar_velocidad", "Reducir la velocidad", SEC_REPRODUCTOR, "F7"),
     ("media_subir_velocidad", "Aumentar la velocidad", SEC_REPRODUCTOR, "F8"),
 ]
+
+# Marcadores para extracción gettext de secciones, acciones y nombres de tecla
+_EXTRAIBLES_ATAJOS = (
+    lambda: _("Generales"), lambda: _("Telegram"), lambda: _("Reproductores de audio"),
+    lambda: _("Actualizar vista actual (chats, mensajes o Drive)"),
+    lambda: _("Búsqueda global de mensajes"),
+    lambda: _("Leer en voz la barra de estado"),
+    lambda: _("Cuenta siguiente"), lambda: _("Cuenta anterior"),
+    lambda: _("Abrir Preferencias"), lambda: _("Abrir conversación"),
+    lambda: _("Marcar como leído o no leído"), lambda: _("Fijar o desfijar chat"),
+    lambda: _("Telegram Drive (tu nube personal)"),
+    lambda: _("Buscar usuarios, grupos y canales"),
+    lambda: _("Buscar publicaciones de canales por hashtag"),
+    lambda: _("Abrir chat de Mensajes guardados"), lambda: _("Ver y editar mi perfil"),
+    lambda: _("Resumen de Telegram"),
+    lambda: _("Insertar un fragmento de texto al redactar"),
+    lambda: _("Mejorar redacción con IA al redactar"),
+    lambda: _("Retroceder en la reproducción"), lambda: _("Reproducir o pausar"),
+    lambda: _("Avanzar en la reproducción"), lambda: _("Detener la reproducción"),
+    lambda: _("Bajar el volumen"), lambda: _("Subir el volumen"),
+    lambda: _("Reducir la velocidad"), lambda: _("Aumentar la velocidad"),
+    lambda: _("Mayús"), lambda: _("Espacio"), lambda: _("Flecha derecha"),
+    lambda: _("Flecha izquierda"), lambda: _("Flecha arriba"), lambda: _("Flecha abajo"),
+    lambda: _("Intro"), lambda: _("Escape"), lambda: _("Tabulador"),
+)
 
 ACCIONES_REPRODUCTOR: List[str] = [acc for acc, _et, sec, _t in CATALOGO if sec == SEC_REPRODUCTOR]
 
@@ -97,13 +129,13 @@ class ShortcutManager:
         return self.obtener_atajo(action) != DEFAULT_SHORTCUTS.get(action, "")
 
     def etiqueta(self, action: str) -> str:
-        return _ETIQUETAS.get(action, action)
+        return _t(_ETIQUETAS.get(action, action))
 
     def secciones(self) -> List[str]:
-        return [SEC_GENERALES, SEC_TELEGRAM, SEC_REPRODUCTOR]
+        return [_t(SEC_GENERALES), _t(SEC_TELEGRAM), _t(SEC_REPRODUCTOR)]
 
     def acciones_de(self, seccion: str) -> List[str]:
-        return [acc for acc, _et, sec, _t in CATALOGO if sec == seccion]
+        return [acc for acc, _et, sec, _t_k in CATALOGO if sec == seccion or _t(sec) == seccion]
 
     def combo_legible(self, action: str) -> str:
         return self.combo_a_legible(self.obtener_atajo(action))
@@ -113,9 +145,10 @@ class ShortcutManager:
         if not combo:
             return ""
         partes = combo.split("+")
-        mods = [_MOD_LEGIBLE.get(p.lower(), p) for p in partes[:-1]]
+        mods = [_t(_MOD_LEGIBLE.get(p.lower(), p)) for p in partes[:-1]]
         tecla = partes[-1]
-        tecla_leg = _TECLA_LEGIBLE.get(tecla.upper(), tecla.upper() if len(tecla) == 1 else tecla)
+        tecla_raw = _TECLA_LEGIBLE.get(tecla.upper())
+        tecla_leg = _t(tecla_raw) if tecla_raw else (tecla.upper() if len(tecla) == 1 else tecla)
         return "+".join(mods + [tecla_leg])
 
     def conflicto(self, action: str, key_combo: str) -> Optional[str]:

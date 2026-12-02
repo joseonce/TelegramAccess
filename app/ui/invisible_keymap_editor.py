@@ -239,10 +239,10 @@ class _CapturaTeclaDialog(wx.Dialog):
         mods, base = _tokens(tecla_actual)
         s = wx.BoxSizer(wx.VERTICAL)
         s.Add(wx.StaticText(self, label=_("Modificadores (recomendado incluir Windows):")), 0, wx.ALL, 5)
-        self.cb_ctrl = wx.CheckBox(self, label=_("Control"), name="Control"); self.cb_ctrl.SetValue("ctrl" in mods)
-        self.cb_alt = wx.CheckBox(self, label=_("Alt"), name="Alt"); self.cb_alt.SetValue("alt" in mods)
-        self.cb_shift = wx.CheckBox(self, label=_("Mayús"), name="Mayús"); self.cb_shift.SetValue("shift" in mods)
-        self.cb_win = wx.CheckBox(self, label=_("Windows"), name="Windows"); self.cb_win.SetValue("win" in mods)
+        self.cb_ctrl = wx.CheckBox(self, label=_("Control"), name=_("Control")); self.cb_ctrl.SetValue("ctrl" in mods)
+        self.cb_alt = wx.CheckBox(self, label=_("Alt"), name=_("Alt")); self.cb_alt.SetValue("alt" in mods)
+        self.cb_shift = wx.CheckBox(self, label=_("Mayús"), name=_("Mayús")); self.cb_shift.SetValue("shift" in mods)
+        self.cb_win = wx.CheckBox(self, label=_("Windows"), name=_("Windows")); self.cb_win.SetValue("win" in mods)
         for cb in (self.cb_ctrl, self.cb_alt, self.cb_shift, self.cb_win):
             s.Add(cb, 0, wx.LEFT, 15)
         s.Add(wx.StaticText(self, label=_("Tecla (una letra, un número o un nombre como flecha "

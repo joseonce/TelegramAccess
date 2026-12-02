@@ -71,7 +71,34 @@ _MENSAJES_ERROR_BASS = {
 
 def _mensaje_error_bass(codigo: int) -> str:
     """Texto legible para un código de error de BASS."""
-    return _MENSAJES_ERROR_BASS.get(codigo, f"Error de reproducción (código BASS {codigo}).")
+    import builtins
+    _t = getattr(builtins, "_", lambda s: s)
+    msg = _MENSAJES_ERROR_BASS.get(codigo)
+    return _t(msg) if msg else _t("Error de reproducción (código BASS {0}).").format(codigo)
+
+
+_EXTRAIBLES_BASS = (
+    lambda: _("No hay memoria suficiente."),
+    lambda: _("No se pudo abrir el medio (no se encontró o el servidor no respondió)."),
+    lambda: _("No hay dispositivo de salida de audio disponible."),
+    lambda: _("Identificador de audio no válido."),
+    lambda: _("Formato de audio no soportado."),
+    lambda: _("El sistema de audio no está inicializado."),
+    lambda: _("Error de certificado SSL al conectar con el servidor."),
+    lambda: _("El contenido no es audio reproducible."),
+    lambda: _("Tipo de stream no válido."),
+    lambda: _("Parámetros de reproducción no válidos."),
+    lambda: _("Sin conexión de red."),
+    lambda: _("Función no disponible para este medio."),
+    lambda: _("No se pudo decodificar el audio."),
+    lambda: _("Tiempo de espera agotado al conectar con el servidor."),
+    lambda: _("Formato de audio no compatible con el reproductor (el servidor no lo entrega en un formato reproducible en directo)."),
+    lambda: _("Falta el códec para reproducir este formato."),
+    lambda: _("El reproductor está ocupado, inténtalo de nuevo."),
+    lambda: _("El contenido no se puede reproducir en streaming."),
+    lambda: _("Error de protocolo del servidor."),
+    lambda: _("Acceso denegado por el servidor."),
+)
 
 
 class BasskitPlayerBackend(BasePlayerBackend):

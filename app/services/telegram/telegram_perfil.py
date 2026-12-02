@@ -256,7 +256,7 @@ class _PerfilMixin:
                 elif getattr(s, "sender_chat", None):
                     autor = getattr(s.sender_chat, "title", "") or ""
                 chat = getattr(s.chat, "id", None) if getattr(s, "chat", None) else None
-                tipo = "foto" if getattr(s, "photo", None) else ("vídeo" if getattr(s, "video", None) else "")
+                tipo = _("foto") if getattr(s, "photo", None) else (_("vídeo") if getattr(s, "video", None) else "")
                 historias.append({
                     "story_id": s.id,
                     "chat_id": chat,
@@ -300,7 +300,7 @@ class _PerfilMixin:
             client = await self._cliente(account_id)
             historias = []
             async for s in client.get_pinned_stories("me"):
-                tipo = "foto" if getattr(s, "photo", None) else ("vídeo" if getattr(s, "video", None) else "")
+                tipo = _("foto") if getattr(s, "photo", None) else (_("vídeo") if getattr(s, "video", None) else "")
                 historias.append({
                     "story_id": s.id,
                     "chat_id": "me",
@@ -364,7 +364,7 @@ class _PerfilMixin:
             client = await self._cliente(account_id)
             historias = []
             async for s in client.get_archived_stories("me"):
-                tipo = "foto" if getattr(s, "photo", None) else ("vídeo" if getattr(s, "video", None) else "")
+                tipo = _("foto") if getattr(s, "photo", None) else (_("vídeo") if getattr(s, "video", None) else "")
                 historias.append({
                     "story_id": s.id, "chat_id": "me",
                     "caption": getattr(s, "caption", "") or "", "tipo": tipo,
@@ -380,7 +380,7 @@ class _PerfilMixin:
             client = await self._cliente(account_id)
             historias = []
             async for s in client.get_chat_stories(chat_id):
-                tipo = "foto" if getattr(s, "photo", None) else ("vídeo" if getattr(s, "video", None) else "")
+                tipo = _("foto") if getattr(s, "photo", None) else (_("vídeo") if getattr(s, "video", None) else "")
                 historias.append({
                     "story_id": s.id, "chat_id": chat_id,
                     "caption": getattr(s, "caption", "") or "", "tipo": tipo,
