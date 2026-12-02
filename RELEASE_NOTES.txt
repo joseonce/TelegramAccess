@@ -1,1 +1,3 @@
-• Ayuda más extendida con Ctrl+H: ahora al pulsar Ctrl+H sobre botones y controles (por ejemplo «Ir al primer no leído», botoneras de conversación, plantillas, carpetas, búsqueda, compartir y preferencias) se describe de forma detallada qué hace cada acción y su atajo asociado, además de ofrecer mejores descripciones por defecto en botones estándar como Aceptar, Cancelar o Cerrar.
+• Soporte multilenguaje completo: TelegramAccess ahora está traducido al español, inglés, portugués, francés, alemán e italiano (selector en Edición → Preferencias → General → Idioma de la aplicación).
+• Limpieza de referencias residuales de SocialRSS en avisos, diálogos y agente de red, conservando los créditos de origen.
+• Herramienta actualizada para extraer y compilar catálogos gettext (.pot / .po / .mo) con todas las cadenas de la aplicación.

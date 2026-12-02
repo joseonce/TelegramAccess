@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: TelegramAccess\n"
-"POT-Creation-Date: 2026-12-02 14:20+0000\n"
+"POT-Creation-Date: 2026-12-02 15:09+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: TelegramAccess Team\n"
 "Language-Team: es\n"
@@ -31,27 +31,27 @@ msgstr ""
 msgid "Documento de ayuda no encontrado."
 msgstr ""
 
-#: app/core/i18n.py:23 app/ui/prefs_general.py:62
+#: app/core/i18n.py:23 app/ui/prefs_general.py:61
 #: app/ui/traductor_redaccion.py:21
 msgid "Español"
 msgstr ""
 
-#: app/core/i18n.py:23 app/ui/prefs_general.py:62
+#: app/core/i18n.py:23 app/ui/prefs_general.py:61
 #: app/ui/traductor_redaccion.py:21
 msgid "Inglés"
 msgstr ""
 
-#: app/core/i18n.py:23 app/ui/prefs_general.py:62
+#: app/core/i18n.py:23 app/ui/prefs_general.py:61
 #: app/ui/traductor_redaccion.py:21
 msgid "Francés"
 msgstr ""
 
-#: app/core/i18n.py:23 app/ui/prefs_general.py:63
+#: app/core/i18n.py:23 app/ui/prefs_general.py:62
 #: app/ui/traductor_redaccion.py:22
 msgid "Alemán"
 msgstr ""
 
-#: app/core/i18n.py:24 app/ui/prefs_general.py:63
+#: app/core/i18n.py:24 app/ui/prefs_general.py:62
 #: app/ui/traductor_redaccion.py:21
 msgid "Portugués"
 msgstr ""
@@ -1381,7 +1381,7 @@ msgstr ""
 msgid "Texto copiado al portapapeles."
 msgstr ""
 
-#: app/ui/html_viewer.py:205 app/ui/shortcuts_editor.py:141
+#: app/ui/html_viewer.py:205 app/ui/shortcuts_editor.py:140
 #: app/ui/tgdrive_dialogs.py:202 app/ui/tgdrive_dialogs.py:306
 msgid "Cerra&r"
 msgstr ""
@@ -1564,7 +1564,7 @@ msgid "Abrir el editor de teclas invisibles"
 msgstr ""
 
 #: app/ui/invisible_keymap.py:83
-msgid "Salir de SocialRSS"
+msgid "Salir de TelegramAccess"
 msgstr ""
 
 #: app/ui/invisible_keymap.py:85
@@ -1689,7 +1689,7 @@ msgstr ""
 msgid "Mapa base según tu versión de Windows"
 msgstr ""
 
-#: app/ui/invisible_keymap_editor.py:59 app/ui/shortcuts_editor.py:105
+#: app/ui/invisible_keymap_editor.py:59 app/ui/shortcuts_editor.py:104
 msgid "&Sección:"
 msgstr ""
 
@@ -1701,12 +1701,12 @@ msgstr ""
 msgid "Lista de acciones invisibles"
 msgstr ""
 
-#: app/ui/invisible_keymap_editor.py:68 app/ui/shortcuts_editor.py:118
+#: app/ui/invisible_keymap_editor.py:68 app/ui/shortcuts_editor.py:117
 msgid "Acción"
 msgstr ""
 
 #: app/ui/invisible_keymap_editor.py:69 app/ui/invisible_keymap_editor.py:250
-#: app/ui/shortcuts_editor.py:119
+#: app/ui/shortcuts_editor.py:118
 msgid "Tecla"
 msgstr ""
 
@@ -3203,10 +3203,10 @@ msgstr ""
 
 #: app/ui/prefs_accesibilidad.py:45
 msgid ""
-"Al redactar (toot/post nuevo o respuesta) se actualiza el número de "
-"caracteres restantes tras una breve pausa. Si notas tirones al escribir, "
-"desactívalo: dejará de actualizarse solo y podrás consultarlo cuando quieras"
-" con Ctrl+Mayús+Espacio."
+"Al redactar un mensaje o respuesta se actualiza el número de caracteres "
+"restantes tras una breve pausa. Si notas tirones al escribir, desactívalo: "
+"dejará de actualizarse solo y podrás consultarlo cuando quieras con "
+"Ctrl+Mayús+Espacio."
 msgstr ""
 
 #: app/ui/prefs_accesibilidad.py:52
@@ -3844,45 +3844,44 @@ msgstr ""
 
 #: app/ui/prefs_general.py:46
 msgid ""
-"Los menús con muchas opciones (Mastodon, Bluesky, RSS, Telegram, "
-"Herramientas... y los menús contextuales grandes) se reagrupan en submenús "
-"con nombres descriptivos (Publicar y responder, Autor y cuentas, "
-"Moderación...). Así cada menú es más corto y es más fácil encontrar cada "
-"acción. Desactivada, los menús quedan como siempre: una lista plana con "
-"todas las opciones. El cambio se aplica al instante al Aceptar."
+"Los menús con muchas opciones (Telegram, Herramientas y los menús "
+"contextuales grandes) se reagrupan en submenús descriptivos por temas para "
+"que sea más corto y fácil encontrar cada acción. Desactivada, los menús "
+"quedan como una lista plana con todas las opciones. El cambio se aplica al "
+"instante al Aceptar."
 msgstr ""
 
-#: app/ui/prefs_general.py:55
+#: app/ui/prefs_general.py:54
 msgid "Nivel de detalle del registro (log):"
 msgstr ""
 
-#: app/ui/prefs_general.py:56
+#: app/ui/prefs_general.py:55
 msgid "Nivel de log"
 msgstr ""
 
-#: app/ui/prefs_general.py:61
+#: app/ui/prefs_general.py:60
 msgid "Idioma del corrector ortográfico:"
 msgstr ""
 
-#: app/ui/prefs_general.py:64
+#: app/ui/prefs_general.py:63
 msgid "Idioma del corrector"
 msgstr ""
 
-#: app/ui/prefs_general.py:72
+#: app/ui/prefs_general.py:71
 msgid ""
 "Combinaciones de teclas (personaliza los atajos de la ventana principal y de"
 " cada red, y vuelve a las predefinidas cuando quieras):"
 msgstr ""
 
-#: app/ui/prefs_general.py:76
+#: app/ui/prefs_general.py:75
 msgid "Personalizar combinaciones de &teclas..."
 msgstr ""
 
-#: app/ui/prefs_general.py:77
+#: app/ui/prefs_general.py:76
 msgid "Abrir el editor de combinaciones de teclas"
 msgstr ""
 
-#: app/ui/prefs_general.py:78
+#: app/ui/prefs_general.py:77
 msgid ""
 "Abre un editor donde puedes cambiar las teclas de cada acción (organizadas "
 "por red), ver cuáles has personalizado y restaurar una, una sección o todas "
@@ -3890,38 +3889,38 @@ msgid ""
 "también en los menús."
 msgstr ""
 
-#: app/ui/prefs_general.py:101
+#: app/ui/prefs_general.py:100
 msgid "Minimizar a la bandeja del sistema al cerrar"
 msgstr ""
 
-#: app/ui/prefs_general.py:101
+#: app/ui/prefs_general.py:100
 msgid "Minimizar a bandeja"
 msgstr ""
 
-#: app/ui/prefs_general.py:106
+#: app/ui/prefs_general.py:105
 msgid "Iniciar minimizado en la bandeja del sistema"
 msgstr ""
 
-#: app/ui/prefs_general.py:106
+#: app/ui/prefs_general.py:105
 msgid "Iniciar minimizado"
 msgstr ""
 
-#: app/ui/prefs_general.py:108
+#: app/ui/prefs_general.py:107
 msgid ""
 "Al abrir la aplicación queda directamente en la bandeja del sistema, sin "
 "pasar por primer plano, con todo funcionando por detrás (streaming, "
 "sondeos). No necesita ninguna otra opción."
 msgstr ""
 
-#: app/ui/prefs_general.py:112
+#: app/ui/prefs_general.py:111
 msgid "Iniciar TelegramAccess automáticamente con Windows"
 msgstr ""
 
-#: app/ui/prefs_general.py:112
+#: app/ui/prefs_general.py:111
 msgid "Iniciar con Windows"
 msgstr ""
 
-#: app/ui/prefs_general.py:115
+#: app/ui/prefs_general.py:114
 msgid ""
 "Añade TelegramAccess al inicio de Windows para esta cuenta de usuario (no "
 "hace falta ser administrador). Si además marcas 'Iniciar minimizado en la "
@@ -3929,60 +3928,60 @@ msgid ""
 "funcionando por detrás, sin abrir la ventana."
 msgstr ""
 
-#: app/ui/prefs_general.py:128
+#: app/ui/prefs_general.py:127
 msgid "Actualización automática en segundo plano"
 msgstr ""
 
-#: app/ui/prefs_general.py:128
+#: app/ui/prefs_general.py:127
 msgid "Actualización automática general"
 msgstr ""
 
-#: app/ui/prefs_general.py:130
+#: app/ui/prefs_general.py:129
 msgid "Comprueba periódicamente nuevos mensajes y estados de Telegram."
 msgstr ""
 
-#: app/ui/prefs_general.py:133
+#: app/ui/prefs_general.py:132
 msgid "Comprobar si hay actualizaciones de la aplicación al iniciar"
 msgstr ""
 
-#: app/ui/prefs_general.py:133
+#: app/ui/prefs_general.py:132
 msgid "Comprobar actualizaciones al iniciar"
 msgstr ""
 
-#: app/ui/prefs_general.py:135
+#: app/ui/prefs_general.py:134
 msgid ""
 "Si está activado, al abrir la aplicación se comprueba en segundo plano si "
 "hay una versión nueva."
 msgstr ""
 
-#: app/ui/prefs_general.py:139
+#: app/ui/prefs_general.py:138
 msgid ""
 "El intervalo de actualización de chats se configura en la sección Telegram."
 msgstr ""
 
-#: app/ui/prefs_general.py:151
+#: app/ui/prefs_general.py:150
 msgid ""
 "Mostrar marcas de tiempo relativas («hace 5 minutos») en lugar de la fecha "
 "exacta"
 msgstr ""
 
-#: app/ui/prefs_general.py:151
+#: app/ui/prefs_general.py:150
 msgid "Marcas de tiempo relativas"
 msgstr ""
 
-#: app/ui/prefs_general.py:156
+#: app/ui/prefs_general.py:155
 msgid "Orden de aparición de los chats en la lista:"
 msgstr ""
 
-#: app/ui/prefs_general.py:159
+#: app/ui/prefs_general.py:158
 msgid "Los más recientes arriba (Nuevos primero)"
 msgstr ""
 
-#: app/ui/prefs_general.py:159
+#: app/ui/prefs_general.py:158
 msgid "Los más recientes abajo (Antiguos primero)"
 msgstr ""
 
-#: app/ui/prefs_general.py:160
+#: app/ui/prefs_general.py:159
 msgid "Orden de elementos"
 msgstr ""
 
@@ -4163,6 +4162,7 @@ msgid "Segundos entre comprobaciones automáticas de los chats."
 msgstr ""
 
 #: app/ui/prefs_telegram.py:26
+#, python-brace-format
 msgid ""
 "Para usar Telegram necesita un api_id y api_hash propios.\n"
 "Obténgalos gratis iniciando sesión en https://my.telegram.org, sección 'API development tools'."
@@ -4535,151 +4535,150 @@ msgstr ""
 #: app/ui/shortcuts_editor.py:96
 msgid ""
 "Elige una sección, selecciona una acción y pulsa «Cambiar tecla». Los "
-"cambios se guardan y se aplican al instante, también en los menús. Las "
-"teclas comunes valen para Mastodon, Bluesky y X."
+"cambios se guardan y se aplican al instante, también en los menús."
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:107
+#: app/ui/shortcuts_editor.py:106
 msgid "Sección de atajos"
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:108
+#: app/ui/shortcuts_editor.py:107
 msgid ""
 "Filtra la lista inferior por grupo de funciones (Generales, Telegram, "
 "Multimedia, etc.)."
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:116
+#: app/ui/shortcuts_editor.py:115
 msgid "Acciones y sus teclas"
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:117
+#: app/ui/shortcuts_editor.py:116
 msgid ""
 "Lista de acciones de la sección seleccionada y su combinación actual. Pulsa "
 "Intro para asignar una nueva tecla."
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:125
+#: app/ui/shortcuts_editor.py:124
 msgid "&Cambiar tecla..."
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:126
+#: app/ui/shortcuts_editor.py:125
 msgid ""
 "Abre una ventana para pulsar la nueva combinación de teclado que ejecutará "
 "la acción seleccionada."
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:129
+#: app/ui/shortcuts_editor.py:128
 msgid "Restaurar es&ta"
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:130
+#: app/ui/shortcuts_editor.py:129
 msgid ""
 "Devuelve la acción seleccionada a su combinación de teclas predeterminada."
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:133
+#: app/ui/shortcuts_editor.py:132
 msgid "Restaurar la se&cción"
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:134
+#: app/ui/shortcuts_editor.py:133
 msgid ""
 "Restaura a sus valores de fábrica todas las teclas de la sección elegida "
 "arriba."
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:137
+#: app/ui/shortcuts_editor.py:136
 msgid "Restaurar &todo"
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:138
+#: app/ui/shortcuts_editor.py:137
 msgid ""
 "Restaura todos los atajos de teclado de la aplicación a sus valores "
 "predeterminados."
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:142
+#: app/ui/shortcuts_editor.py:141
 msgid "Cierra el editor de atajos conservando todos los cambios realizados."
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:177
+#: app/ui/shortcuts_editor.py:176
 msgid "Sin asignar"
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:179
+#: app/ui/shortcuts_editor.py:178
 #, python-brace-format
 msgid "{0} (personalizada)"
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:189
+#: app/ui/shortcuts_editor.py:188
 msgid "Selecciona primero una acción de la lista."
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:214
+#: app/ui/shortcuts_editor.py:213
 #, python-brace-format
 msgid ""
 "La combinación {0} está reservada por el sistema (navegación o "
 "reproductores) y no se puede asignar."
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:217
+#: app/ui/shortcuts_editor.py:216
 msgid "Tecla reservada"
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:223
+#: app/ui/shortcuts_editor.py:222
 msgid ""
 "Las teclas de los reproductores funcionan en toda la aplicación, incluso con"
 " un diálogo abierto, así que no pueden ser una tecla que se escriba. Usa una"
 " tecla de función (de F1 a F12) o una combinación con Ctrl, Alt o Mayús."
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:227
+#: app/ui/shortcuts_editor.py:226
 msgid "Combinación no válida para el reproductor"
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:231
+#: app/ui/shortcuts_editor.py:230
 #, python-brace-format
 msgid ""
 "La combinación {0} ya está asignada a «{1}». Elige otra o cámbiala primero."
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:234
+#: app/ui/shortcuts_editor.py:233
 msgid "Combinación en uso"
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:241
+#: app/ui/shortcuts_editor.py:240
 #, python-brace-format
 msgid "Asignada {0} a {1}."
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:253
+#: app/ui/shortcuts_editor.py:252
 #, python-brace-format
 msgid "Restaurada la tecla por defecto de {0}."
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:258
+#: app/ui/shortcuts_editor.py:257
 #, python-brace-format
 msgid "¿Restaurar las teclas por defecto de toda la sección «{0}»?"
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:259
+#: app/ui/shortcuts_editor.py:258
 msgid "Restaurar la sección"
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:264
+#: app/ui/shortcuts_editor.py:263
 msgid "Sección restaurada."
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:267
+#: app/ui/shortcuts_editor.py:266
 msgid ""
 "¿Restaurar TODAS las combinaciones de teclas a sus valores por defecto?"
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:268
+#: app/ui/shortcuts_editor.py:267
 msgid "Restaurar todo"
 msgstr ""
 
-#: app/ui/shortcuts_editor.py:273
+#: app/ui/shortcuts_editor.py:272
 msgid "Todas las teclas se han restaurado a sus valores por defecto."
 msgstr ""
 

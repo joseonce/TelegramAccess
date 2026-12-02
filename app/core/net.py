@@ -54,7 +54,7 @@ _sesion_local = _threading.local()
 # Timeout (conexión, lectura) recomendado para peticiones sueltas.
 TIMEOUT_HTTP = (10, 30)
 
-USER_AGENT = "SocialRSS/AccessibleSuite (+https://xebolax.synology.me/SocialRSS)"
+USER_AGENT = "TelegramAccess/1.0 (+https://github.com/joseonce/TelegramAccess)"
 
 
 def http_session():

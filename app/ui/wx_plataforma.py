@@ -14,7 +14,7 @@ def _aviso(texto: str, titulo: str = None):
     app = wx.GetApp()
     if app is None:
         return
-    dlg = wx.MessageDialog(app.GetTopWindow(), texto, titulo or "SocialRSS Accessible Suite",
+    dlg = wx.MessageDialog(app.GetTopWindow(), texto, titulo or "TelegramAccess",
                            wx.OK | wx.ICON_INFORMATION)
     dlg.ShowModal()
     dlg.Destroy()
@@ -24,7 +24,7 @@ def _toast(texto: str, titulo: str = None):
     import wx.adv
     if wx.GetApp() is None:
         return
-    n = wx.adv.NotificationMessage(titulo or "SocialRSS", texto)
+    n = wx.adv.NotificationMessage(titulo or "TelegramAccess", texto)
     try:
         n.SetFlags(wx.ICON_INFORMATION)
     except Exception:
@@ -33,7 +33,7 @@ def _toast(texto: str, titulo: str = None):
 
 
 def _confirmar(texto: str, titulo: str = "") -> bool:
-    dlg = wx.MessageDialog(None, texto, titulo or "SocialRSS",
+    dlg = wx.MessageDialog(None, texto, titulo or "TelegramAccess",
                            wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING)
     try:
         return dlg.ShowModal() == wx.ID_YES

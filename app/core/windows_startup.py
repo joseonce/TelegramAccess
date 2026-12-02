@@ -26,7 +26,7 @@ from app.core.paths import IS_FROZEN
 log = logging.getLogger(__name__)
 
 # Nombre del valor dentro de la clave Run. No se traduce: es un identificador del registro.
-NOMBRE_ENTRADA = "SocialRSS"
+NOMBRE_ENTRADA = "TelegramAccess"
 _CLAVE_RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
 

@@ -1,6 +1,6 @@
 # TelegramAccess — Manual de Usuario
 
-**Versión 1.0.54**  
+**Versión 1.0.55**  
 **Desarrollador / Adaptador:** José Manuel Fernández Cortés  
 **Autor original de Social RSS:** Héctor J. Benítez Corredera (xebolax)  
 **Licencia:** GPL (Licencia Pública General de GNU)  

@@ -52,6 +52,14 @@ def api_request(url: str, data=None, method=None, headers=None):
         return json.loads(resp.read().decode("utf-8"))
 
 def main():
+    import argparse
+    parser = argparse.ArgumentParser(description="Publicar release de TelegramAccess en GitHub")
+    parser.add_argument("--branch", default="main", help="Rama de Git a subir y usar como target_commitish (por defecto: main)")
+    parser.add_argument("--prerelease", action="store_true", help="Publicar como Pre-release para pruebas sin activar /releases/latest")
+    args = parser.parse_args()
+    target_branch = args.branch
+    is_prerelease = bool(args.prerelease)
+
     version_file = BASE_DIR / "dist" / "version.json"
     if not version_file.exists():
         print(f"[ERROR] No existe {version_file}. Ejecuta antes comprimir_build.py")
@@ -76,7 +84,7 @@ def main():
     print("=" * 65)
 
     # 1. Comprobar / Subir cambios locales a Git
-    print("\n[1/4] Actualizando rama main y etiquetas en GitHub...")
+    print(f"\n[1/4] Actualizando rama {target_branch} y etiquetas en GitHub...")
     subprocess.run(["git", "add", "-u"], cwd=BASE_DIR, check=False)
     subprocess.run([
         "git", "commit", "-m",
@@ -94,7 +102,7 @@ def main():
     clean_url = f"https://github.com/{REPO_OWNER}/{REPO_NAME}.git"
     try:
         subprocess.run(["git", "remote", "set-url", "origin", remote_push_url], cwd=BASE_DIR, check=True)
-        subprocess.run(["git", "push", "origin", "main"], cwd=BASE_DIR, check=False)
+        subprocess.run(["git", "push", "origin", target_branch], cwd=BASE_DIR, check=False)
         subprocess.run(["git", "push", "origin", tag_name], cwd=BASE_DIR, check=False)
     finally:
         subprocess.run(["git", "remote", "set-url", "origin", clean_url], cwd=BASE_DIR, check=False)
@@ -109,7 +117,7 @@ def main():
         print(f" - Release existente encontrada (ID: {release.get('id')}).")
     except urllib.error.HTTPError as e:
         if e.code == 404:
-            print(f" - Creando nueva Release {tag_name}...")
+            print(f" - Creando nueva Release {tag_name} (prerelease={is_prerelease})...")
             cuerpo = (
                 f"### {release_name}\n\n"
                 f"Cliente accesible de Telegram para Windows.\n\n"
@@ -120,11 +128,11 @@ def main():
             )
             payload = json.dumps({
                 "tag_name": tag_name,
-                "target_commitish": "main",
+                "target_commitish": target_branch,
                 "name": release_name,
                 "body": cuerpo,
                 "draft": False,
-                "prerelease": False
+                "prerelease": is_prerelease
             }).encode("utf-8")
             release = api_request(
                 f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/releases",

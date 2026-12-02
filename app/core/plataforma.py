@@ -195,7 +195,7 @@ def confirmar_ui(texto: str, titulo: str = "", por_defecto: bool = False, espera
 
 def _confirmar_wx(texto: str, titulo: str = "") -> bool:
     import wx
-    dlg = wx.MessageDialog(None, texto, titulo or "SocialRSS",
+    dlg = wx.MessageDialog(None, texto, titulo or "TelegramAccess",
                            wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING)
     try:
         return dlg.ShowModal() == wx.ID_YES

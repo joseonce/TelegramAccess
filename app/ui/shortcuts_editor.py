@@ -95,8 +95,7 @@ class ShortcutsEditorDialog(wx.Dialog):
 
         intro = wx.StaticText(panel, label=_(
             "Elige una sección, selecciona una acción y pulsa «Cambiar tecla». Los cambios se guardan "
-            "y se aplican al instante, también en los menús. Las teclas comunes valen para Mastodon, "
-            "Bluesky y X."))
+            "y se aplican al instante, también en los menús."))
         intro.Wrap(620)
         root.Add(intro, 0, wx.ALL, 10)
 

@@ -43,7 +43,7 @@ class _PrefAccMixin:
         self.cb_contador_vivo = wx.CheckBox(panel, label=_("Actualizar el contador de caracteres mientras escribes"), name=_("Contador de caracteres en vivo"))
         self.cb_contador_vivo.SetValue(config.get("accessibility", "contador_en_vivo", True))
         self.cb_contador_vivo.SetToolTip(_(
-            "Al redactar (toot/post nuevo o respuesta) se actualiza el número de caracteres restantes "
+            "Al redactar un mensaje o respuesta se actualiza el número de caracteres restantes "
             "tras una breve pausa. Si notas tirones al escribir, desactívalo: dejará de actualizarse "
             "solo y podrás consultarlo cuando quieras con Ctrl+Mayús+Espacio."))
         sizer.Add(self.cb_contador_vivo, 0, wx.ALL, 10)

@@ -44,11 +44,10 @@ class _PrefGeneralMixin:
             name=_("Organizar menús en subcategorías"))
         self.cb_menus_cat.SetValue(config.get("general", "menus_categorizados", False))
         self.cb_menus_cat.SetToolTip(_(
-            "Los menús con muchas opciones (Mastodon, Bluesky, RSS, Telegram, Herramientas... y "
-            "los menús contextuales grandes) se reagrupan en submenús con nombres descriptivos "
-            "(Publicar y responder, Autor y cuentas, Moderación...). Así cada menú es más corto y "
-            "es más fácil encontrar cada acción. Desactivada, los menús quedan como siempre: una "
-            "lista plana con todas las opciones. El cambio se aplica al instante al Aceptar."))
+            "Los menús con muchas opciones (Telegram, Herramientas y los menús contextuales grandes) "
+            "se reagrupan en submenús descriptivos por temas para que sea más corto y fácil encontrar "
+            "cada acción. Desactivada, los menús quedan como una lista plana con todas las opciones. "
+            "El cambio se aplica al instante al Aceptar."))
         sizer.Add(self.cb_menus_cat, 0, wx.ALL, 10)
 
         # Nivel de registro (log)

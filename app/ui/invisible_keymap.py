@@ -80,7 +80,7 @@ CATALOGO = [
     ("inv_cargar_mas",    _("Cargar elementos más antiguos"),     SEC_APP, "alt+win+prior"),
     ("inv_preferencias",  _("Abrir Preferencias"),                SEC_APP, "ctrl+win+o"),
     ("inv_editor_teclas", _("Abrir el editor de teclas invisibles"), SEC_APP, "ctrl+win+k"),
-    ("inv_salir",         _("Salir de SocialRSS"),                SEC_APP, "ctrl+win+f4"),
+    ("inv_salir",         _("Salir de TelegramAccess"),           SEC_APP, "ctrl+win+f4"),
     # Novedades (algunas heredan las teclas Ctrl+Alt+... que ya existían)
     ("inv_ultima_mencion",_("Decir la última mención"),           SEC_NOVEDADES, "ctrl+alt+m"),
     ("inv_siguiente_no_leido", _("Decir el siguiente artículo RSS sin leer"), SEC_NOVEDADES, "ctrl+alt+n"),
