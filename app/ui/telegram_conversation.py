@@ -54,14 +54,18 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         self._miembros_cache = None
         # Tema (topic) de foro por el que está filtrada la vista, o None = todos los temas.
         self._tema_filtro = None
-        # Contenido protegido (noforwards): si el chat lo tiene, NO se puede reenviar ni copiar a otro
-        # chat, así que esas opciones no se ofrecerán en el menú del mensaje.
+        self._tema_titulo = ""
+        self._temas_map = {}
+        # Contenido protegido (noforwards) y si es un supergrupo con temas (foro).
         try:
-            _fp = db.query_one("SELECT protected FROM telegram_chats WHERE id = ?",
-                               (f"{account_id}:{chat_id}",))
+            _fp = db.query_one(
+                "SELECT COALESCE(protected, 0), COALESCE(is_forum, 0) FROM telegram_chats WHERE id = ?",
+                (f"{account_id}:{chat_id}",))
             self._protegido = bool(_fp[0]) if _fp and _fp[0] else False
+            self._es_foro = bool(_fp[1]) if _fp and _fp[1] else False
         except Exception:
             self._protegido = False
+            self._es_foro = False
         # Estado de presencia mostrado en el título (En línea / Última conexión…) y
         # acción transitoria (escribiendo… / grabando un audio…).
         self._estado_presencia = ""
@@ -88,6 +92,8 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         self._restaurar_borrador()
         self._comprobar_es_admin()
         self._comprobar_permiso_publicar()
+        if self.chat_type == "supergroup":
+            self._cargar_temas_si_foro()
 
     def _on_plantillas_actualizadas(self):
         """Si el usuario cambió las plantillas en Herramientas, regenerar columnas y lectura."""
@@ -118,10 +124,18 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         try:
             ids_actuales = {m["message_id"] for m in self.msg_rows}
             rows = db.query("""
-                SELECT message_id, sender_name, sender_username, text, date, outgoing, media_type, media_path, duration, file_name, COALESCE(edited, 0), reply_to, COALESCE(forward_from, ''), COALESCE(views, 0), COALESCE(reply_markup, ''), media_group_id, COALESCE(reactions, ''), COALESCE(urls, '')
+                SELECT message_id, sender_name, sender_username, text, date, outgoing, media_type, media_path, duration, file_name, COALESCE(edited, 0), reply_to, COALESCE(forward_from, ''), COALESCE(views, 0), COALESCE(reply_markup, ''), media_group_id, COALESCE(reactions, ''), COALESCE(urls, ''), COALESCE(thread_id, 0)
                 FROM telegram_messages WHERE account_id = ? AND chat_id = ? ORDER BY message_id ASC
             """, (self.account_id, self.chat_id))
-            nuevos = [r for r in rows if r[0] not in ids_actuales]
+            tema = getattr(self, "_tema_filtro", None)
+            def _pasa_tema(r):
+                if tema is None:
+                    return True
+                tid = r[18] if len(r) >= 19 else 0
+                if tema == 1:
+                    return not tid or tid == 1
+                return tid == tema
+            nuevos = [r for r in rows if r[0] not in ids_actuales and _pasa_tema(r)]
             if not nuevos:
                 return
             n = self.lista_msgs.GetItemCount()
@@ -340,6 +354,15 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
             self.btn_admin.Bind(wx.EVT_BUTTON, self._on_administrar)
             self.btn_admin.Hide()
             btn_sizer.Add(self.btn_admin, 0, wx.ALL, 5)
+
+        self.btn_temas = None
+        if self.chat_type == "supergroup":
+            self.btn_temas = wx.Button(self, label=_("Tem&as..."), name=_("Temas del foro"))
+            self.btn_temas.SetHelpText(_("Abre la lista de temas del foro para leer o escribir dentro de un tema concreto, o gestionar los temas."))
+            self.btn_temas.Bind(wx.EVT_BUTTON, self._on_temas_foro)
+            if not self._es_foro:
+                self.btn_temas.Hide()
+            btn_sizer.Add(self.btn_temas, 0, wx.ALL, 5)
 
         self.btn_buscar = wx.Button(self, label=_("&Buscar..."), name=_("Buscar en la conversación"))
         self.btn_buscar.SetHelpText(_("Abre el buscador de mensajes dentro de esta conversación para localizar texto o filtros concretos (atajo: Ctrl+F)."))

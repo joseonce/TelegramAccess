@@ -92,12 +92,13 @@ class _ConvAccionesMixin:
                     wx.CallAfter(self._actualizar_fila_subida, idx, nombre, pct)
             return cb
 
+        tema_id = getattr(self, "_tema_filtro", None)
         def _bg(ctx):
             for it, idx in zip(items, filas):
                 nombre = os.path.basename(it["ruta"])
                 telegram_service.enviar_archivo(
                     self.account_id, self.chat_id, it["ruta"], caption=it.get("caption", ""),
-                    tipo=it.get("tipo", "auto"), progress_cb=_hacer_cb(idx, nombre))
+                    tipo=it.get("tipo", "auto"), thread_id=tema_id, progress_cb=_hacer_cb(idx, nombre))
             return n
 
         def _finish(res, err):
@@ -145,9 +146,13 @@ class _ConvAccionesMixin:
 
     # --- ESTADO DE PRESENCIA EN EL TÍTULO (en línea, escribiendo, última conexión) ---
     def _componer_titulo(self):
-        """Compone el título con el nombre del chat y, si lo hay, la acción transitoria
-        (escribiendo…) o el estado de presencia (En línea / Última conexión…)."""
+        """Compone el título con el nombre del chat, el tema de foro activo (si hay filtro)
+        y la acción transitoria (escribiendo…) o el estado de presencia."""
         base = _("Conversación: {0}").format(self.chat_title)
+        tema_id = getattr(self, "_tema_filtro", None)
+        if tema_id is not None:
+            tema_nom = getattr(self, "_tema_titulo", "") or str(tema_id)
+            base = f"{base} — " + _("Tema: {0}").format(tema_nom)
         extra = self._accion_transitoria or self._estado_presencia
         return f"{base} — {extra}" if extra else base
 
@@ -316,8 +321,9 @@ class _ConvAccionesMixin:
                 speak(_("Seleccione al menos dos archivos para un álbum."), interrupt=True)
             else:
                 speak(_("Enviando álbum..."), interrupt=True)
+                tema_id = getattr(self, "_tema_filtro", None)
                 def _bg(ctx):
-                    return telegram_service.enviar_album(self.account_id, self.chat_id, rutas, caption=caption)
+                    return telegram_service.enviar_album(self.account_id, self.chat_id, rutas, caption=caption, thread_id=tema_id)
                 def _finish(res, err):
                     if err:
                         notificar(_("Error al enviar el álbum: {0}").format(err))
@@ -345,8 +351,9 @@ class _ConvAccionesMixin:
             speak(_("Iniciando grabación..."), interrupt=True)
             task_manager.start_task(_bg, callback=_finish, pass_context=True)
         else:
+            tema_id = getattr(self, "_tema_filtro", None)
             def _bg(ctx):
-                return telegram_service.detener_grabacion_y_enviar(self.account_id, self.chat_id)
+                return telegram_service.detener_grabacion_y_enviar(self.account_id, self.chat_id, thread_id=tema_id)
             def _finish(res, err):
                 self._grabando = False
                 self.btn_grabar.SetLabel(_("&Grabar nota de voz"))
@@ -563,34 +570,57 @@ class _ConvAccionesMixin:
         self.PopupMenu(menu)
         menu.Destroy()
 
-    def _on_temas_foro(self):
-        """Lista los temas del foro y filtra la vista para mostrar SOLO los mensajes del tema elegido
-        (o todos). Filtra lo que hay en la base; con 'Sincronizar todo el historial' tendrás el foro
-        completo por temas. No descarga por tema (kurigram no lo permite en get_chat_history)."""
-        speak(_("Cargando temas..."), interrupt=True)
+    def _cargar_temas_si_foro(self):
+        """Detecta en segundo plano si el supergrupo tiene temas de foro, muestra el botón 'Temas...'
+        y cachea los títulos para la columna {tema}."""
         def _bg(ctx):
-            return telegram_service.obtener_temas(self.account_id, self.chat_id)
+            info = telegram_service.obtener_info_chat(self.account_id, self.chat_id) or {}
+            es_foro = bool(info.get("es_foro"))
+            temas = telegram_service.obtener_temas(self.account_id, self.chat_id) if es_foro else []
+            return es_foro, (temas or [])
         def _finish(res, err):
-            if not self:
+            if not self or err or not res:
                 return
-            if err:
-                notificar(_("No se pudieron cargar los temas: {0}").format(err))
-                return
-            temas = res or []
-            if not temas:
-                speak(_("Este grupo no tiene temas de foro."), interrupt=True)
-                return
-            opciones = [_("Todos los temas")] + [(t.get("title") or _("(sin título)")) for t in temas]
-            dlg = wx.SingleChoiceDialog(self, _("Elige un tema para verlo (o Todos):"),
-                                        _("Temas del foro"), opciones)
-            if dlg.ShowModal() == wx.ID_OK:
-                sel = dlg.GetSelection()
-                self._tema_filtro = None if sel == 0 else temas[sel - 1].get("id")
-                self._cargar_mensajes_cache()
-                nombre = _("todos los temas") if sel == 0 else (temas[sel - 1].get("title") or "")
-                speak(_("Mostrando {0}.").format(nombre), interrupt=True)
-            dlg.Destroy()
+            es_foro, temas = res
+            self._es_foro = bool(es_foro)
+            try:
+                db.execute("UPDATE telegram_chats SET is_forum = ? WHERE id = ?",
+                           (1 if es_foro else 0, f"{self.account_id}:{self.chat_id}"))
+            except Exception:
+                pass
+            if temas:
+                self._temas_map = {t["id"]: (t.get("title") or "") for t in temas if t.get("id")}
+            if getattr(self, "btn_temas", None):
+                self.btn_temas.Show(self._es_foro)
+                self.Layout()
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
+
+    def _on_temas_foro(self, event=None):
+        """Abre el diálogo accesible de temas del foro para elegir un tema (leer/responder dentro
+        de él) o volver a la vista general de todos los temas."""
+        from .telegram_temas_dialog import TelegramTemasDialog
+        dlg = TelegramTemasDialog(
+            self, self.account_id, self.chat_id, self.chat_title,
+            tema_actual=getattr(self, "_tema_filtro", None),
+            es_admin=getattr(self, "_es_admin", False),
+        )
+        if dlg.ShowModal() == wx.ID_OK and dlg.elegido:
+            if dlg.temas:
+                self._es_foro = True
+                self._temas_map = {t["id"]: (t.get("title") or "") for t in dlg.temas if t.get("id")}
+                if getattr(self, "btn_temas", None) and not self.btn_temas.IsShown():
+                    self.btn_temas.Show(True)
+                    self.Layout()
+            self._tema_filtro = dlg.selected_topic_id
+            self._tema_titulo = dlg.selected_topic_title or ""
+            self._lectura_inicializada = False
+            self._refrescar_titulo()
+            self._cargar_mensajes_cache()
+            if self._tema_filtro is None:
+                speak(_("Mostrando todos los temas."), interrupt=True)
+            else:
+                speak(_("Tema {0}. Los mensajes que envíes se publicarán aquí.").format(self._tema_titulo), interrupt=True)
+        dlg.Destroy()
 
     def _on_enviar_como(self):
         """Elegir con qué perfil o canal publicar en este chat (Enviar como…)."""

@@ -371,20 +371,21 @@ class _ClienteMixin:
                 last_media = getattr(media, "value", str(media))
 
         protegido = 1 if getattr(chat, "has_protected_content", False) else 0
+        es_foro = 1 if getattr(chat, "is_forum", False) else 0
         db.execute("""
-            INSERT INTO telegram_chats (id, account_id, chat_id, title, chat_type, username, unread_count, last_message, last_message_date, pinned, muted, verified, last_media_type, protected)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO telegram_chats (id, account_id, chat_id, title, chat_type, username, unread_count, last_message, last_message_date, pinned, muted, verified, last_media_type, protected, is_forum)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 title=excluded.title, chat_type=excluded.chat_type, username=excluded.username,
                 unread_count=excluded.unread_count, last_message=excluded.last_message,
                 last_message_date=excluded.last_message_date, pinned=excluded.pinned, muted=excluded.muted,
-                last_media_type=excluded.last_media_type, protected=excluded.protected
+                last_media_type=excluded.last_media_type, protected=excluded.protected, is_forum=excluded.is_forum
         """, (
             f"{account_id}:{chat_id}", account_id, chat_id, title, self._tipo_chat(chat),
             getattr(chat, "username", None), dialog.unread_messages_count or 0,
             (last_msg or "").replace("\n", " ")[:200], last_date,
             1 if dialog.is_pinned else 0, 1 if getattr(dialog, "is_muted", False) else 0,
-            1 if self._chat_verificado(chat) else 0, last_media, protegido
+            1 if self._chat_verificado(chat) else 0, last_media, protegido, es_foro
         ))
 
     # --- MENSAJES ---

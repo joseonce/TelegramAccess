@@ -80,6 +80,7 @@ ENCABEZADOS = {
     "fijado": lambda: _t("Fijado"),
     "verificado": lambda: _t("Verificado"),
     "protegido": lambda: _t("Protegido"),
+    "tema": lambda: _t("Tema"),
 }
 
 
@@ -137,6 +138,7 @@ PLANTILLAS = [
                    ("reactions", lambda: _t("reacciones del mensaje (por ejemplo 👍 3 · ❤ 1)")),
                    ("botones", lambda: _t("'Con botones' si el mensaje tiene botones de bot")),
                    ("album", lambda: _t("'Álbum' si el mensaje forma parte de un envío de varios adjuntos")),
+                   ("tema", lambda: _t("nombre del tema del foro al que pertenece el mensaje")),
                    ("date", lambda: _t("fecha"))],
         "default": "{author} ({date}): {content} {media}",
         "ejemplo": {"num": "2", "author": "Pedro Pérez", "username": "@pedroperez24",
@@ -144,7 +146,7 @@ PLANTILLAS = [
                     "descarga": "Descargado", "flags": "Editado",
                     "respuesta": "Respuesta", "reenviado": "Reenviado de Canal X",
                     "vistas": "1200 vistas", "reactions": "👍 3 · ❤ 1", "botones": "Con botones",
-                    "album": "Álbum", "date": "hace 1 minuto"},
+                    "album": "Álbum", "tema": "General", "date": "hace 1 minuto"},
         "presets": [
             (lambda: _t("Por defecto (con adjunto)"), "{author} ({date}): {content} {media}"),
             (lambda: _t("Numerado"), "Mensaje {num} de {author}: {content} {media}"),
@@ -155,6 +157,7 @@ PLANTILLAS = [
             (lambda: _t("Canal (con vistas)"), "{author} ({date}): {content} {media} {vistas}"),
             (lambda: _t("Con reacciones"), "{author} ({date}): {content} {media} {reactions}"),
             (lambda: _t("Completa (reacciones, botones, álbum)"), "{author} ({date}): {content} {media} {reactions} {botones} {album}"),
+            (lambda: _t("Con tema (foros)"), "{tema}: {author} ({date}): {content} {media}"),
             (lambda: _t("Breve (autor: contenido)"), "{author}: {content}"),
         ],
     },

@@ -22,7 +22,7 @@ _MEDIA_DESCARGABLE = {"photo", "video", "audio", "voice", "video_note", "documen
 
 class _ConvMensajesMixin:
     # La plantilla "telegram_message" define qué columnas tiene la lista de mensajes y en qué orden.
-    _ANCHOS_MSG = {"num": 60, "author": 150, "username": 150, "content": 430, "media": 150, "descarga": 110, "flags": 90, "date": 140}
+    _ANCHOS_MSG = {"num": 60, "author": 150, "username": 150, "tema": 140, "content": 430, "media": 150, "descarga": 110, "flags": 90, "date": 140}
 
     def _construir_columnas_msgs(self):
         """Crea las columnas de la lista de mensajes según la plantilla telegram_message.
@@ -53,6 +53,7 @@ class _ConvMensajesMixin:
         media_group_id = r[15] if len(r) >= 16 else None
         reactions = r[16] if len(r) >= 17 else ""
         urls_json = r[17] if len(r) >= 18 else ""
+        thread_id = (r[18] if len(r) >= 19 else 0) or 0
         if len(r) >= 15:
             (message_id, sender, sender_username, text, date, outgoing, media_type, media_path,
              duration, file_name, edited, reply_to, forward_from, views, reply_markup) = r[:15]
@@ -90,10 +91,20 @@ class _ConvMensajesMixin:
         if media_type and media_path:
             import os
             descargado = os.path.exists(media_path)
+        tema_txt = ""
+        if getattr(self, "_es_foro", False):
+            tmap = getattr(self, "_temas_map", {}) or {}
+            if thread_id and thread_id in tmap:
+                tema_txt = tmap[thread_id]
+            elif thread_id > 1:
+                tema_txt = _("Tema {0}").format(thread_id)
+            else:
+                tema_txt = tmap.get(1) or _("General")
         valores = {
             "num": str(num),
             "author": remitente,
             "username": "" if outgoing else (sender_username or ""),
+            "tema": tema_txt,
             "content": cuerpo,
             "media": adjunto,
             "descarga": _("Descargado") if descargado else "",
@@ -329,7 +340,7 @@ class _ConvMensajesMixin:
             WHERE account_id = ? AND chat_id = ?""" + where_tema,
             (self.account_id, self.chat_id, *params_tema)) or (0,))[0]
         rows = db.query("""
-            SELECT message_id, sender_name, sender_username, text, date, outgoing, media_type, media_path, duration, file_name, COALESCE(edited, 0), reply_to, COALESCE(forward_from, ''), COALESCE(views, 0), COALESCE(reply_markup, ''), media_group_id, COALESCE(reactions, ''), COALESCE(urls, '')
+            SELECT message_id, sender_name, sender_username, text, date, outgoing, media_type, media_path, duration, file_name, COALESCE(edited, 0), reply_to, COALESCE(forward_from, ''), COALESCE(views, 0), COALESCE(reply_markup, ''), media_group_id, COALESCE(reactions, ''), COALESCE(urls, ''), COALESCE(thread_id, 0)
             FROM telegram_messages
             WHERE account_id = ? AND chat_id = ?""" + where_tema + """
             ORDER BY message_id DESC LIMIT ?

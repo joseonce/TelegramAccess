@@ -1,6 +1,6 @@
 # TelegramAccess — Atajos de Teclado
 
-**Versión 1.0.55**  
+**Versión 1.0.56**  
 **Desarrollador / Adaptador:** José Manuel Fernández Cortés  
 **Autor original de Social RSS:** Héctor J. Benítez Corredera (xebolax)  
 **Licencia:** GPL (Licencia Pública General de GNU)  
@@ -43,6 +43,7 @@
 | **Ctrl+M** | Abrir el menú contextual del mensaje enfocado sin salir del editor |
 | **Tab / Mayús+Tab** | Avanzar hacia los botones (Enviar, Mejorar redacción, Adjuntar...) o volver a la lista de mensajes |
 | **Escape** | Devolver el foco al listado de mensajes |
+| **Alt+A** | Abrir **Temas del foro...** para filtrar, publicar o gestionar temas (en supergrupos foro) |
 
 ### En la lista de mensajes
 | Tecla | Acción |

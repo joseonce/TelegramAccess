@@ -14,14 +14,19 @@ _MEDIA_ARCHIVO = {"photo", "video", "audio", "voice", "video_note", "document", 
 
 
 class _MensajesMixin:
+    @staticmethod
+    def _kw_hilo(thread_id: Optional[int]) -> dict:
+        return {"message_thread_id": int(thread_id)} if thread_id else {}
+
     def enviar_mensaje(self, account_id: int, chat_id: int, texto: str, reply_to: Optional[int] = None,
-                       schedule_date=None):
-        """Envía un mensaje de texto a un chat, opcionalmente como respuesta.
+                       schedule_date=None, thread_id: Optional[int] = None):
+        """Envía un mensaje de texto a un chat, opcionalmente como respuesta o dentro de un tema.
         schedule_date (datetime) lo programa para esa fecha en lugar de enviarlo ya."""
         async def _coro():
             client = await self._cliente(account_id)
             return await client.send_message(
-                chat_id, texto, reply_to_message_id=reply_to, schedule_date=schedule_date)
+                chat_id, texto, reply_to_message_id=reply_to, schedule_date=schedule_date,
+                **self._kw_hilo(thread_id))
 
         msg = self._run(_coro())
         # Los mensajes programados no aparecen aún en el historial: no los cacheamos.
@@ -410,7 +415,7 @@ class _MensajesMixin:
 
     def enviar_archivo(self, account_id: int, chat_id: int, ruta: str, caption: str = "",
                        tipo: str = "auto", reply_to: Optional[int] = None, schedule_date=None,
-                       progress_cb=None):
+                       progress_cb=None, thread_id: Optional[int] = None):
         """
         Envía un archivo. tipo: auto, photo, video, audio, voice, document.
         En 'auto' se decide por la extensión. schedule_date (datetime) lo programa.
@@ -422,7 +427,8 @@ class _MensajesMixin:
 
         async def _coro():
             client = await self._cliente(account_id)
-            kw = {"caption": caption, "reply_to_message_id": reply_to, "schedule_date": schedule_date}
+            kw = {"caption": caption, "reply_to_message_id": reply_to, "schedule_date": schedule_date,
+                  **self._kw_hilo(thread_id)}
             if progress_cb is not None:
                 kw["progress"] = progress_cb
             if tipo == "photo":
@@ -440,7 +446,8 @@ class _MensajesMixin:
             self._guardar_mensaje(account_id, msg)
         return msg
 
-    def enviar_album(self, account_id: int, chat_id: int, rutas: list, caption: str = ""):
+    def enviar_album(self, account_id: int, chat_id: int, rutas: list, caption: str = "",
+                     thread_id: Optional[int] = None):
         """Envía varias imágenes/vídeos como un álbum (grupo de medios)."""
         import os
         from pyrogram.types import InputMediaPhoto, InputMediaVideo
@@ -455,7 +462,7 @@ class _MensajesMixin:
 
         async def _coro():
             client = await self._cliente(account_id)
-            return await client.send_media_group(chat_id, media)
+            return await client.send_media_group(chat_id, media, **self._kw_hilo(thread_id))
 
         msgs = self._run(_coro(), timeout=900)
         with db.transaccion():
@@ -1066,7 +1073,7 @@ class _MensajesMixin:
         self._grabacion = {"grabador": grabador, "ruta": ruta}
         return ruta
 
-    def detener_grabacion_y_enviar(self, account_id: int, chat_id: int):
+    def detener_grabacion_y_enviar(self, account_id: int, chat_id: int, thread_id: Optional[int] = None):
         """Detiene la grabación, la convierte a Opus y la envía como nota de voz.
         Si no se puede convertir a Opus (ffmpeg sin libopus), la envía como audio."""
         from app.services.audio import microphone
@@ -1083,10 +1090,10 @@ class _MensajesMixin:
         # Intentar convertir a Opus para que sea una nota de voz real
         opus = microphone.convertir_a_opus(ruta)
         if opus:
-            return self.enviar_archivo(account_id, chat_id, opus, tipo="voice")
+            return self.enviar_archivo(account_id, chat_id, opus, tipo="voice", thread_id=thread_id)
         # Sin Opus disponible: enviar como audio para que al menos funcione
         log.warning("ffmpeg no pudo crear Opus; se envía la grabación como audio.")
-        return self.enviar_archivo(account_id, chat_id, ruta, tipo="audio")
+        return self.enviar_archivo(account_id, chat_id, ruta, tipo="audio", thread_id=thread_id)
 
     def cancelar_grabacion_voz(self):
         """Cancela la grabación en curso sin enviarla."""

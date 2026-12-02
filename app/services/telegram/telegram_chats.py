@@ -318,7 +318,7 @@ class _ChatsMixin:
 
     # --- TEMAS (FOROS) ---
     def obtener_temas(self, account_id: int, chat_id: int, limit: int = 100) -> list:
-        """Devuelve los temas (topics) de un supergrupo tipo foro."""
+        """Devuelve los temas (topics) de un supergrupo tipo foro con estado y no leídos."""
         async def _coro():
             client = await self._cliente(account_id)
             temas = []
@@ -326,6 +326,10 @@ class _ChatsMixin:
                 temas.append({
                     "id": getattr(t, "id", 0),
                     "title": getattr(t, "title", "") or "",
+                    "is_closed": bool(getattr(t, "is_closed", False)),
+                    "is_pinned": bool(getattr(t, "is_pinned", False)),
+                    "is_general": bool(getattr(t, "is_general", False) or getattr(t, "id", 0) == 1),
+                    "unread_count": int(getattr(t, "unread_count", 0) or 0),
                 })
             return temas
         return self._run(_coro(), timeout=90)
@@ -338,17 +342,19 @@ class _ChatsMixin:
         return self._run(_coro())
 
     def editar_tema(self, account_id: int, chat_id: int, topic_id: int, titulo: str):
-        """Renombra un tema de foro (edit_forum_topic)."""
+        """Renombra un tema de foro (edit_forum_topic usa `name=`)."""
         async def _coro():
             client = await self._cliente(account_id)
-            return await client.edit_forum_topic(chat_id, topic_id, title=titulo)
+            return await client.edit_forum_topic(chat_id, topic_id, name=titulo)
         return self._run(_coro())
 
     def cerrar_tema(self, account_id: int, chat_id: int, topic_id: int, cerrar: bool = True):
-        """Cierra o reabre un tema de foro (edit_forum_topic closed=)."""
+        """Cierra o reabre un tema de foro mediante close_forum_topic / reopen_forum_topic."""
         async def _coro():
             client = await self._cliente(account_id)
-            return await client.edit_forum_topic(chat_id, topic_id, closed=cerrar)
+            if cerrar:
+                return await client.close_forum_topic(chat_id, topic_id)
+            return await client.reopen_forum_topic(chat_id, topic_id)
         return self._run(_coro())
 
     def borrar_tema(self, account_id: int, chat_id: int, topic_id: int):

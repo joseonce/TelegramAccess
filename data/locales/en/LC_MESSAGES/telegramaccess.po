@@ -126,7 +126,7 @@ msgstr "Author"
 
 #: app/core/plantillas.py:49 app/ui/main_frame.py:584
 #: app/ui/main_frame.py:1075 app/ui/main_frame.py:1212
-#: app/ui/telegram_conv_mensajes.py:1249 app/ui/telegram_dialogs_admin.py:911
+#: app/ui/telegram_conv_mensajes.py:1260 app/ui/telegram_dialogs_admin.py:911
 #: app/ui/telegram_dialogs_perfil.py:1309
 #: app/ui/telegram_mensaje_dialog.py:157
 msgid "Usuario"
@@ -156,15 +156,15 @@ msgstr "Date"
 msgid "Adjuntos"
 msgstr "Attachments"
 
-#: app/core/plantillas.py:54 app/ui/telegram_conv_mensajes.py:99
-#: app/ui/telegram_conv_mensajes.py:1229 app/ui/telegram_dialogs_admin.py:1012
+#: app/core/plantillas.py:54 app/ui/telegram_conv_mensajes.py:110
+#: app/ui/telegram_conv_mensajes.py:1240 app/ui/telegram_dialogs_admin.py:1012
 #: app/ui/telegram_dialogs_admin.py:1130
 msgid "Descargado"
 msgstr "Downloaded"
 
 #: app/core/plantillas.py:55 app/core/plantillas.py:61
 #: app/core/plantillas.py:76 app/ui/telegram_dialogs_admin.py:874
-#: app/ui/tgdrive_dialogs.py:292
+#: app/ui/telegram_temas_dialog.py:65 app/ui/tgdrive_dialogs.py:292
 msgid "Estado"
 msgstr "Status"
 
@@ -178,6 +178,7 @@ msgid "Chat"
 msgstr "Chat"
 
 #: app/core/plantillas.py:58 app/ui/main_frame.py:458
+#: app/ui/telegram_temas_dialog.py:64
 msgid "No leídos"
 msgstr "unread"
 
@@ -200,7 +201,7 @@ msgstr "Type"
 msgid "Identificador"
 msgstr "Identifier"
 
-#: app/core/plantillas.py:66 app/ui/telegram_conv_mensajes.py:102
+#: app/core/plantillas.py:66 app/ui/telegram_conv_mensajes.py:113
 msgid "Respuesta"
 msgstr "Answer"
 
@@ -220,7 +221,7 @@ msgstr "Reactions"
 msgid "Botones"
 msgstr "Buttons"
 
-#: app/core/plantillas.py:71 app/ui/telegram_conv_mensajes.py:107
+#: app/core/plantillas.py:71 app/ui/telegram_conv_mensajes.py:118
 msgid "Álbum"
 msgstr "Album"
 
@@ -257,6 +258,7 @@ msgid "Silenciado"
 msgstr "Muted"
 
 #: app/core/plantillas.py:80 app/ui/main_frame.py:655
+#: app/ui/telegram_temas_dialog.py:168
 msgid "Fijado"
 msgstr "Pinned"
 
@@ -269,267 +271,267 @@ msgstr "Verified"
 msgid "Protegido"
 msgstr "Protected"
 
-#: app/core/plantillas.py:106 app/ui/main_frame.py:154
+#: app/core/plantillas.py:107 app/ui/main_frame.py:154
 msgid "Lista de chats"
 msgstr "Chat list"
 
-#: app/core/plantillas.py:107
+#: app/core/plantillas.py:108
 msgid "nombre del chat"
 msgstr "chat name"
 
-#: app/core/plantillas.py:107
+#: app/core/plantillas.py:108
 msgid "tipo: Privado, Grupo, Canal..."
 msgstr "type: Private, Group, Channel..."
 
-#: app/core/plantillas.py:108
+#: app/core/plantillas.py:109
 msgid "último mensaje"
 msgstr "last message"
 
-#: app/core/plantillas.py:108 app/core/plantillas.py:140
+#: app/core/plantillas.py:109 app/core/plantillas.py:142
 msgid "fecha"
 msgstr "date"
 
-#: app/core/plantillas.py:109
+#: app/core/plantillas.py:110
 msgid "nº de no leídos"
 msgstr "number of unread"
 
-#: app/core/plantillas.py:110
+#: app/core/plantillas.py:111
 msgid "'Silenciado' si el chat está silenciado"
 msgstr "'Muted' if the chat is muted"
 
-#: app/core/plantillas.py:111
+#: app/core/plantillas.py:112
 msgid "'Fijado' si está fijado en la lista"
 msgstr "'Pinned' if pinned in the list"
 
-#: app/core/plantillas.py:112
+#: app/core/plantillas.py:113
 msgid "'Verificado' si es una cuenta/canal verificado"
 msgstr "'Verified' if it is a verified account/channel"
 
-#: app/core/plantillas.py:113
+#: app/core/plantillas.py:114
 msgid "'Protegido' si el chat tiene contenido protegido"
 msgstr "'Protected' if the chat has protected content"
 
-#: app/core/plantillas.py:118
+#: app/core/plantillas.py:119
 msgid "Por defecto (no leídos al principio)"
 msgstr "Default (unread at first)"
 
-#: app/core/plantillas.py:119
+#: app/core/plantillas.py:120
 msgid "No leídos al final"
 msgstr "Not read at the end"
 
-#: app/core/plantillas.py:120
+#: app/core/plantillas.py:121
 msgid "Con tipo"
 msgstr "with type"
 
-#: app/core/plantillas.py:121
+#: app/core/plantillas.py:122
 msgid "Con estado (silenciado/fijado)"
 msgstr "With status (silenced/pinned)"
 
-#: app/core/plantillas.py:122
+#: app/core/plantillas.py:123
 msgid "Con verificado"
 msgstr "With verified"
 
-#: app/core/plantillas.py:123
+#: app/core/plantillas.py:124
 msgid "Solo chat y no leídos"
 msgstr "Chat only and unread"
 
-#: app/core/plantillas.py:127
+#: app/core/plantillas.py:128
 msgid "Mensajes de una conversación"
 msgstr "Messages in a conversation"
 
-#: app/core/plantillas.py:128
+#: app/core/plantillas.py:129
 msgid "número de mensaje"
 msgstr "message number"
 
-#: app/core/plantillas.py:129
+#: app/core/plantillas.py:130
 msgid "nombre del autor (nombre y apellido, o el contacto renombrado)"
 msgstr "author name (first and last name, or renamed contact)"
 
-#: app/core/plantillas.py:130 app/core/plantillas.py:165
+#: app/core/plantillas.py:131 app/core/plantillas.py:168
 msgid "usuario (@usuario), si lo tiene"
 msgstr "user (@user), if you have one"
 
-#: app/core/plantillas.py:131
+#: app/core/plantillas.py:132
 msgid "texto del mensaje"
 msgstr "message text"
 
-#: app/core/plantillas.py:131
+#: app/core/plantillas.py:132
 msgid "adjunto: audio, foto, vídeo..."
 msgstr "attached: audio, photo, video..."
 
-#: app/core/plantillas.py:132
+#: app/core/plantillas.py:133
 msgid "estado del adjunto: 'Descargado' si el archivo está en disco"
 msgstr "attachment status: 'Downloaded' if file is on disk"
 
-#: app/core/plantillas.py:133
+#: app/core/plantillas.py:134
 msgid "estado: Editado si el mensaje se editó"
 msgstr "status: Edited if the message was edited"
 
-#: app/core/plantillas.py:134
+#: app/core/plantillas.py:135
 msgid "indica 'Respuesta' si responde a otro mensaje"
 msgstr "indicates 'Reply' if you reply to another message"
 
-#: app/core/plantillas.py:135
+#: app/core/plantillas.py:136
 msgid "'Reenviado de ...' si es un reenvío"
 msgstr "'Forwarded from...' if it is a forward"
 
-#: app/core/plantillas.py:136
+#: app/core/plantillas.py:137
 msgid "número de vistas (publicaciones de canal)"
 msgstr "number of views (channel posts)"
 
-#: app/core/plantillas.py:137
+#: app/core/plantillas.py:138
 msgid "reacciones del mensaje (por ejemplo 👍 3 · ❤ 1)"
 msgstr "message reactions (for example 👍 3 · ❤ 1)"
 
-#: app/core/plantillas.py:138
+#: app/core/plantillas.py:139
 msgid "'Con botones' si el mensaje tiene botones de bot"
 msgstr "'With buttons' if the message has bot buttons"
 
-#: app/core/plantillas.py:139
+#: app/core/plantillas.py:140
 msgid "'Álbum' si el mensaje forma parte de un envío de varios adjuntos"
 msgstr "'Album' if the message is part of a send with multiple attachments"
 
-#: app/core/plantillas.py:149
+#: app/core/plantillas.py:151
 msgid "Por defecto (con adjunto)"
 msgstr "Default (with attachment)"
 
-#: app/core/plantillas.py:150
+#: app/core/plantillas.py:152
 msgid "Numerado"
 msgstr "Numbered"
 
-#: app/core/plantillas.py:151
+#: app/core/plantillas.py:153
 msgid "Con usuario (@usuario)"
 msgstr "With user (@user)"
 
-#: app/core/plantillas.py:152
+#: app/core/plantillas.py:154
 msgid "Con adjunto y estado de descarga"
 msgstr "With attachment and download status"
 
-#: app/core/plantillas.py:153
+#: app/core/plantillas.py:155
 msgid "Con estado (editado)"
 msgstr "With status (edited)"
 
-#: app/core/plantillas.py:154
+#: app/core/plantillas.py:156
 msgid "Con reenvío y respuesta"
 msgstr "With forwarding and response"
 
-#: app/core/plantillas.py:155
+#: app/core/plantillas.py:157
 msgid "Canal (con vistas)"
 msgstr "Canal (with views)"
 
-#: app/core/plantillas.py:156
+#: app/core/plantillas.py:158
 msgid "Con reacciones"
 msgstr "with reactions"
 
-#: app/core/plantillas.py:157
+#: app/core/plantillas.py:159
 msgid "Completa (reacciones, botones, álbum)"
 msgstr "Complete (reactions, buttons, album)"
 
-#: app/core/plantillas.py:158
+#: app/core/plantillas.py:161
 msgid "Breve (autor: contenido)"
 msgstr "Brief (author: content)"
 
-#: app/core/plantillas.py:163
+#: app/core/plantillas.py:166
 msgid "Miembros de un grupo/canal"
 msgstr "Members of a group/channel"
 
-#: app/core/plantillas.py:164
+#: app/core/plantillas.py:167
 msgid "nombre mostrado"
 msgstr "display name"
 
-#: app/core/plantillas.py:166
+#: app/core/plantillas.py:169
 msgid "rol: Dueño, Administrador, Miembro, Restringido, Baneado…"
 msgstr "role: Owner, Administrator, Member, Restricted, Banned…"
 
-#: app/core/plantillas.py:167
+#: app/core/plantillas.py:170
 msgid "estado: En línea, última conexión…"
 msgstr "Status: Online, last connection…"
 
-#: app/core/plantillas.py:168
+#: app/core/plantillas.py:171
 msgid "título de administrador, si lo tiene"
 msgstr "administrator title, if you have one"
 
-#: app/core/plantillas.py:169
+#: app/core/plantillas.py:172
 msgid "'Bot' si es un bot"
 msgstr "'Bot' if it is a bot"
 
-#: app/core/plantillas.py:170
+#: app/core/plantillas.py:173
 msgid "identificador numérico del usuario"
 msgstr "user's numeric identifier"
 
-#: app/core/plantillas.py:175
+#: app/core/plantillas.py:178
 msgid "Por defecto"
 msgstr "By default"
 
-#: app/core/plantillas.py:176
+#: app/core/plantillas.py:179
 msgid "Con título de admin"
 msgstr "With admin title"
 
-#: app/core/plantillas.py:177
+#: app/core/plantillas.py:180
 msgid "Breve (nombre y rol)"
 msgstr "Brief (name and role)"
 
-#: app/core/plantillas.py:178
+#: app/core/plantillas.py:181
 msgid "Nombre, usuario y estado"
 msgstr "Name, user and status"
 
-#: app/core/plantillas.py:179
+#: app/core/plantillas.py:182
 msgid "Con tipo (bot) e id"
 msgstr "With type (bot) and id"
 
-#: app/core/plantillas.py:184
+#: app/core/plantillas.py:187
 msgid "Telegram Drive (nube): lista de archivos y carpetas"
 msgstr "Telegram Drive (cloud): list of files and folders"
 
-#: app/core/plantillas.py:185
+#: app/core/plantillas.py:188
 msgid "estado de la casilla: Sí si está marcado, No si no"
 msgstr "Checkbox status: Yes if checked, No if not"
 
-#: app/core/plantillas.py:186
+#: app/core/plantillas.py:189
 msgid "nombre del archivo o carpeta"
 msgstr "file or folder name"
 
-#: app/core/plantillas.py:187
+#: app/core/plantillas.py:190
 msgid "tipo: Carpeta o Archivo"
 msgstr "type: Folder or File"
 
-#: app/core/plantillas.py:188
+#: app/core/plantillas.py:191
 msgid "tamaño (vacío en las carpetas)"
 msgstr "size (empty in folders)"
 
-#: app/core/plantillas.py:189
+#: app/core/plantillas.py:192
 msgid "fecha de modificación"
 msgstr "modification date"
 
-#: app/core/plantillas.py:190
+#: app/core/plantillas.py:193
 msgid "descripción que pusiste, si la hay"
 msgstr "description you put, if there is one"
 
-#: app/core/plantillas.py:191
+#: app/core/plantillas.py:194
 msgid "estado: vacío, En la papelera, Subiendo..."
 msgstr "status: empty, In trash, Uploading..."
 
-#: app/core/plantillas.py:196
+#: app/core/plantillas.py:199
 msgid "Por defecto (marcado, nombre, tipo, tamaño, fecha, descripción)"
 msgstr "Default (marking, name, type, size, date, description)"
 
-#: app/core/plantillas.py:198
+#: app/core/plantillas.py:201
 msgid "Nombre y tamaño"
 msgstr "Name and size"
 
-#: app/core/plantillas.py:199
+#: app/core/plantillas.py:202
 msgid "Nombre y descripción"
 msgstr "Name and description"
 
-#: app/core/plantillas.py:200
+#: app/core/plantillas.py:203
 msgid "Con tipo primero"
 msgstr "With type first"
 
-#: app/core/plantillas.py:201
+#: app/core/plantillas.py:204
 msgid "Completo (todo)"
 msgstr "Complete (all)"
 
-#: app/core/plantillas.py:202
+#: app/core/plantillas.py:205
 msgid "Solo el nombre"
 msgstr "Just the name"
 
@@ -801,12 +803,12 @@ msgid "Sin título"
 msgstr "Untitled"
 
 #: app/services/media_player/player_service.py:222
-#: app/ui/telegram_conv_mensajes.py:744
+#: app/ui/telegram_conv_mensajes.py:755
 msgid "Pausado."
 msgstr "Paused."
 
 #: app/services/media_player/player_service.py:225
-#: app/ui/telegram_conv_mensajes.py:747 app/ui/telegram_conv_mensajes.py:1204
+#: app/ui/telegram_conv_mensajes.py:758 app/ui/telegram_conv_mensajes.py:1215
 #: app/ui/telegram_dialogs_admin.py:1307
 msgid "Reproduciendo."
 msgstr "Playing."
@@ -1498,7 +1500,7 @@ msgstr "Say the buffer and position"
 msgid "Decir la cuenta y el servicio activos"
 msgstr "Say active account and service"
 
-#: app/ui/invisible_keymap.py:58 app/ui/telegram_conv_mensajes.py:935
+#: app/ui/invisible_keymap.py:58 app/ui/telegram_conv_mensajes.py:946
 #: app/ui/telegram_mensaje_dialog.py:424
 msgid "Responder"
 msgstr "Reply"
@@ -2024,7 +2026,7 @@ msgstr "Focus chat list"
 msgid "Modelo de lectura de chats"
 msgstr "Chat reading model"
 
-#: app/ui/main_frame.py:244 app/ui/telegram_conv_mensajes.py:1105
+#: app/ui/main_frame.py:244 app/ui/telegram_conv_mensajes.py:1116
 msgid "Modelo de lectura de mensajes"
 msgstr "Message reading model"
 
@@ -2436,7 +2438,7 @@ msgid "Usuario {0}"
 msgstr "User {0}"
 
 #: app/ui/main_frame.py:581 app/ui/main_frame.py:707
-#: app/ui/telegram_conv_mensajes.py:282
+#: app/ui/telegram_conv_mensajes.py:293
 msgid "Contacto"
 msgstr "Contact"
 
@@ -2939,7 +2941,7 @@ msgid "No se pudo abrir el editor de plantillas: {0}"
 msgstr "Could not open template editor: {0}"
 
 #: app/ui/main_frame.py:1601 app/ui/main_frame.py:1607
-#: app/ui/telegram_conv_mensajes.py:1088 app/ui/telegram_conv_mensajes.py:1094
+#: app/ui/telegram_conv_mensajes.py:1099 app/ui/telegram_conv_mensajes.py:1105
 msgid "Personalizada"
 msgstr "Custom"
 
@@ -2948,7 +2950,7 @@ msgstr "Custom"
 msgid "Modelo de chats aplicado: {0}"
 msgstr "Applied chat model: {0}"
 
-#: app/ui/main_frame.py:1631 app/ui/telegram_conv_mensajes.py:1147
+#: app/ui/main_frame.py:1631 app/ui/telegram_conv_mensajes.py:1158
 #, python-brace-format
 msgid "Modelo de mensajes aplicado: {0}"
 msgstr "Applied message model: {0}"
@@ -2958,7 +2960,7 @@ msgid "Lector TTS"
 msgstr "TTS reader"
 
 #: app/ui/main_frame.py:1667 app/ui/main_frame.py:1674
-#: app/ui/main_frame.py:1683 app/ui/telegram_conv_mensajes.py:1703
+#: app/ui/main_frame.py:1683 app/ui/telegram_conv_mensajes.py:1714
 #: app/ui/telegram_dialogs_admin.py:1230
 #, python-brace-format
 msgid "No se pudo abrir la carpeta: {0}"
@@ -3163,7 +3165,8 @@ msgstr ""
 msgid "Contenido de la sección"
 msgstr "Section content"
 
-#: app/ui/preferences_dialog.py:49
+#: app/ui/preferences_dialog.py:49 app/ui/telegram_conv_mensajes.py:102
+#: app/ui/telegram_temas_dialog.py:166
 msgid "General"
 msgstr "General"
 
@@ -4968,7 +4971,7 @@ msgstr "Delete the selected fragment from the list."
 
 #: app/ui/snippets.py:121 app/ui/telegram_bot_dialogs.py:75
 #: app/ui/telegram_bot_dialogs.py:288 app/ui/telegram_bot_dialogs.py:380
-#: app/ui/telegram_busqueda.py:177 app/ui/telegram_conversation.py:381
+#: app/ui/telegram_busqueda.py:177 app/ui/telegram_conversation.py:404
 #: app/ui/telegram_mensaje_dialog.py:62 app/ui/tts_dialog.py:109
 #: app/ui/update_dialog.py:275
 msgid "&Cerrar"
@@ -5185,7 +5188,7 @@ msgstr "Could not share contact: {0}"
 msgid "Respuesta del bot"
 msgstr "Bot response"
 
-#: app/ui/telegram_bot_dialogs.py:180 app/ui/telegram_conv_mensajes.py:1515
+#: app/ui/telegram_bot_dialogs.py:180 app/ui/telegram_conv_mensajes.py:1526
 #: app/ui/telegram_dialogs_admin.py:305 app/ui/telegram_dialogs_perfil.py:1393
 msgid "Hecho."
 msgstr "Done."
@@ -5293,7 +5296,7 @@ msgstr "Results (Enter to send):"
 msgid "Lista de resultados inline"
 msgstr "Inline results list"
 
-#: app/ui/telegram_bot_dialogs.py:284 app/ui/telegram_conversation.py:297
+#: app/ui/telegram_bot_dialogs.py:284 app/ui/telegram_conversation.py:311
 #: app/ui/telegram_envio.py:82
 msgid "&Enviar"
 msgstr "Send"
@@ -5306,7 +5309,7 @@ msgstr "Send the selected result"
 msgid "Escribe el nombre del bot."
 msgstr "Write the name of the bot."
 
-#: app/ui/telegram_bot_dialogs.py:305 app/ui/telegram_conv_mensajes.py:1375
+#: app/ui/telegram_bot_dialogs.py:305 app/ui/telegram_conv_mensajes.py:1386
 #, python-brace-format
 msgid "No se pudo consultar: {0}"
 msgstr "Could not query: {0}"
@@ -5425,7 +5428,7 @@ msgstr "Search in: {0}"
 msgid "Buscar en: {0} (última búsqueda)"
 msgstr "Search in: {0} (last search)"
 
-#: app/ui/telegram_busqueda.py:119 app/ui/telegram_conversation.py:344
+#: app/ui/telegram_busqueda.py:119 app/ui/telegram_conversation.py:367
 msgid "Buscar en la conversación"
 msgstr "Search the conversation"
 
@@ -5564,8 +5567,8 @@ msgstr "The message could not be located by its date."
 msgid "Trayendo el mensaje a la conversación…"
 msgstr "Bringing the message to the conversation…"
 
-#: app/ui/telegram_busqueda.py:333 app/ui/telegram_conv_acciones.py:644
-#: app/ui/telegram_conv_acciones.py:682 app/ui/telegram_conv_mensajes.py:1551
+#: app/ui/telegram_busqueda.py:333 app/ui/telegram_conv_acciones.py:674
+#: app/ui/telegram_conv_acciones.py:712 app/ui/telegram_conv_mensajes.py:1562
 #: app/ui/telegram_dialogs_perfil.py:986
 #, python-brace-format
 msgid "No se pudo: {0}"
@@ -5876,108 +5879,108 @@ msgstr "This message does not have a downloadable file."
 msgid "Enviando {0} archivo(s)..."
 msgstr "Sending {0} file(s)..."
 
-#: app/ui/telegram_conv_acciones.py:107 app/ui/telegram_conv_extras.py:587
+#: app/ui/telegram_conv_acciones.py:108 app/ui/telegram_conv_extras.py:588
 #, python-brace-format
 msgid "Error al enviar: {0}"
 msgstr "Error sending: {0}"
 
-#: app/ui/telegram_conv_acciones.py:115
+#: app/ui/telegram_conv_acciones.py:116
 #, python-brace-format
 msgid "{0} archivo(s) enviado(s)."
 msgstr "{0} submitted file(s)."
 
-#: app/ui/telegram_conv_acciones.py:122
+#: app/ui/telegram_conv_acciones.py:123
 #, python-brace-format
 msgid "⬆ Subiendo {0} — 0 %"
 msgstr "⬆ Uploading {0} — 0%"
 
-#: app/ui/telegram_conv_acciones.py:123 app/ui/telegram_conv_mensajes.py:64
+#: app/ui/telegram_conv_acciones.py:124 app/ui/telegram_conv_mensajes.py:65
 #: app/ui/telegram_mensaje_dialog.py:155
 msgid "Tú"
 msgstr "you"
 
-#: app/ui/telegram_conv_acciones.py:125
+#: app/ui/telegram_conv_acciones.py:126
 #, python-brace-format
 msgid "Subiendo {0}, 0 por ciento"
 msgstr "{0} rising, 0 percent"
 
-#: app/ui/telegram_conv_acciones.py:139
+#: app/ui/telegram_conv_acciones.py:140
 #, python-brace-format
 msgid "⬆ Subiendo {0} — {1} %"
 msgstr "⬆ Uploading {0} — {1} %"
 
-#: app/ui/telegram_conv_acciones.py:140
+#: app/ui/telegram_conv_acciones.py:141
 #, python-brace-format
 msgid "Subiendo {0}, {1} por ciento"
 msgstr "Rising {0}, {1} percent"
 
-#: app/ui/telegram_conv_acciones.py:144 app/ui/telegram_dialogs_admin.py:1155
+#: app/ui/telegram_conv_acciones.py:145 app/ui/telegram_dialogs_admin.py:1155
 #, python-brace-format
 msgid "{0}, {1} por ciento"
 msgstr "{0}, {1} percent"
 
-#: app/ui/telegram_conv_acciones.py:150 app/ui/telegram_conversation.py:24
+#: app/ui/telegram_conv_acciones.py:151 app/ui/telegram_conversation.py:24
 #, python-brace-format
 msgid "Conversación: {0}"
 msgstr "Conversation: {0}"
 
-#: app/ui/telegram_conv_acciones.py:192
+#: app/ui/telegram_conv_acciones.py:197
 #, python-brace-format
 msgid "está {0}"
 msgstr "is {0}"
 
-#: app/ui/telegram_conv_acciones.py:253
+#: app/ui/telegram_conv_acciones.py:258
 msgid "Tienes un borrador guardado en este chat."
 msgstr "You have a draft saved in this chat."
 
-#: app/ui/telegram_conv_acciones.py:288
+#: app/ui/telegram_conv_acciones.py:293
 msgid "Exportar conversación como"
 msgstr "Export conversation as"
 
-#: app/ui/telegram_conv_acciones.py:302
+#: app/ui/telegram_conv_acciones.py:307
 #, python-brace-format
 msgid "Error al exportar: {0}"
 msgstr "Export error: {0}"
 
-#: app/ui/telegram_conv_acciones.py:304
+#: app/ui/telegram_conv_acciones.py:309
 msgid "Conversación exportada."
 msgstr "Exported conversation."
 
-#: app/ui/telegram_conv_acciones.py:309
+#: app/ui/telegram_conv_acciones.py:314
 msgid "Seleccionar fotos/vídeos para el álbum"
 msgstr "Select photos/videos for album"
 
-#: app/ui/telegram_conv_acciones.py:311
+#: app/ui/telegram_conv_acciones.py:316
 msgid "Imágenes y vídeos"
 msgstr "Images and videos"
 
-#: app/ui/telegram_conv_acciones.py:316
+#: app/ui/telegram_conv_acciones.py:321
 msgid "Seleccione al menos dos archivos para un álbum."
 msgstr "Select at least two files for an album."
 
-#: app/ui/telegram_conv_acciones.py:318
+#: app/ui/telegram_conv_acciones.py:323
 msgid "Enviando álbum..."
 msgstr "Sending album..."
 
-#: app/ui/telegram_conv_acciones.py:323
+#: app/ui/telegram_conv_acciones.py:329
 #, python-brace-format
 msgid "Error al enviar el álbum: {0}"
 msgstr "Error sending album: {0}"
 
-#: app/ui/telegram_conv_acciones.py:327
+#: app/ui/telegram_conv_acciones.py:333
 msgid "Álbum enviado."
 msgstr "Album sent."
 
-#: app/ui/telegram_conv_acciones.py:337
+#: app/ui/telegram_conv_acciones.py:343
 #, python-brace-format
 msgid "No se pudo iniciar la grabación: {0}"
 msgstr "Failed to start recording: {0}"
 
-#: app/ui/telegram_conv_acciones.py:340
+#: app/ui/telegram_conv_acciones.py:346
 msgid "&Detener y enviar nota de voz"
 msgstr "Stop and send voice memo"
 
-#: app/ui/telegram_conv_acciones.py:343
+#: app/ui/telegram_conv_acciones.py:349
 msgid ""
 "Grabando nota de voz. Pulse de nuevo para detener y enviar, o Cancelar "
 "grabación para descartarla."
@@ -5985,253 +5988,228 @@ msgstr ""
 "Recording voice note. Press again to stop and send, or Cancel recording to "
 "discard it."
 
-#: app/ui/telegram_conv_acciones.py:345
+#: app/ui/telegram_conv_acciones.py:351
 msgid "Iniciando grabación..."
 msgstr "Starting recording..."
 
-#: app/ui/telegram_conv_acciones.py:356
+#: app/ui/telegram_conv_acciones.py:363
 #, python-brace-format
 msgid "Error al enviar la nota de voz: {0}"
 msgstr "Error sending voice memo: {0}"
 
-#: app/ui/telegram_conv_acciones.py:359
+#: app/ui/telegram_conv_acciones.py:366
 msgid "Nota de voz enviada."
 msgstr "Voice note sent."
 
-#: app/ui/telegram_conv_acciones.py:360
+#: app/ui/telegram_conv_acciones.py:367
 msgid "Deteniendo y enviando..."
 msgstr "Stopping and sending..."
 
-#: app/ui/telegram_conv_acciones.py:352 app/ui/telegram_conv_acciones.py:368
-#: app/ui/telegram_conversation.py:321
+#: app/ui/telegram_conv_acciones.py:359 app/ui/telegram_conv_acciones.py:375
+#: app/ui/telegram_conversation.py:335
 msgid "&Grabar nota de voz"
 msgstr "Record voice memo"
 
-#: app/ui/telegram_conv_acciones.py:375
+#: app/ui/telegram_conv_acciones.py:382
 msgid "Grabación cancelada."
 msgstr "Recording cancelled."
 
-#: app/ui/telegram_conv_acciones.py:376
+#: app/ui/telegram_conv_acciones.py:383
 msgid "Cancelando grabación..."
 msgstr "Canceling recording..."
 
-#: app/ui/telegram_conv_acciones.py:432
+#: app/ui/telegram_conv_acciones.py:439
 msgid "Este chat es de solo lectura."
 msgstr "This chat is read-only."
 
-#: app/ui/telegram_conv_acciones.py:480
+#: app/ui/telegram_conv_acciones.py:487
 msgid "No se pudo situar el mensaje en la conversación."
 msgstr "The message could not be placed in the conversation."
 
-#: app/ui/telegram_conv_acciones.py:494
+#: app/ui/telegram_conv_acciones.py:501
 msgid "Descargando todo el historial..."
 msgstr "Downloading all history..."
 
-#: app/ui/telegram_conv_acciones.py:494
+#: app/ui/telegram_conv_acciones.py:501
 msgid "Descargando mensajes..."
 msgstr "Downloading messages..."
 
-#: app/ui/telegram_conv_acciones.py:508
+#: app/ui/telegram_conv_acciones.py:515
 #, python-brace-format
 msgid "Error al cargar mensajes: {0}"
 msgstr "Error loading messages: {0}"
 
-#: app/ui/telegram_conv_acciones.py:512
+#: app/ui/telegram_conv_acciones.py:519
 #, python-brace-format
 msgid "{0} mensajes del historial cargados."
 msgstr "{0} history messages loaded."
 
-#: app/ui/telegram_conv_acciones.py:513
+#: app/ui/telegram_conv_acciones.py:520
 msgid "Mensajes actualizados."
 msgstr "Updated messages."
 
-#: app/ui/telegram_conv_acciones.py:521
+#: app/ui/telegram_conv_acciones.py:528
 msgid "Crear encuesta..."
 msgstr "Create survey..."
 
-#: app/ui/telegram_conv_acciones.py:522
+#: app/ui/telegram_conv_acciones.py:529
 msgid "Enviar lista de tareas..."
 msgstr "Send task list..."
 
-#: app/ui/telegram_conv_acciones.py:523
+#: app/ui/telegram_conv_acciones.py:530
 msgid "Enviar ubicación..."
 msgstr "Send location..."
 
-#: app/ui/telegram_conv_acciones.py:524
+#: app/ui/telegram_conv_acciones.py:531
 msgid "Enviar contacto..."
 msgstr "Send contact..."
 
-#: app/ui/telegram_conv_acciones.py:525
+#: app/ui/telegram_conv_acciones.py:532
 msgid "Enviar vídeo-nota..."
 msgstr "Send video-note..."
 
-#: app/ui/telegram_conv_acciones.py:526
+#: app/ui/telegram_conv_acciones.py:533
 msgid "Enviar GIF..."
 msgstr "Send GIF..."
 
-#: app/ui/telegram_conv_acciones.py:527
+#: app/ui/telegram_conv_acciones.py:534
 msgid "Enviar dado / emoji animado"
 msgstr "Send dice/animated emoji"
 
-#: app/ui/telegram_conv_acciones.py:529
+#: app/ui/telegram_conv_acciones.py:536
 msgid "Programar mensaje..."
 msgstr "Schedule message..."
 
-#: app/ui/telegram_conv_acciones.py:530
+#: app/ui/telegram_conv_acciones.py:537
 msgid "Ver mensajes programados..."
 msgstr "View scheduled messages..."
 
-#: app/ui/telegram_conv_acciones.py:532
+#: app/ui/telegram_conv_acciones.py:539
 msgid "Multimedia y archivos del chat..."
 msgstr "Multimedia and chat files..."
 
-#: app/ui/telegram_conv_acciones.py:533
+#: app/ui/telegram_conv_acciones.py:540
 msgid "Ir a una fecha..."
 msgstr "Go to a date..."
 
-#: app/ui/telegram_conv_acciones.py:534
+#: app/ui/telegram_conv_acciones.py:541
 msgid "Traer más mensajes antiguos (100)"
 msgstr "Bring more old messages (100)"
 
-#: app/ui/telegram_conv_acciones.py:535
+#: app/ui/telegram_conv_acciones.py:542
 msgid "Traer TODO el historial de mensajes (puede tardar)..."
 msgstr "Bring ALL message history (may take time)..."
 
-#: app/ui/telegram_conv_acciones.py:536
+#: app/ui/telegram_conv_acciones.py:543
 msgid "Descargar todo el contenido del chat..."
 msgstr "Download all chat content..."
 
-#: app/ui/telegram_conv_acciones.py:539
+#: app/ui/telegram_conv_acciones.py:546
 msgid "Enviar sticker..."
 msgstr "Send sticker..."
 
-#: app/ui/telegram_conv_acciones.py:544
+#: app/ui/telegram_conv_acciones.py:551
 msgid "Comandos del bot..."
 msgstr "Button commands..."
 
-#: app/ui/telegram_conv_acciones.py:545
+#: app/ui/telegram_conv_acciones.py:552
 msgid "Iniciar bot (/start)..."
 msgstr "Start bot (/start)..."
 
-#: app/ui/telegram_conv_acciones.py:546
+#: app/ui/telegram_conv_acciones.py:553
 msgid "Consulta inline a un bot..."
 msgstr "Online consultation with a bot..."
 
-#: app/ui/telegram_conv_acciones.py:548
+#: app/ui/telegram_conv_acciones.py:555
 msgid "Bloquear / desbloquear usuario"
 msgstr "Lock/unlock user"
 
-#: app/ui/telegram_conv_acciones.py:549
+#: app/ui/telegram_conv_acciones.py:556
 msgid "Chats en común"
 msgstr "Common chats"
 
-#: app/ui/telegram_conv_acciones.py:551
+#: app/ui/telegram_conv_acciones.py:558
 msgid "Enviar como (elegir perfil/canal)..."
 msgstr "Send as (choose profile/channel)..."
 
-#: app/ui/telegram_conv_acciones.py:553
+#: app/ui/telegram_conv_acciones.py:560
 msgid "Temas del foro (ver por tema)..."
 msgstr "Forum topics (see by topic)..."
 
-#: app/ui/telegram_conv_acciones.py:555
+#: app/ui/telegram_conv_acciones.py:562
 msgid "Potenciar canal (boost)"
 msgstr "Boost channel"
 
-#: app/ui/telegram_conv_acciones.py:556
+#: app/ui/telegram_conv_acciones.py:563
 msgid "Estado de boosts"
 msgstr "Boost status"
 
-#: app/ui/telegram_conv_acciones.py:570 app/ui/telegram_dialogs_admin.py:255
-msgid "Cargando temas..."
-msgstr "Loading topics..."
-
-#: app/ui/telegram_conv_acciones.py:577
+#: app/ui/telegram_temas_dialog.py:143
 #, python-brace-format
 msgid "No se pudieron cargar los temas: {0}"
 msgstr "Themes could not be loaded: {0}"
 
-#: app/ui/telegram_conv_acciones.py:581
-msgid "Este grupo no tiene temas de foro."
-msgstr "This group does not have forum topics."
-
-#: app/ui/telegram_conv_acciones.py:583
-msgid "Todos los temas"
-msgstr "All topics"
-
-#: app/ui/telegram_conv_acciones.py:583
+#: app/ui/telegram_temas_dialog.py:159
 msgid "(sin título)"
 msgstr "(no title)"
 
-#: app/ui/telegram_conv_acciones.py:584
-msgid "Elige un tema para verlo (o Todos):"
-msgstr "Choose a topic to view (or All):"
-
-#: app/ui/telegram_conv_acciones.py:585
+#: app/ui/telegram_conversation.py:360
 msgid "Temas del foro"
 msgstr "Forum topics"
 
-#: app/ui/telegram_conv_acciones.py:590
-msgid "todos los temas"
-msgstr "all topics"
-
-#: app/ui/telegram_conv_acciones.py:591
-#, python-brace-format
-msgid "Mostrando {0}."
-msgstr "Showing {0}."
-
-#: app/ui/telegram_conv_acciones.py:597
+#: app/ui/telegram_conv_acciones.py:627
 msgid "Cargando perfiles disponibles..."
 msgstr "Loading available profiles..."
 
-#: app/ui/telegram_conv_acciones.py:602
+#: app/ui/telegram_conv_acciones.py:632
 #, python-brace-format
 msgid "No se pudo obtener la lista: {0}"
 msgstr "Could not get list: {0}"
 
-#: app/ui/telegram_conv_acciones.py:605
+#: app/ui/telegram_conv_acciones.py:635
 msgid "No hay otros perfiles con los que publicar aquí."
 msgstr "There are no other profiles to post with here."
 
-#: app/ui/telegram_conv_acciones.py:608
+#: app/ui/telegram_conv_acciones.py:638
 msgid "Publicar en este chat como:"
 msgstr "Post to this chat as:"
 
-#: app/ui/telegram_conv_acciones.py:609
+#: app/ui/telegram_conv_acciones.py:639
 msgid "Enviar como"
 msgstr "Send as"
 
-#: app/ui/telegram_conv_acciones.py:616 app/ui/telegram_dialogs_perfil.py:945
+#: app/ui/telegram_conv_acciones.py:646 app/ui/telegram_dialogs_perfil.py:945
 #, python-brace-format
 msgid "No se pudo cambiar: {0}"
 msgstr "Could not change: {0}"
 
-#: app/ui/telegram_conv_acciones.py:618
+#: app/ui/telegram_conv_acciones.py:648
 #, python-brace-format
 msgid "A partir de ahora publicarás como {0}."
 msgstr "From now on you will publish as {0}."
 
-#: app/ui/telegram_conv_acciones.py:636
+#: app/ui/telegram_conv_acciones.py:666
 msgid "Ir a una fecha"
 msgstr "Go to a date"
 
-#: app/ui/telegram_conv_acciones.py:636
+#: app/ui/telegram_conv_acciones.py:666
 msgid "Elige la fecha a la que saltar:"
 msgstr "Choose the date to jump to:"
 
-#: app/ui/telegram_conv_acciones.py:639
+#: app/ui/telegram_conv_acciones.py:669
 msgid "Buscando mensajes de esa fecha..."
 msgstr "Looking for messages from that date..."
 
-#: app/ui/telegram_conv_acciones.py:654
+#: app/ui/telegram_conv_acciones.py:684
 #, python-brace-format
 msgid "{0} mensajes traídos de esa fecha."
 msgstr "{0} messages brought back from that date."
 
-#: app/ui/telegram_conv_acciones.py:662
+#: app/ui/telegram_conv_acciones.py:692
 msgid "Primero abre la conversación para tener alguna referencia."
 msgstr "First open the conversation to have some reference."
 
-#: app/ui/telegram_conv_acciones.py:667
+#: app/ui/telegram_conv_acciones.py:697
 msgid ""
 "Traer TODO el historial de este chat puede tardar y descargar muchos "
 "mensajes. ¿Continuar?"
@@ -6239,29 +6217,29 @@ msgstr ""
 "Bringing ALL the history of this chat may take time and download many "
 "messages. Continue?"
 
-#: app/ui/telegram_conv_acciones.py:668
+#: app/ui/telegram_conv_acciones.py:698
 msgid "Traer todo el historial"
 msgstr "Bring all history"
 
-#: app/ui/telegram_conv_acciones.py:671
+#: app/ui/telegram_conv_acciones.py:701
 msgid "Trayendo mensajes antiguos..."
 msgstr "Bringing old messages..."
 
-#: app/ui/telegram_conv_acciones.py:671
+#: app/ui/telegram_conv_acciones.py:701
 msgid "Trayendo todo el historial..."
 msgstr "Bringing all the history..."
 
-#: app/ui/telegram_conv_acciones.py:694
+#: app/ui/telegram_conv_acciones.py:724
 #, python-brace-format
 msgid "{0} mensajes antiguos traídos."
 msgstr "{0} old messages brought up."
 
-#: app/ui/telegram_conv_acciones.py:705 app/ui/telegram_conv_extras.py:251
+#: app/ui/telegram_conv_acciones.py:735 app/ui/telegram_conv_extras.py:251
 #: app/ui/telegram_conv_extras.py:288 app/ui/telegram_conv_extras.py:474
 #: app/ui/telegram_conv_extras.py:495 app/ui/telegram_conv_extras.py:516
-#: app/ui/telegram_conv_mensajes.py:1399 app/ui/telegram_conv_mensajes.py:1429
-#: app/ui/telegram_conv_mensajes.py:1534 app/ui/telegram_conv_mensajes.py:1564
-#: app/ui/telegram_conv_mensajes.py:1662 app/ui/telegram_dialogs_admin.py:202
+#: app/ui/telegram_conv_mensajes.py:1410 app/ui/telegram_conv_mensajes.py:1440
+#: app/ui/telegram_conv_mensajes.py:1545 app/ui/telegram_conv_mensajes.py:1575
+#: app/ui/telegram_conv_mensajes.py:1673 app/ui/telegram_dialogs_admin.py:202
 #: app/ui/telegram_dialogs_admin.py:222 app/ui/telegram_dialogs_admin.py:231
 #: app/ui/telegram_dialogs_admin.py:305 app/ui/telegram_dialogs_admin.py:317
 #: app/ui/telegram_dialogs_admin.py:374 app/ui/telegram_dialogs_admin.py:443
@@ -6273,7 +6251,8 @@ msgstr "{0} old messages brought up."
 #: app/ui/telegram_dialogs_perfil.py:81 app/ui/telegram_dialogs_perfil.py:226
 #: app/ui/telegram_dialogs_perfil.py:244 app/ui/telegram_dialogs_perfil.py:734
 #: app/ui/telegram_dialogs_perfil.py:866 app/ui/telegram_dialogs_perfil.py:897
-#: app/ui/telegram_dialogs_perfil.py:1332 app/ui/tgdrive_window.py:685
+#: app/ui/telegram_dialogs_perfil.py:1332 app/ui/telegram_temas_dialog.py:282
+#: app/ui/telegram_temas_dialog.py:303 app/ui/tgdrive_window.py:685
 #: app/ui/tgdrive_window.py:878 app/ui/tgdrive_window.py:971
 #, python-brace-format
 msgid "Error: {0}"
@@ -6424,8 +6403,8 @@ msgid "¿Permitir varias respuestas?"
 msgstr "Allow multiple answers?"
 
 #: app/ui/telegram_conv_extras.py:117 app/ui/telegram_conv_extras.py:120
-#: app/ui/telegram_conv_mensajes.py:282 app/ui/telegram_conv_mensajes.py:1462
-#: app/ui/telegram_conv_mensajes.py:1470
+#: app/ui/telegram_conv_mensajes.py:293 app/ui/telegram_conv_mensajes.py:1473
+#: app/ui/telegram_conv_mensajes.py:1481
 msgid "Encuesta"
 msgstr "Survey"
 
@@ -6446,8 +6425,8 @@ msgid "Título de la lista de tareas:"
 msgstr "Task list title:"
 
 #: app/ui/telegram_conv_extras.py:131 app/ui/telegram_conv_extras.py:139
-#: app/ui/telegram_conv_extras.py:149 app/ui/telegram_conv_mensajes.py:284
-#: app/ui/telegram_conv_mensajes.py:1575 app/ui/telegram_conv_mensajes.py:1578
+#: app/ui/telegram_conv_extras.py:149 app/ui/telegram_conv_mensajes.py:295
+#: app/ui/telegram_conv_mensajes.py:1586 app/ui/telegram_conv_mensajes.py:1589
 msgid "Lista de tareas"
 msgstr "Task list"
 
@@ -6840,51 +6819,51 @@ msgstr "Blocked user."
 msgid "Usuario desbloqueado."
 msgstr "User unlocked."
 
-#: app/ui/telegram_conv_extras.py:290 app/ui/telegram_conv_extras.py:593
+#: app/ui/telegram_conv_extras.py:290 app/ui/telegram_conv_extras.py:594
 #: app/ui/telegram_dialogs_admin.py:222 app/ui/telegram_dialogs_admin.py:800
 msgid "Mensaje enviado."
 msgstr "Message sent."
 
-#: app/ui/telegram_conv_extras.py:599
+#: app/ui/telegram_conv_extras.py:600
 msgid "Enviando mensaje..."
 msgstr "Sending message..."
 
-#: app/ui/telegram_conv_mensajes.py:64 app/ui/telegram_mensaje_dialog.py:153
+#: app/ui/telegram_conv_mensajes.py:65 app/ui/telegram_mensaje_dialog.py:153
 msgid "Desconocido"
 msgstr "Unknown"
 
-#: app/ui/telegram_conv_mensajes.py:71 app/ui/telegram_conversation.py:199
+#: app/ui/telegram_conv_mensajes.py:72 app/ui/telegram_conversation.py:213
 msgid "(Espacio para reproducir)"
 msgstr "(Space to reproduce)"
 
-#: app/ui/telegram_conv_mensajes.py:84
+#: app/ui/telegram_conv_mensajes.py:85
 msgid "(con botones)"
 msgstr "(with buttons)"
 
-#: app/ui/telegram_conv_mensajes.py:86
+#: app/ui/telegram_conv_mensajes.py:87
 #, python-brace-format
 msgid "[reacciones: {0}]"
 msgstr "[reactions: {0}]"
 
-#: app/ui/telegram_conv_mensajes.py:101 app/ui/telegram_mensaje_dialog.py:165
+#: app/ui/telegram_conv_mensajes.py:112 app/ui/telegram_mensaje_dialog.py:165
 msgid "Editado"
 msgstr "Edited"
 
-#: app/ui/telegram_conv_mensajes.py:103
+#: app/ui/telegram_conv_mensajes.py:114
 #, python-brace-format
 msgid "Reenviado de {0}"
 msgstr "Reposted from {0}"
 
-#: app/ui/telegram_conv_mensajes.py:104
+#: app/ui/telegram_conv_mensajes.py:115
 #, python-brace-format
 msgid "{0} vistas"
 msgstr "{0} views"
 
-#: app/ui/telegram_conv_mensajes.py:106
+#: app/ui/telegram_conv_mensajes.py:117
 msgid "Con botones"
 msgstr "With buttons"
 
-#: app/ui/telegram_conv_mensajes.py:221
+#: app/ui/telegram_conv_mensajes.py:232
 msgid ""
 "Escribe arroba y parte del nombre, y pulsa Control+Espacio para elegir a "
 "quién mencionar."
@@ -6892,367 +6871,367 @@ msgstr ""
 "Type at and part of the name, and press Control+Space to choose who to "
 "mention."
 
-#: app/ui/telegram_conv_mensajes.py:227
+#: app/ui/telegram_conv_mensajes.py:238
 msgid "Cargando miembros…"
 msgstr "Loading members…"
 
-#: app/ui/telegram_conv_mensajes.py:234
+#: app/ui/telegram_conv_mensajes.py:245
 #, python-brace-format
 msgid "No se pudieron cargar los miembros: {0}"
 msgstr "Members could not be loaded: {0}"
 
-#: app/ui/telegram_conv_mensajes.py:248
+#: app/ui/telegram_conv_mensajes.py:259
 #, python-brace-format
 msgid "{0} (@{1})"
 msgstr "{0} (@{1})"
 
-#: app/ui/telegram_conv_mensajes.py:251
+#: app/ui/telegram_conv_mensajes.py:262
 msgid "Ningún miembro coincide con eso."
 msgstr "No member agrees with that."
 
-#: app/ui/telegram_conv_mensajes.py:253
+#: app/ui/telegram_conv_mensajes.py:264
 msgid "Elige a quién mencionar:"
 msgstr "Choose who to mention:"
 
-#: app/ui/telegram_conv_mensajes.py:253
+#: app/ui/telegram_conv_mensajes.py:264
 msgid "Mencionar"
 msgstr "Mention"
 
-#: app/ui/telegram_conv_mensajes.py:278 app/ui/telegram_envio.py:32
+#: app/ui/telegram_conv_mensajes.py:289 app/ui/telegram_envio.py:32
 #: app/ui/telegram_mensaje_dialog.py:228
 msgid "Nota de voz"
 msgstr "voice memo"
 
-#: app/ui/telegram_conv_mensajes.py:278 app/ui/telegram_envio.py:33
+#: app/ui/telegram_conv_mensajes.py:289 app/ui/telegram_envio.py:33
 #: app/ui/telegram_mensaje_dialog.py:228
 msgid "Audio"
 msgstr "Audio"
 
-#: app/ui/telegram_conv_mensajes.py:278 app/ui/telegram_envio.py:32
+#: app/ui/telegram_conv_mensajes.py:289 app/ui/telegram_envio.py:32
 #: app/ui/telegram_mensaje_dialog.py:228
 msgid "Vídeo"
 msgstr "Video"
 
-#: app/ui/telegram_conv_mensajes.py:279 app/ui/telegram_mensaje_dialog.py:229
+#: app/ui/telegram_conv_mensajes.py:290 app/ui/telegram_mensaje_dialog.py:229
 msgid "Videomensaje"
 msgstr "Video message"
 
-#: app/ui/telegram_conv_mensajes.py:279 app/ui/telegram_envio.py:32
+#: app/ui/telegram_conv_mensajes.py:290 app/ui/telegram_envio.py:32
 #: app/ui/telegram_mensaje_dialog.py:229
 msgid "Foto"
 msgstr "Photo"
 
-#: app/ui/telegram_conv_mensajes.py:279 app/ui/telegram_envio.py:33
+#: app/ui/telegram_conv_mensajes.py:290 app/ui/telegram_envio.py:33
 #: app/ui/telegram_envio.py:34 app/ui/telegram_mensaje_dialog.py:229
 msgid "Documento"
 msgstr "Document"
 
-#: app/ui/telegram_conv_mensajes.py:280 app/ui/telegram_mensaje_dialog.py:230
+#: app/ui/telegram_conv_mensajes.py:291 app/ui/telegram_mensaje_dialog.py:230
 msgid "Sticker"
 msgstr "Sticker"
 
-#: app/ui/telegram_conv_mensajes.py:280 app/ui/telegram_dialogs_perfil.py:1416
+#: app/ui/telegram_conv_mensajes.py:291 app/ui/telegram_dialogs_perfil.py:1416
 #: app/ui/telegram_mensaje_dialog.py:230
 msgid "GIF"
 msgstr "GIF"
 
-#: app/ui/telegram_conv_mensajes.py:282 app/ui/telegram_dialogs_admin.py:586
+#: app/ui/telegram_conv_mensajes.py:293 app/ui/telegram_dialogs_admin.py:586
 msgid "Enlace"
 msgstr "Link"
 
-#: app/ui/telegram_conv_mensajes.py:283
+#: app/ui/telegram_conv_mensajes.py:294
 msgid "Ubicación"
 msgstr "Location"
 
-#: app/ui/telegram_conv_mensajes.py:283
+#: app/ui/telegram_conv_mensajes.py:294
 msgid "Lugar"
 msgstr "Place"
 
-#: app/ui/telegram_conv_mensajes.py:283
+#: app/ui/telegram_conv_mensajes.py:294
 msgid "Emoji animado"
 msgstr "animated emoji"
 
-#: app/ui/telegram_conv_mensajes.py:284
+#: app/ui/telegram_conv_mensajes.py:295
 msgid "Juego"
 msgstr "Game"
 
-#: app/ui/telegram_conv_mensajes.py:284
+#: app/ui/telegram_conv_mensajes.py:295
 msgid "Historia"
 msgstr "History"
 
-#: app/ui/telegram_conv_mensajes.py:363 app/ui/telegram_conversation.py:143
+#: app/ui/telegram_conv_mensajes.py:374 app/ui/telegram_conversation.py:157
 msgid "(nuevo) "
 msgstr "(new)"
 
-#: app/ui/telegram_conv_mensajes.py:382
+#: app/ui/telegram_conv_mensajes.py:393
 #, python-brace-format
 msgid "{0} mensajes sin leer. Te dejo en el primero."
 msgstr "{0} unread messages. I'll leave you at the first."
 
-#: app/ui/telegram_conv_mensajes.py:389
+#: app/ui/telegram_conv_mensajes.py:400
 msgid "--- Mensajes no leídos ---"
 msgstr "--- Unread messages ---"
 
-#: app/ui/telegram_conv_mensajes.py:392
+#: app/ui/telegram_conv_mensajes.py:403
 msgid "Mensajes no leídos"
 msgstr "Unread messages"
 
-#: app/ui/telegram_conv_mensajes.py:437
+#: app/ui/telegram_conv_mensajes.py:448
 #, python-brace-format
 msgid "Cargar mensajes an&teriores ({0} más)"
 msgstr "Load previous messages ({0} more)"
 
-#: app/ui/telegram_conv_mensajes.py:464
+#: app/ui/telegram_conv_mensajes.py:475
 msgid "Cargados mensajes anteriores."
 msgstr "Previous messages uploaded."
 
-#: app/ui/telegram_conv_mensajes.py:504
+#: app/ui/telegram_conv_mensajes.py:515
 msgid "Este mensaje no contiene enlaces."
 msgstr "This message does not contain links."
 
-#: app/ui/telegram_conv_mensajes.py:508 app/ui/telegram_conv_mensajes.py:515
+#: app/ui/telegram_conv_mensajes.py:519 app/ui/telegram_conv_mensajes.py:526
 #: app/ui/telegram_dialogs_admin.py:1281
 #, python-brace-format
 msgid "Abriendo enlace: {0}"
 msgstr "Opening link: {0}"
 
-#: app/ui/telegram_conv_mensajes.py:510
+#: app/ui/telegram_conv_mensajes.py:521
 msgid "Este mensaje tiene varios enlaces. Elige cuál abrir:"
 msgstr "This message has several links. Choose which one to open:"
 
-#: app/ui/telegram_conv_mensajes.py:511 app/ui/telegram_dialogs_admin.py:1167
+#: app/ui/telegram_conv_mensajes.py:522 app/ui/telegram_dialogs_admin.py:1167
 msgid "Abrir enlace"
 msgstr "Open link"
 
-#: app/ui/telegram_conv_mensajes.py:694
+#: app/ui/telegram_conv_mensajes.py:705
 msgid "Este mensaje no contiene una imagen."
 msgstr "This message does not contain an image."
 
-#: app/ui/telegram_conv_mensajes.py:703
+#: app/ui/telegram_conv_mensajes.py:714
 msgid "Este mensaje no contiene texto para traducir."
 msgstr "This message does not contain text to translate."
 
-#: app/ui/telegram_conv_mensajes.py:712
+#: app/ui/telegram_conv_mensajes.py:723
 msgid "Este mensaje no contiene texto que copiar."
 msgstr "This message does not contain text to copy."
 
-#: app/ui/telegram_conv_mensajes.py:721
+#: app/ui/telegram_conv_mensajes.py:732
 msgid "Este mensaje no contiene multimedia."
 msgstr "This message does not contain multimedia."
 
-#: app/ui/telegram_conv_mensajes.py:725 app/ui/telegram_dialogs_admin.py:130
+#: app/ui/telegram_conv_mensajes.py:736 app/ui/telegram_dialogs_admin.py:130
 #: app/ui/tgdrive_dialogs.py:134
 #, python-brace-format
 msgid "Descripción: {0}"
 msgstr "Description: {0}"
 
-#: app/ui/telegram_conv_mensajes.py:726
+#: app/ui/telegram_conv_mensajes.py:737
 msgid "Descripción de la multimedia"
 msgstr "Description of the multimedia"
 
-#: app/ui/telegram_conv_mensajes.py:728
+#: app/ui/telegram_conv_mensajes.py:739
 msgid "Esta multimedia no tiene descripción."
 msgstr "This multimedia has no description."
 
-#: app/ui/telegram_conv_mensajes.py:752
+#: app/ui/telegram_conv_mensajes.py:763
 msgid "Cargando audio..."
 msgstr "Loading audio..."
 
-#: app/ui/telegram_conv_mensajes.py:767 app/ui/telegram_dialogs_perfil.py:1559
+#: app/ui/telegram_conv_mensajes.py:778 app/ui/telegram_dialogs_perfil.py:1559
 msgid "No se pudo reproducir el audio."
 msgstr "Could not play audio."
 
-#: app/ui/telegram_conv_mensajes.py:775
+#: app/ui/telegram_conv_mensajes.py:786
 #, python-brace-format
 msgid "Siguiente nota de voz de {0}."
 msgstr "Next voice note from {0}."
 
-#: app/ui/telegram_conv_mensajes.py:776
+#: app/ui/telegram_conv_mensajes.py:787
 msgid "Siguiente nota de voz."
 msgstr "Next voice note."
 
-#: app/ui/telegram_conv_mensajes.py:778
+#: app/ui/telegram_conv_mensajes.py:789
 msgid "Reproduciendo. Pulse Espacio para pausar."
 msgstr "Playing. Press Space to pause."
 
-#: app/ui/telegram_conv_mensajes.py:890
+#: app/ui/telegram_conv_mensajes.py:901
 msgid "No hay mensajes en este chat."
 msgstr "There are no messages in this chat."
 
-#: app/ui/telegram_conv_mensajes.py:914
+#: app/ui/telegram_conv_mensajes.py:925
 msgid "Marca de mensajes no leídos."
 msgstr "Mark unread messages."
 
-#: app/ui/telegram_conv_mensajes.py:918 app/ui/telegram_mensaje_dialog.py:420
+#: app/ui/telegram_conv_mensajes.py:929 app/ui/telegram_mensaje_dialog.py:420
 msgid "Ver mensaje..."
 msgstr "See message..."
 
-#: app/ui/telegram_conv_mensajes.py:922
+#: app/ui/telegram_conv_mensajes.py:933
 msgid "Botones del mensaje..."
 msgstr "Message buttons..."
 
-#: app/ui/telegram_conv_mensajes.py:928
+#: app/ui/telegram_conv_mensajes.py:939
 msgid "Abrir enlace..."
 msgstr "Open link..."
 
-#: app/ui/telegram_conv_mensajes.py:928
+#: app/ui/telegram_conv_mensajes.py:939
 #, python-brace-format
 msgid "Abrir enlaces ({0})..."
 msgstr "Open links ({0})..."
 
-#: app/ui/telegram_conv_mensajes.py:941
+#: app/ui/telegram_conv_mensajes.py:952
 msgid "Responder en privado..."
 msgstr "Reply privately..."
 
-#: app/ui/telegram_conv_mensajes.py:952
+#: app/ui/telegram_conv_mensajes.py:963
 msgid "Editar pie (descripción)..."
 msgstr "Edit footer (description)..."
 
-#: app/ui/telegram_conv_mensajes.py:954
+#: app/ui/telegram_conv_mensajes.py:965
 msgid "Reemplazar archivo..."
 msgstr "Replace file..."
 
-#: app/ui/telegram_conv_mensajes.py:960 app/ui/telegram_dialogs_admin.py:266
+#: app/ui/telegram_conv_mensajes.py:971 app/ui/telegram_dialogs_admin.py:266
 #: app/ui/telegram_dialogs_admin.py:585
 msgid "Borrar"
 msgstr "Delete"
 
-#: app/ui/telegram_conv_mensajes.py:965
+#: app/ui/telegram_conv_mensajes.py:976
 msgid "Reaccionar..."
 msgstr "React..."
 
-#: app/ui/telegram_conv_mensajes.py:970
+#: app/ui/telegram_conv_mensajes.py:981
 msgid "Ver quién reaccionó..."
 msgstr "See who reacted..."
 
-#: app/ui/telegram_conv_mensajes.py:975
+#: app/ui/telegram_conv_mensajes.py:986
 msgid "Quitar todas las reacciones (admin)"
 msgstr "Remove all reactions (admin)"
 
-#: app/ui/telegram_conv_mensajes.py:980
+#: app/ui/telegram_conv_mensajes.py:991
 msgid "Fijar mensaje"
 msgstr "Pin message"
 
-#: app/ui/telegram_conv_mensajes.py:982
+#: app/ui/telegram_conv_mensajes.py:993
 msgid "Desfijar mensaje"
 msgstr "Unpin message"
 
-#: app/ui/telegram_conv_mensajes.py:986
+#: app/ui/telegram_conv_mensajes.py:997
 msgid "Copiar texto del mensaje"
 msgstr "Copy message text"
 
-#: app/ui/telegram_conv_mensajes.py:995
+#: app/ui/telegram_conv_mensajes.py:1006
 #, python-brace-format
 msgid "Compartir los {0} mensajes marcados... (Ctrl+Mayús+C)"
 msgstr "Share {0} marked messages... (Ctrl+Shift+C)"
 
-#: app/ui/telegram_conv_mensajes.py:997
+#: app/ui/telegram_conv_mensajes.py:1008
 msgid "Compartir el mensaje marcado... (Ctrl+Mayús+C)"
 msgstr "Share the flagged message... (Ctrl+Shift+C)"
 
-#: app/ui/telegram_conv_mensajes.py:999
+#: app/ui/telegram_conv_mensajes.py:1010
 msgid "Compartir... (Ctrl+Mayús+C)"
 msgstr "Share... (Ctrl+Shift+C)"
 
-#: app/ui/telegram_conv_mensajes.py:1004
+#: app/ui/telegram_conv_mensajes.py:1015
 msgid "Desmarcar este mensaje"
 msgstr "Unmark this message"
 
-#: app/ui/telegram_conv_mensajes.py:1005
+#: app/ui/telegram_conv_mensajes.py:1016
 msgid "Marcar para compartir"
 msgstr "Mark to share"
 
-#: app/ui/telegram_conv_mensajes.py:1008
+#: app/ui/telegram_conv_mensajes.py:1019
 #, python-brace-format
 msgid "Desmarcar todos ({0})"
 msgstr "Uncheck all ({0})"
 
-#: app/ui/telegram_conv_mensajes.py:1011
+#: app/ui/telegram_conv_mensajes.py:1022
 msgid "Reenviar a Mensajes guardados"
 msgstr "Forward to Saved Messages"
 
-#: app/ui/telegram_conv_mensajes.py:1016
+#: app/ui/telegram_conv_mensajes.py:1027
 msgid "Votar / ver encuesta..."
 msgstr "Vote / view poll..."
 
-#: app/ui/telegram_conv_mensajes.py:1019
+#: app/ui/telegram_conv_mensajes.py:1030
 msgid "Cerrar encuesta"
 msgstr "Close survey"
 
-#: app/ui/telegram_conv_mensajes.py:1024
+#: app/ui/telegram_conv_mensajes.py:1035
 msgid "Lista de tareas (marcar/añadir)..."
 msgstr "Task list (check/add)..."
 
-#: app/ui/telegram_conv_mensajes.py:1028
+#: app/ui/telegram_conv_mensajes.py:1039
 msgid "Guardar en Mis GIF"
 msgstr "Save to My GIFs"
 
-#: app/ui/telegram_conv_mensajes.py:1030
+#: app/ui/telegram_conv_mensajes.py:1041
 msgid "Quitar de Mis GIF"
 msgstr "Remove from My GIFs"
 
-#: app/ui/telegram_conv_mensajes.py:1034
+#: app/ui/telegram_conv_mensajes.py:1045
 msgid "Ver comentarios..."
 msgstr "See comments..."
 
-#: app/ui/telegram_conv_mensajes.py:1038
+#: app/ui/telegram_conv_mensajes.py:1049
 msgid "Traducir (Telegram)"
 msgstr "Translate (Telegram)"
 
-#: app/ui/telegram_conv_mensajes.py:1040
+#: app/ui/telegram_conv_mensajes.py:1051
 msgid "Traducir con la app"
 msgstr "Translate with the app"
 
-#: app/ui/telegram_conv_mensajes.py:1042
+#: app/ui/telegram_conv_mensajes.py:1053
 msgid "Resumir con IA"
 msgstr "Summarize with AI"
 
-#: app/ui/telegram_conv_mensajes.py:1044
+#: app/ui/telegram_conv_mensajes.py:1055
 msgid "Leer en voz alta (TTS)"
 msgstr "Read aloud (TTS)"
 
-#: app/ui/telegram_conv_mensajes.py:1048
+#: app/ui/telegram_conv_mensajes.py:1059
 msgid "Describir imagen con IA"
 msgstr "Describe image with AI"
 
-#: app/ui/telegram_conv_mensajes.py:1060
+#: app/ui/telegram_conv_mensajes.py:1071
 msgid "Reproducir"
 msgstr "Play"
 
-#: app/ui/telegram_conv_mensajes.py:1062 app/ui/telegram_dialogs_admin.py:1177
+#: app/ui/telegram_conv_mensajes.py:1073 app/ui/telegram_dialogs_admin.py:1177
 msgid "Abrir archivo"
 msgstr "Open file"
 
-#: app/ui/telegram_conv_mensajes.py:1064 app/ui/telegram_dialogs_admin.py:1179
+#: app/ui/telegram_conv_mensajes.py:1075 app/ui/telegram_dialogs_admin.py:1179
 msgid "Abrir carpeta del archivo"
 msgstr "Open file folder"
 
-#: app/ui/telegram_conv_mensajes.py:1066 app/ui/telegram_dialogs_admin.py:1181
+#: app/ui/telegram_conv_mensajes.py:1077 app/ui/telegram_dialogs_admin.py:1181
 msgid "Volver a descargar"
 msgstr "Redownload"
 
-#: app/ui/telegram_conv_mensajes.py:1068 app/ui/telegram_dialogs_admin.py:1183
+#: app/ui/telegram_conv_mensajes.py:1079 app/ui/telegram_dialogs_admin.py:1183
 msgid "Borrar descarga local"
 msgstr "Delete local download"
 
-#: app/ui/telegram_conv_mensajes.py:1071
+#: app/ui/telegram_conv_mensajes.py:1082
 msgid "Descargar archivo"
 msgstr "Download file"
 
-#: app/ui/telegram_conv_mensajes.py:1073 app/ui/telegram_dialogs_admin.py:1190
+#: app/ui/telegram_conv_mensajes.py:1084 app/ui/telegram_dialogs_admin.py:1190
 msgid "Descargar y reproducir"
 msgstr "Download and play"
 
-#: app/ui/telegram_conv_mensajes.py:1077
+#: app/ui/telegram_conv_mensajes.py:1088
 msgid "Reproducir en streaming (sin descargar)"
 msgstr "Stream (without downloading)"
 
-#: app/ui/telegram_conv_mensajes.py:1153 app/ui/telegram_dialogs_admin.py:1202
+#: app/ui/telegram_conv_mensajes.py:1164 app/ui/telegram_dialogs_admin.py:1202
 #: app/ui/telegram_dialogs_admin.py:1222
 msgid "El archivo ya no está descargado."
 msgstr "The file is no longer downloaded."
 
-#: app/ui/telegram_conv_mensajes.py:1159
+#: app/ui/telegram_conv_mensajes.py:1170
 #, python-brace-format
 msgid ""
 "Por seguridad, «{0}» no se abre desde la aplicación (es un archivo "
@@ -7262,354 +7241,354 @@ msgstr ""
 "executable or script file). Your folder will open so you can decide what to "
 "do."
 
-#: app/ui/telegram_conv_mensajes.py:1166 app/ui/telegram_dialogs_admin.py:1214
+#: app/ui/telegram_conv_mensajes.py:1177 app/ui/telegram_dialogs_admin.py:1214
 msgid "Abriendo archivo."
 msgstr "Opening file."
 
-#: app/ui/telegram_conv_mensajes.py:1168 app/ui/telegram_dialogs_admin.py:1216
+#: app/ui/telegram_conv_mensajes.py:1179 app/ui/telegram_dialogs_admin.py:1216
 #, python-brace-format
 msgid "No se pudo abrir el archivo: {0}"
 msgstr "Could not open file: {0}"
 
-#: app/ui/telegram_conv_mensajes.py:1174
+#: app/ui/telegram_conv_mensajes.py:1185
 msgid "Abriendo en streaming…"
 msgstr "Opening in streaming…"
 
-#: app/ui/telegram_conv_mensajes.py:1181
+#: app/ui/telegram_conv_mensajes.py:1192
 #, python-brace-format
 msgid "No se pudo iniciar el streaming: {0}"
 msgstr "Failed to start streaming: {0}"
 
-#: app/ui/telegram_conv_mensajes.py:1186
+#: app/ui/telegram_conv_mensajes.py:1197
 msgid "Reproduciendo en streaming."
 msgstr "Playing in streaming."
 
-#: app/ui/telegram_conv_mensajes.py:1215 app/ui/telegram_dialogs_admin.py:1243
+#: app/ui/telegram_conv_mensajes.py:1226 app/ui/telegram_dialogs_admin.py:1243
 #, python-brace-format
 msgid "No se pudo borrar la descarga: {0}"
 msgstr "Could not delete download: {0}"
 
-#: app/ui/telegram_conv_mensajes.py:1220 app/ui/telegram_dialogs_admin.py:1246
+#: app/ui/telegram_conv_mensajes.py:1231 app/ui/telegram_dialogs_admin.py:1246
 msgid "Descarga local borrada."
 msgstr "Local download deleted."
 
-#: app/ui/telegram_conv_mensajes.py:1236
+#: app/ui/telegram_conv_mensajes.py:1247
 msgid "Respondiendo. Escriba su mensaje y pulse Ctrl+Enter."
 msgstr "Responding. Type your message and press Ctrl+Enter."
 
-#: app/ui/telegram_conv_mensajes.py:1246
+#: app/ui/telegram_conv_mensajes.py:1257
 msgid "No se puede identificar al autor de este mensaje."
 msgstr "The author of this message cannot be identified."
 
-#: app/ui/telegram_conv_mensajes.py:1257
+#: app/ui/telegram_conv_mensajes.py:1268
 msgid "Editar mensaje:"
 msgstr "Edit message:"
 
-#: app/ui/telegram_conv_mensajes.py:946 app/ui/telegram_conv_mensajes.py:1257
+#: app/ui/telegram_conv_mensajes.py:957 app/ui/telegram_conv_mensajes.py:1268
 msgid "Editar"
 msgstr "Edit"
 
-#: app/ui/telegram_conv_mensajes.py:1265
+#: app/ui/telegram_conv_mensajes.py:1276
 #, python-brace-format
 msgid "Error al editar: {0}"
 msgstr "Error editing: {0}"
 
-#: app/ui/telegram_conv_mensajes.py:1268
+#: app/ui/telegram_conv_mensajes.py:1279
 msgid "Mensaje editado."
 msgstr "Edited message."
 
-#: app/ui/telegram_conv_mensajes.py:1273
+#: app/ui/telegram_conv_mensajes.py:1284
 msgid "¿Borrar este mensaje para todos?"
 msgstr "Delete this message for everyone?"
 
-#: app/ui/telegram_conv_mensajes.py:1273 app/ui/telegram_dialogs_admin.py:1254
+#: app/ui/telegram_conv_mensajes.py:1284 app/ui/telegram_dialogs_admin.py:1254
 msgid "Confirmar borrado"
 msgstr "Confirm deletion"
 
-#: app/ui/telegram_conv_mensajes.py:1284
+#: app/ui/telegram_conv_mensajes.py:1295
 #, python-brace-format
 msgid "Error al borrar: {0}"
 msgstr "Erase error: {0}"
 
-#: app/ui/telegram_conv_mensajes.py:1287
+#: app/ui/telegram_conv_mensajes.py:1298
 msgid "Mensaje borrado."
 msgstr "Deleted message."
 
-#: app/ui/telegram_conv_mensajes.py:1292
+#: app/ui/telegram_conv_mensajes.py:1303
 msgid "Elija una reacción:"
 msgstr "Choose a reaction:"
 
-#: app/ui/telegram_conv_mensajes.py:1292
+#: app/ui/telegram_conv_mensajes.py:1303
 msgid "Reaccionar"
 msgstr "react"
 
-#: app/ui/telegram_conv_mensajes.py:1300
+#: app/ui/telegram_conv_mensajes.py:1311
 #, python-brace-format
 msgid "Error al reaccionar: {0}"
 msgstr "React error: {0}"
 
-#: app/ui/telegram_conv_mensajes.py:1302
+#: app/ui/telegram_conv_mensajes.py:1313
 msgid "Reacción enviada."
 msgstr "Reaction sent."
 
-#: app/ui/telegram_conv_mensajes.py:1310
+#: app/ui/telegram_conv_mensajes.py:1321
 msgid "Editar el pie (descripción) del archivo:"
 msgstr "Edit the footer (description) of the file:"
 
-#: app/ui/telegram_conv_mensajes.py:1311 app/ui/telegram_dialogs_perfil.py:914
+#: app/ui/telegram_conv_mensajes.py:1322 app/ui/telegram_dialogs_perfil.py:914
 msgid "Editar pie"
 msgstr "Edit footer"
 
-#: app/ui/telegram_conv_mensajes.py:1319
+#: app/ui/telegram_conv_mensajes.py:1330
 #, python-brace-format
 msgid "Error al editar el pie: {0}"
 msgstr "Error editing footer: {0}"
 
-#: app/ui/telegram_conv_mensajes.py:1322
+#: app/ui/telegram_conv_mensajes.py:1333
 msgid "Pie editado."
 msgstr "Edited footer."
 
-#: app/ui/telegram_conv_mensajes.py:1328
+#: app/ui/telegram_conv_mensajes.py:1339
 msgid "Elija el archivo que reemplazará al actual"
 msgstr "Choose the file that will replace the current one"
 
-#: app/ui/telegram_conv_mensajes.py:1335
+#: app/ui/telegram_conv_mensajes.py:1346
 msgid "Reemplazando archivo..."
 msgstr "Replacing file..."
 
-#: app/ui/telegram_conv_mensajes.py:1340
+#: app/ui/telegram_conv_mensajes.py:1351
 #, python-brace-format
 msgid "Error al reemplazar el archivo: {0}"
 msgstr "Error replacing file: {0}"
 
-#: app/ui/telegram_conv_mensajes.py:1343
+#: app/ui/telegram_conv_mensajes.py:1354
 msgid "Archivo reemplazado."
 msgstr "Replaced file."
 
-#: app/ui/telegram_conv_mensajes.py:1348
+#: app/ui/telegram_conv_mensajes.py:1359
 msgid ""
 "¿Quitar todas las reacciones de este mensaje? Necesitas permisos de "
 "administración."
 msgstr ""
 "Remove all reactions from this message? You need administration permissions."
 
-#: app/ui/telegram_conv_mensajes.py:1350
+#: app/ui/telegram_conv_mensajes.py:1361
 msgid "Quitar reacciones"
 msgstr "Remove reactions"
 
-#: app/ui/telegram_conv_mensajes.py:1360
+#: app/ui/telegram_conv_mensajes.py:1371
 #, python-brace-format
 msgid "No se pudieron quitar las reacciones: {0}"
 msgstr "Reactions could not be removed: {0}"
 
-#: app/ui/telegram_conv_mensajes.py:1362
+#: app/ui/telegram_conv_mensajes.py:1373
 msgid "Reacciones quitadas."
 msgstr "Reactions removed."
 
-#: app/ui/telegram_conv_mensajes.py:1368
+#: app/ui/telegram_conv_mensajes.py:1379
 msgid "Consultando reacciones..."
 msgstr "Checking reactions..."
 
-#: app/ui/telegram_conv_mensajes.py:1378
+#: app/ui/telegram_conv_mensajes.py:1389
 msgid "Nadie ha reaccionado, o no se puede ver quién."
 msgstr "No one has reacted, or you can't see who."
 
-#: app/ui/telegram_conv_mensajes.py:1385
+#: app/ui/telegram_conv_mensajes.py:1396
 #, python-brace-format
 msgid "{0} ({1}): {2}"
 msgstr "{0} ({1}): {2}"
 
-#: app/ui/telegram_conv_mensajes.py:1388
+#: app/ui/telegram_conv_mensajes.py:1399
 msgid "Quién reaccionó"
 msgstr "Who reacted"
 
-#: app/ui/telegram_conv_mensajes.py:1401
+#: app/ui/telegram_conv_mensajes.py:1412
 msgid "Mensaje fijado."
 msgstr "Pinned message."
 
-#: app/ui/telegram_conv_mensajes.py:1401
+#: app/ui/telegram_conv_mensajes.py:1412
 msgid "Mensaje desfijado."
 msgstr "Unpinned message."
 
-#: app/ui/telegram_conv_mensajes.py:1408
+#: app/ui/telegram_conv_mensajes.py:1419
 msgid "El mensaje no tiene texto que copiar."
 msgstr "The message has no text to copy."
 
-#: app/ui/telegram_conv_mensajes.py:1419
+#: app/ui/telegram_conv_mensajes.py:1430
 msgid "Texto del mensaje copiado al portapapeles."
 msgstr "Text of the message copied to the clipboard."
 
-#: app/ui/telegram_conv_mensajes.py:1421
+#: app/ui/telegram_conv_mensajes.py:1432
 msgid "No se pudo copiar el texto."
 msgstr "The text could not be copied."
 
-#: app/ui/telegram_conv_mensajes.py:1432
+#: app/ui/telegram_conv_mensajes.py:1443
 msgid "Este mensaje no es una encuesta."
 msgstr "This message is not a survey."
 
-#: app/ui/telegram_conv_mensajes.py:1435
+#: app/ui/telegram_conv_mensajes.py:1446
 msgid "Leyendo encuesta..."
 msgstr "Reading survey..."
 
-#: app/ui/telegram_conv_mensajes.py:1443
+#: app/ui/telegram_conv_mensajes.py:1454
 #, python-brace-format
 msgid "{0}{1} — {2} votos ({3}%)"
 msgstr "{0}{1} — {2} votes ({3}%)"
 
-#: app/ui/telegram_conv_mensajes.py:1446
+#: app/ui/telegram_conv_mensajes.py:1457
 #, python-brace-format
 msgid "Total de votos: {0}"
 msgstr "Total votes: {0}"
 
-#: app/ui/telegram_conv_mensajes.py:1448
+#: app/ui/telegram_conv_mensajes.py:1459
 msgid "(Encuesta cerrada)"
 msgstr "(Poll closed)"
 
-#: app/ui/telegram_conv_mensajes.py:1454
+#: app/ui/telegram_conv_mensajes.py:1465
 msgid "Votar..."
 msgstr "Vote..."
 
-#: app/ui/telegram_conv_mensajes.py:1456
+#: app/ui/telegram_conv_mensajes.py:1467
 msgid "Retirar mi voto"
 msgstr "Withdraw my vote"
 
-#: app/ui/telegram_conv_mensajes.py:1458
+#: app/ui/telegram_conv_mensajes.py:1469
 msgid "Añadir una opción..."
 msgstr "Add an option..."
 
-#: app/ui/telegram_conv_mensajes.py:1459
+#: app/ui/telegram_conv_mensajes.py:1470
 msgid "Quitar una opción..."
 msgstr "Remove an option..."
 
-#: app/ui/telegram_conv_mensajes.py:1460
+#: app/ui/telegram_conv_mensajes.py:1471
 msgid "Solo leer la encuesta"
 msgstr "Just read the survey"
 
-#: app/ui/telegram_conv_mensajes.py:1477
+#: app/ui/telegram_conv_mensajes.py:1488
 msgid "Texto de la nueva opción:"
 msgstr "Text of the new option:"
 
-#: app/ui/telegram_conv_mensajes.py:1477
+#: app/ui/telegram_conv_mensajes.py:1488
 msgid "Añadir opción"
 msgstr "Add option"
 
-#: app/ui/telegram_conv_mensajes.py:1483
+#: app/ui/telegram_conv_mensajes.py:1494
 msgid "Elija la opción a quitar:"
 msgstr "Choose the option to remove:"
 
-#: app/ui/telegram_conv_mensajes.py:1483
+#: app/ui/telegram_conv_mensajes.py:1494
 msgid "Quitar opción"
 msgstr "Remove option"
 
-#: app/ui/telegram_conv_mensajes.py:1490 app/ui/telegram_conv_mensajes.py:1492
+#: app/ui/telegram_conv_mensajes.py:1501 app/ui/telegram_conv_mensajes.py:1503
 msgid "Elija su voto:"
 msgstr "Choose your vote:"
 
-#: app/ui/telegram_conv_mensajes.py:1490 app/ui/telegram_conv_mensajes.py:1492
+#: app/ui/telegram_conv_mensajes.py:1501 app/ui/telegram_conv_mensajes.py:1503
 msgid "Votar"
 msgstr "Vote"
 
-#: app/ui/telegram_conv_mensajes.py:1509
+#: app/ui/telegram_conv_mensajes.py:1520
 #, python-brace-format
 msgid "No se pudo completar la acción de la encuesta: {0}"
 msgstr "Failed to complete survey action: {0}"
 
-#: app/ui/telegram_conv_mensajes.py:1512
+#: app/ui/telegram_conv_mensajes.py:1523
 msgid "Voto retirado."
 msgstr "Vote withdrawn."
 
-#: app/ui/telegram_conv_mensajes.py:1513
+#: app/ui/telegram_conv_mensajes.py:1524
 msgid "Opción añadida."
 msgstr "Added option."
 
-#: app/ui/telegram_conv_mensajes.py:1514
+#: app/ui/telegram_conv_mensajes.py:1525
 msgid "Opción quitada."
 msgstr "Option removed."
 
-#: app/ui/telegram_conv_mensajes.py:1523
+#: app/ui/telegram_conv_mensajes.py:1534
 #, python-brace-format
 msgid "No se pudo votar: {0}"
 msgstr "Could not vote: {0}"
 
-#: app/ui/telegram_conv_mensajes.py:1525
+#: app/ui/telegram_conv_mensajes.py:1536
 msgid "Voto registrado."
 msgstr "Registered vote."
 
-#: app/ui/telegram_conv_mensajes.py:1536
+#: app/ui/telegram_conv_mensajes.py:1547
 msgid "Encuesta cerrada."
 msgstr "Survey closed."
 
-#: app/ui/telegram_conv_mensajes.py:1542
+#: app/ui/telegram_conv_mensajes.py:1553
 msgid "Procesando GIF..."
 msgstr "Processing GIF..."
 
-#: app/ui/telegram_conv_mensajes.py:1551
+#: app/ui/telegram_conv_mensajes.py:1562
 msgid "el mensaje no es un GIF"
 msgstr "the message is not a GIF"
 
-#: app/ui/telegram_conv_mensajes.py:1553
+#: app/ui/telegram_conv_mensajes.py:1564
 msgid "Quitado de Mis GIF."
 msgstr "Removed from My GIFs."
 
-#: app/ui/telegram_conv_mensajes.py:1553
+#: app/ui/telegram_conv_mensajes.py:1564
 msgid "Guardado en Mis GIF."
 msgstr "Saved to My GIFs."
 
-#: app/ui/telegram_conv_mensajes.py:1559
+#: app/ui/telegram_conv_mensajes.py:1570
 msgid "Leyendo lista de tareas..."
 msgstr "Reading to do list..."
 
-#: app/ui/telegram_conv_mensajes.py:1567
+#: app/ui/telegram_conv_mensajes.py:1578
 msgid "Este mensaje no es una lista de tareas."
 msgstr "This message is not a to-do list."
 
-#: app/ui/telegram_conv_mensajes.py:1574
+#: app/ui/telegram_conv_mensajes.py:1585
 msgid "Marcar tareas como hechas/no hechas..."
 msgstr "Mark tasks as done/not done..."
 
-#: app/ui/telegram_conv_mensajes.py:1574
+#: app/ui/telegram_conv_mensajes.py:1585
 msgid "Añadir tareas nuevas..."
 msgstr "Add new tasks..."
 
-#: app/ui/telegram_conv_mensajes.py:1585
+#: app/ui/telegram_conv_mensajes.py:1596
 msgid "No hay tareas."
 msgstr "There are no tasks."
 
-#: app/ui/telegram_conv_mensajes.py:1588
+#: app/ui/telegram_conv_mensajes.py:1599
 msgid "Marca las tareas hechas"
 msgstr "Mark tasks done"
 
-#: app/ui/telegram_conv_mensajes.py:1591
+#: app/ui/telegram_conv_mensajes.py:1602
 msgid "Marca las que estén hechas:"
 msgstr "Mark the ones that are done:"
 
-#: app/ui/telegram_conv_mensajes.py:1606
+#: app/ui/telegram_conv_mensajes.py:1617
 msgid "Tareas nuevas (una por línea):"
 msgstr "New tasks (one per line):"
 
-#: app/ui/telegram_conv_mensajes.py:1606
+#: app/ui/telegram_conv_mensajes.py:1617
 msgid "Añadir tareas"
 msgstr "Add tasks"
 
-#: app/ui/telegram_conv_mensajes.py:1620
+#: app/ui/telegram_conv_mensajes.py:1631
 #, python-brace-format
 msgid "No se pudo actualizar la lista: {0}"
 msgstr "Failed to update list: {0}"
 
-#: app/ui/telegram_conv_mensajes.py:1622
+#: app/ui/telegram_conv_mensajes.py:1633
 msgid "Lista actualizada."
 msgstr "Updated list."
 
-#: app/ui/telegram_conv_mensajes.py:1633
+#: app/ui/telegram_conv_mensajes.py:1644
 #, python-brace-format
 msgid "No se pudieron cargar los comentarios: {0}"
 msgstr "Comments could not be loaded: {0}"
 
-#: app/ui/telegram_conv_mensajes.py:1637
+#: app/ui/telegram_conv_mensajes.py:1648
 msgid "Esta publicación no tiene comentarios."
 msgstr "This post has no comments."
 
-#: app/ui/telegram_conv_mensajes.py:1639
+#: app/ui/telegram_conv_mensajes.py:1650
 #, python-brace-format
 msgid ""
 "{0} ({1}):\n"
@@ -7618,32 +7597,32 @@ msgstr ""
 "{0} ({1}):\n"
 "{2}"
 
-#: app/ui/telegram_conv_mensajes.py:1640
+#: app/ui/telegram_conv_mensajes.py:1651
 #, python-brace-format
 msgid "Comentarios ({0})"
 msgstr "Comments ({0})"
 
-#: app/ui/telegram_conv_mensajes.py:1643
+#: app/ui/telegram_conv_mensajes.py:1654
 msgid "¿Escribir un comentario?"
 msgstr "Write a comment?"
 
-#: app/ui/telegram_conv_mensajes.py:1647
+#: app/ui/telegram_conv_mensajes.py:1658
 msgid "Cargando comentarios..."
 msgstr "Loading comments..."
 
-#: app/ui/telegram_conv_mensajes.py:1652
+#: app/ui/telegram_conv_mensajes.py:1663
 msgid "Tu comentario:"
 msgstr "Your comment:"
 
-#: app/ui/telegram_conv_mensajes.py:1643 app/ui/telegram_conv_mensajes.py:1652
+#: app/ui/telegram_conv_mensajes.py:1654 app/ui/telegram_conv_mensajes.py:1663
 msgid "Comentar"
 msgstr "Comment"
 
-#: app/ui/telegram_conv_mensajes.py:1662
+#: app/ui/telegram_conv_mensajes.py:1673
 msgid "Comentario enviado."
 msgstr "Comment sent."
 
-#: app/ui/telegram_conv_mensajes.py:1695
+#: app/ui/telegram_conv_mensajes.py:1706
 msgid "No se encuentra el archivo."
 msgstr "The file cannot be found."
 
@@ -7651,27 +7630,27 @@ msgstr "The file cannot be found."
 msgid "Ventana de conversación de Telegram"
 msgstr "Telegram conversation window"
 
-#: app/ui/telegram_conversation.py:202
+#: app/ui/telegram_conversation.py:216
 msgid "(editado)"
 msgstr "(edited)"
 
-#: app/ui/telegram_conversation.py:233 app/ui/telegram_conversation.py:237
+#: app/ui/telegram_conversation.py:247 app/ui/telegram_conversation.py:251
 msgid "[Mensaje eliminado]"
 msgstr "[Message deleted]"
 
-#: app/ui/telegram_conversation.py:247
+#: app/ui/telegram_conversation.py:261
 msgid "Mensajes (los más recientes al final):"
 msgstr "Messages (most recent at the end):"
 
-#: app/ui/telegram_conversation.py:250
+#: app/ui/telegram_conversation.py:264
 msgid "Cargar mensajes an&teriores"
 msgstr "Load previous messages"
 
-#: app/ui/telegram_conversation.py:251
+#: app/ui/telegram_conversation.py:265
 msgid "Cargar mensajes anteriores de la conversación"
 msgstr "Load previous messages from the conversation"
 
-#: app/ui/telegram_conversation.py:252
+#: app/ui/telegram_conversation.py:266
 msgid ""
 "Descarga del servidor un lote de mensajes anteriores al primero que aparece "
 "en la lista."
@@ -7679,11 +7658,11 @@ msgstr ""
 "Downloads from the server a batch of messages older than the first one that "
 "appears in the list."
 
-#: app/ui/telegram_conversation.py:258
+#: app/ui/telegram_conversation.py:272
 msgid "Lista de mensajes de la conversación"
 msgstr "Conversation Message List"
 
-#: app/ui/telegram_conversation.py:259
+#: app/ui/telegram_conversation.py:273
 msgid ""
 "Lista de mensajes. Flechas arriba y abajo para leer mensajes, F5 o Alt+Z "
 "para actualizar, Espacio para audio o botones de bot, Supr para borrar, "
@@ -7695,15 +7674,15 @@ msgstr ""
 " AI, Ctrl+T to translate, Ctrl+C to copy and Applications, Shift+F10 or "
 "Ctrl+M for the action menu."
 
-#: app/ui/telegram_conversation.py:278
+#: app/ui/telegram_conversation.py:292
 msgid "Escribir mensaje (Ctrl+Enter para enviar):"
 msgstr "Write message (Ctrl+Enter to send):"
 
-#: app/ui/telegram_conversation.py:281
+#: app/ui/telegram_conversation.py:295
 msgid "Campo de redacción de mensaje"
 msgstr "Message compose field"
 
-#: app/ui/telegram_conversation.py:282
+#: app/ui/telegram_conversation.py:296
 msgid ""
 "Escriba su mensaje. Ctrl+Enter para enviar, Ctrl+Shift+R para mejorar "
 "redacción con IA, Ctrl+Shift+T para traducir."
@@ -7711,26 +7690,26 @@ msgstr ""
 "Write your message. Ctrl+Enter to send, Ctrl+Shift+R to improve AI writing, "
 "Ctrl+Shift+T to translate."
 
-#: app/ui/telegram_conversation.py:297 app/ui/telegram_dialogs_admin.py:212
+#: app/ui/telegram_conversation.py:311 app/ui/telegram_dialogs_admin.py:212
 #: app/ui/telegram_dialogs_admin.py:790
 msgid "Enviar mensaje"
 msgstr "Send message"
 
-#: app/ui/telegram_conversation.py:298
+#: app/ui/telegram_conversation.py:312
 msgid ""
 "Envía el texto escrito en el cuadro de mensaje (atajo: Intro en el cuadro de"
 " texto)."
 msgstr "Send the text typed in the message box (shortcut: Enter in text box)."
 
-#: app/ui/telegram_conversation.py:303
+#: app/ui/telegram_conversation.py:317
 msgid "&Mejorar redacción"
 msgstr "Improve writing"
 
-#: app/ui/telegram_conversation.py:304
+#: app/ui/telegram_conversation.py:318
 msgid "Mejorar la redacción del mensaje con IA (Ctrl+Shift+R)"
 msgstr "Improve message writing with AI (Ctrl+Shift+R)"
 
-#: app/ui/telegram_conversation.py:306
+#: app/ui/telegram_conversation.py:320
 msgid ""
 "Usa la IA configurada para corregir ortografía, claridad o tono del borrador"
 " actual antes de enviarlo (atajo: Ctrl+Shift+R)."
@@ -7738,15 +7717,15 @@ msgstr ""
 "Use the configured AI to correct spelling, clarity, or tone of the current "
 "draft before sending it (shortcut: Ctrl+Shift+R)."
 
-#: app/ui/telegram_conversation.py:310
+#: app/ui/telegram_conversation.py:324
 msgid "Ad&juntar archivo..."
 msgstr "Attach file..."
 
-#: app/ui/telegram_conversation.py:310
+#: app/ui/telegram_conversation.py:324
 msgid "Adjuntar y enviar archivo"
 msgstr "Attach and send file"
 
-#: app/ui/telegram_conversation.py:311
+#: app/ui/telegram_conversation.py:325
 msgid ""
 "Abre un selector de archivos para enviar documentos, imágenes, audio o vídeo"
 " con comentario opcional."
@@ -7754,15 +7733,15 @@ msgstr ""
 "Opens a file selector to send documents, images, audio, or video with "
 "optional comment."
 
-#: app/ui/telegram_conversation.py:315
+#: app/ui/telegram_conversation.py:329
 msgid "Enviar á&lbum..."
 msgstr "Send album..."
 
-#: app/ui/telegram_conversation.py:315
+#: app/ui/telegram_conversation.py:329
 msgid "Enviar varias fotos o vídeos como álbum"
 msgstr "Send multiple photos or videos as an album"
 
-#: app/ui/telegram_conversation.py:316
+#: app/ui/telegram_conversation.py:330
 msgid ""
 "Permite seleccionar varias fotos o vídeos a la vez para enviarlos agrupados "
 "en un único álbum."
@@ -7770,11 +7749,11 @@ msgstr ""
 "Allows you to select several photos or videos at the same time to send them "
 "grouped in a single album."
 
-#: app/ui/telegram_conversation.py:321
+#: app/ui/telegram_conversation.py:335
 msgid "Grabar y enviar una nota de voz"
 msgstr "Record and send a voice memo"
 
-#: app/ui/telegram_conversation.py:322
+#: app/ui/telegram_conversation.py:336
 msgid ""
 "Inicia o detiene la grabación de una nota de voz desde el micrófono para "
 "enviarla al chat (atajo configurable: Alt+R)."
@@ -7782,15 +7761,15 @@ msgstr ""
 "Start or stop recording a voice note from the microphone to send it to the "
 "chat (configurable shortcut: Alt+R)."
 
-#: app/ui/telegram_conversation.py:327
+#: app/ui/telegram_conversation.py:341
 msgid "Cancelar &grabación"
 msgstr "Cancel recording"
 
-#: app/ui/telegram_conversation.py:327
+#: app/ui/telegram_conversation.py:341
 msgid "Cancelar la nota de voz que estás grabando"
 msgstr "Cancel the voice memo you are recording"
 
-#: app/ui/telegram_conversation.py:328
+#: app/ui/telegram_conversation.py:342
 msgid ""
 "Descarta inmediatamente la nota de voz que estás grabando sin enviarla al "
 "chat (solo activo durante una grabación)."
@@ -7798,15 +7777,15 @@ msgstr ""
 "Immediately discard the voice memo you are recording without sending it to "
 "the chat (only active during a recording)."
 
-#: app/ui/telegram_conversation.py:338
+#: app/ui/telegram_conversation.py:352
 msgid "Ad&ministrar..."
 msgstr "Manage..."
 
-#: app/ui/telegram_conversation.py:338
+#: app/ui/telegram_conversation.py:352
 msgid "Administrar grupo o canal"
 msgstr "Manage group or channel"
 
-#: app/ui/telegram_conversation.py:339
+#: app/ui/telegram_conversation.py:353
 msgid ""
 "Abre las herramientas de administración del grupo o canal: miembros, "
 "permisos, enlaces de invitación y ajustes."
@@ -7814,11 +7793,11 @@ msgstr ""
 "Open the group or channel's management tools: members, permissions, invite "
 "links, and settings."
 
-#: app/ui/telegram_conversation.py:344
+#: app/ui/telegram_conversation.py:367
 msgid "&Buscar..."
 msgstr "Search..."
 
-#: app/ui/telegram_conversation.py:345
+#: app/ui/telegram_conversation.py:368
 msgid ""
 "Abre el buscador de mensajes dentro de esta conversación para localizar "
 "texto o filtros concretos (atajo: Ctrl+F)."
@@ -7826,15 +7805,15 @@ msgstr ""
 "Open the message browser within this conversation to locate specific text or"
 " filters (shortcut: Ctrl+F)."
 
-#: app/ui/telegram_conversation.py:349
+#: app/ui/telegram_conversation.py:372
 msgid "&Propiedades..."
 msgstr "Properties..."
 
-#: app/ui/telegram_conversation.py:349
+#: app/ui/telegram_conversation.py:372
 msgid "Ver propiedades, perfil y multimedia"
 msgstr "View properties, profile and multimedia"
 
-#: app/ui/telegram_conversation.py:350
+#: app/ui/telegram_conversation.py:373
 msgid ""
 "Muestra la ficha de información del contacto, grupo o canal, miembros, "
 "archivos compartidos y opciones del chat."
@@ -7842,15 +7821,15 @@ msgstr ""
 "Shows the information tab for the contact, group or channel, members, shared"
 " files and chat options."
 
-#: app/ui/telegram_conversation.py:354
+#: app/ui/telegram_conversation.py:377
 msgid "Actuali&zar"
 msgstr "Update"
 
-#: app/ui/telegram_conversation.py:354
+#: app/ui/telegram_conversation.py:377
 msgid "Actualizar mensajes (F5 o Alt+Z)"
 msgstr "Update messages (F5 or Alt+Z)"
 
-#: app/ui/telegram_conversation.py:355
+#: app/ui/telegram_conversation.py:378
 msgid ""
 "Descarga los mensajes más recientes del chat desde el servidor (atajo: F5 o "
 "Alt+Z)."
@@ -7858,15 +7837,15 @@ msgstr ""
 "Download the most recent chat messages from the server (shortcut: F5 or "
 "Alt+Z)."
 
-#: app/ui/telegram_conversation.py:359
+#: app/ui/telegram_conversation.py:382
 msgid "E&xportar..."
 msgstr "Export..."
 
-#: app/ui/telegram_conversation.py:359
+#: app/ui/telegram_conversation.py:382
 msgid "Exportar conversación"
 msgstr "Export conversation"
 
-#: app/ui/telegram_conversation.py:360
+#: app/ui/telegram_conversation.py:383
 msgid ""
 "Guarda el historial de la conversación actual en un archivo de texto, HTML o"
 " JSON en tu equipo."
@@ -7874,15 +7853,15 @@ msgstr ""
 "Save the history of the current conversation to a text, HTML, or JSON file "
 "on your computer."
 
-#: app/ui/telegram_conversation.py:365
+#: app/ui/telegram_conversation.py:388
 msgid "Ir al primer &no leído"
 msgstr "Go to first unread"
 
-#: app/ui/telegram_conversation.py:365
+#: app/ui/telegram_conversation.py:388
 msgid "Ir al primer mensaje no leído"
 msgstr "Go to first unread message"
 
-#: app/ui/telegram_conversation.py:366
+#: app/ui/telegram_conversation.py:389
 msgid ""
 "Salta automáticamente al primer mensaje sin leer de la conversación "
 "(descargando historial previo si hace falta)."
@@ -7890,15 +7869,15 @@ msgstr ""
 "Automatically jumps to the first unread message in the conversation "
 "(downloading previous history if necessary)."
 
-#: app/ui/telegram_conversation.py:370
+#: app/ui/telegram_conversation.py:393
 msgid "Ir al &final"
 msgstr "go to the end"
 
-#: app/ui/telegram_conversation.py:370
+#: app/ui/telegram_conversation.py:393
 msgid "Ir al último mensaje"
 msgstr "Go to last message"
 
-#: app/ui/telegram_conversation.py:371
+#: app/ui/telegram_conversation.py:394
 msgid ""
 "Mueve el foco directamente al mensaje más reciente al final de la "
 "conversación."
@@ -7906,15 +7885,15 @@ msgstr ""
 "Moves focus directly to the most recent message at the end of the "
 "conversation."
 
-#: app/ui/telegram_conversation.py:375
+#: app/ui/telegram_conversation.py:398
 msgid "&Más acciones..."
 msgstr "More actions..."
 
-#: app/ui/telegram_conversation.py:375
+#: app/ui/telegram_conversation.py:398
 msgid "Más acciones: encuesta, ubicación, programar, bloquear..."
 msgstr "More actions: survey, location, schedule, block..."
 
-#: app/ui/telegram_conversation.py:376
+#: app/ui/telegram_conversation.py:399
 msgid ""
 "Abre un menú adicional para crear encuestas, enviar ubicación o mensajes "
 "programados, silenciar, vaciar o bloquear el chat."
@@ -7922,7 +7901,7 @@ msgstr ""
 "Opens an additional menu to create surveys, send location or scheduled "
 "messages, mute, clear or lock the chat."
 
-#: app/ui/telegram_conversation.py:382
+#: app/ui/telegram_conversation.py:405
 msgid ""
 "Cierra esta ventana de conversación y vuelve a la lista principal de chats "
 "(atajo: Escape)."
@@ -8100,23 +8079,6 @@ msgstr "Message to send to the channel/group:"
 msgid "Enlace de invitación creado y copiado al portapapeles."
 msgstr "Invitation link created and copied to clipboard."
 
-#: app/ui/telegram_dialogs_admin.py:245
-#, python-brace-format
-msgid "Error al cargar temas: {0}"
-msgstr "Error loading themes: {0}"
-
-#: app/ui/telegram_dialogs_admin.py:248
-msgid "No hay temas en este grupo."
-msgstr "There are no topics in this group."
-
-#: app/ui/telegram_dialogs_admin.py:251
-msgid "Elija un tema:"
-msgstr "Choose a theme:"
-
-#: app/ui/telegram_dialogs_admin.py:251
-msgid "Gestionar temas"
-msgstr "Manage themes"
-
 #: app/ui/telegram_dialogs_admin.py:261
 msgid "Renombrar"
 msgstr "Rename"
@@ -8138,7 +8100,8 @@ msgstr "Unpin"
 msgid "Acción sobre «{0}»:"
 msgstr "Action on «{0}»:"
 
-#: app/ui/telegram_dialogs_admin.py:269
+#: app/core/plantillas.py:83 app/ui/telegram_dialogs_admin.py:269
+#: app/ui/telegram_temas_dialog.py:63
 msgid "Tema"
 msgstr "Theme"
 
@@ -8146,7 +8109,7 @@ msgstr "Theme"
 msgid "Nuevo título:"
 msgstr "New title:"
 
-#: app/ui/telegram_dialogs_admin.py:277
+#: app/ui/telegram_dialogs_admin.py:277 app/ui/telegram_temas_dialog.py:244
 msgid "Renombrar tema"
 msgstr "Rename theme"
 
@@ -8154,7 +8117,7 @@ msgstr "Rename theme"
 msgid "¿Borrar el tema y sus mensajes?"
 msgstr "Delete the topic and its messages?"
 
-#: app/ui/telegram_dialogs_admin.py:310
+#: app/ui/telegram_dialogs_admin.py:310 app/ui/telegram_temas_dialog.py:215
 msgid "Título del nuevo tema:"
 msgstr "New topic title:"
 
@@ -8819,7 +8782,7 @@ msgid "¿Borrar este elemento para todos?"
 msgstr "Delete this item for everyone?"
 
 #: app/ui/telegram_dialogs_admin.py:1264 app/ui/telegram_dialogs_perfil.py:648
-#: app/ui/telegram_dialogs_perfil.py:1006
+#: app/ui/telegram_dialogs_perfil.py:1006 app/ui/telegram_temas_dialog.py:326
 #, python-brace-format
 msgid "No se pudo borrar: {0}"
 msgstr "Could not delete: {0}"
@@ -9395,7 +9358,7 @@ msgstr ""
 "Open the settings for the selected folder to add or remove chats, contacts, "
 "groups, channels, or bots."
 
-#: app/ui/telegram_dialogs_perfil.py:284
+#: app/ui/telegram_dialogs_perfil.py:284 app/ui/telegram_temas_dialog.py:94
 msgid "&Renombrar..."
 msgstr "Rename..."
 
@@ -9406,6 +9369,7 @@ msgstr ""
 "Change the name under which this folder appears in the navigation tree."
 
 #: app/ui/telegram_dialogs_perfil.py:288 app/ui/telegram_dialogs_perfil.py:848
+#: app/ui/telegram_temas_dialog.py:109
 msgid "&Borrar"
 msgstr "Delete"
 
@@ -9661,7 +9625,7 @@ msgstr "New name:"
 msgid "Renombrar carpeta"
 msgstr "Rename folder"
 
-#: app/ui/telegram_dialogs_perfil.py:626
+#: app/ui/telegram_dialogs_perfil.py:626 app/ui/telegram_temas_dialog.py:259
 #, python-brace-format
 msgid "No se pudo renombrar: {0}"
 msgstr "Could not rename: {0}"
@@ -12237,6 +12201,302 @@ msgid ""
 msgstr ""
 "Choose a section, select an action and press \"Change key.\" Changes are "
 "saved and applied instantly, also in the menus."
+
+#: app/core/plantillas.py:141
+msgid "nombre del tema del foro al que pertenece el mensaje"
+msgstr "name of the forum topic to which the message belongs"
+
+#: app/core/plantillas.py:160
+msgid "Con tema (foros)"
+msgstr "With theme (forums)"
+
+#: app/ui/telegram_conv_acciones.py:155
+#, python-brace-format
+msgid "Tema: {0}"
+msgstr "Thread: {0}"
+
+#: app/ui/telegram_conv_acciones.py:620
+msgid "Mostrando todos los temas."
+msgstr "Showing all topics."
+
+#: app/ui/telegram_conv_acciones.py:622
+#, python-brace-format
+msgid "Tema {0}. Los mensajes que envíes se publicarán aquí."
+msgstr "Topic {0}. The messages you send will be published here."
+
+#: app/ui/telegram_conv_mensajes.py:100
+#, python-brace-format
+msgid "Tema {0}"
+msgstr "Theme {0}"
+
+#: app/ui/telegram_conversation.py:360
+msgid "Tem&as..."
+msgstr "Topics..."
+
+#: app/ui/telegram_conversation.py:361
+msgid ""
+"Abre la lista de temas del foro para leer o escribir dentro de un tema "
+"concreto, o gestionar los temas."
+msgstr ""
+"Open the list of forum topics to read or write within a specific topic, or "
+"manage topics."
+
+#: app/ui/telegram_temas_dialog.py:26
+#, python-brace-format
+msgid "Temas del foro: {0}"
+msgstr "Forum Topics: {0}"
+
+#: app/ui/telegram_temas_dialog.py:29
+msgid "Diálogo de temas del foro"
+msgstr "Forum Topics Dialog"
+
+#: app/ui/telegram_temas_dialog.py:49
+msgid ""
+"Temas del foro (pulsa Intro sobre un tema para abrirlo y escribir dentro de "
+"él):"
+msgstr "Forum topics (press enter on a topic to open it and write within it):"
+
+#: app/ui/telegram_temas_dialog.py:58
+msgid "Lista de temas del foro"
+msgstr "List of forum topics"
+
+#: app/ui/telegram_temas_dialog.py:59
+msgid ""
+"Muestra todos los temas del grupo foro. Pulsa Intro para abrir ese tema y "
+"filtrar la conversación, F5 para actualizar o Aplicaciones para gestionar el"
+" tema."
+msgstr ""
+"Shows all topics in the forum group. Press Enter to open that topic and "
+"filter the conversation, F5 to refresh, or Apps to manage the topic."
+
+#: app/ui/telegram_temas_dialog.py:71
+msgid "&Abrir tema"
+msgstr "Open topic"
+
+#: app/ui/telegram_temas_dialog.py:72
+msgid ""
+"Filtra la conversación al tema seleccionado; los mensajes, archivos y notas "
+"de voz que envíes irán a ese tema."
+msgstr ""
+"Filter the conversation to the selected topic; the messages, files, and "
+"voice notes you send will go to that topic."
+
+#: app/ui/telegram_temas_dialog.py:77
+msgid "Ver &todos los temas"
+msgstr "See all topics"
+
+#: app/ui/telegram_temas_dialog.py:78
+msgid ""
+"Quita el filtro por tema y vuelve a mostrar todos los mensajes del grupo "
+"juntos."
+msgstr "Remove the topic filter and show all group messages together again."
+
+#: app/ui/telegram_temas_dialog.py:82
+msgid "&Crear tema..."
+msgstr "Create topic..."
+
+#: app/ui/telegram_temas_dialog.py:83
+msgid "Crea un nuevo tema en este grupo foro."
+msgstr "Create a new topic in this forum group."
+
+#: app/ui/telegram_temas_dialog.py:87
+msgid "Act&ualizar (F5)"
+msgstr "Refresh (F5)"
+
+#: app/ui/telegram_temas_dialog.py:88
+msgid "Vuelve a descargar la lista de temas desde Telegram."
+msgstr "Download the topic list again from Telegram."
+
+#: app/ui/telegram_temas_dialog.py:95
+msgid "Cambia el título del tema seleccionado."
+msgstr "Change the title of the selected topic."
+
+#: app/ui/telegram_temas_dialog.py:99
+msgid "C&errar / Reabrir"
+msgstr "Close / Reopen"
+
+#: app/ui/telegram_temas_dialog.py:100
+msgid ""
+"Cierra el tema seleccionado para impedir nuevas respuestas o lo reabre si "
+"estaba cerrado."
+msgstr ""
+"Closes the selected topic to prevent new replies or reopens it if it was "
+"closed."
+
+#: app/ui/telegram_temas_dialog.py:104
+msgid "&Fijar / Desfijar"
+msgstr "Pin/Unpin"
+
+#: app/ui/telegram_temas_dialog.py:105
+msgid "Fija o desfija el tema seleccionado en la parte superior del foro."
+msgstr "Pin or unpin the selected topic to the top of the forum."
+
+#: app/ui/telegram_temas_dialog.py:110
+msgid "Elimina permanentemente el tema seleccionado y sus mensajes del grupo."
+msgstr ""
+"Permanently remove the selected topic and its messages from the group."
+
+#: app/ui/telegram_temas_dialog.py:115
+msgid "&Salir"
+msgstr "Exit"
+
+#: app/ui/telegram_temas_dialog.py:116
+msgid "Cierra esta ventana sin cambiar el tema activo en la conversación."
+msgstr ""
+"Close this window without changing the active topic in the conversation."
+
+#: app/ui/telegram_temas_dialog.py:134
+msgid "Cargando temas del foro..."
+msgstr "Loading forum topics..."
+
+#: app/ui/telegram_temas_dialog.py:153
+msgid "Todos los temas (vista general del grupo)"
+msgstr "All topics (group overview)"
+
+#: app/ui/telegram_temas_dialog.py:155 app/ui/telegram_temas_dialog.py:163
+msgid "Activo"
+msgstr "Active"
+
+#: app/ui/telegram_temas_dialog.py:170
+msgid "Cerrado"
+msgstr "Closed"
+
+#: app/ui/telegram_temas_dialog.py:180
+#, python-brace-format
+msgid "{0} temas disponibles."
+msgstr "{0} themes available."
+
+#: app/ui/telegram_temas_dialog.py:215
+msgid "Crear tema del foro"
+msgstr "Create forum topic"
+
+#: app/ui/telegram_temas_dialog.py:221
+msgid "Creando tema..."
+msgstr "Creating theme..."
+
+#: app/ui/telegram_temas_dialog.py:230
+#, python-brace-format
+msgid "No se pudo crear el tema: {0}"
+msgstr "Could not create topic: {0}"
+
+#: app/ui/telegram_temas_dialog.py:232
+#, python-brace-format
+msgid "Tema creado: {0}"
+msgstr "Topic created: {0}"
+
+#: app/ui/telegram_temas_dialog.py:242
+msgid "Selecciona un tema concreto para renombrarlo."
+msgstr "Select a specific theme to rename it."
+
+#: app/ui/telegram_temas_dialog.py:244
+msgid "Nuevo título del tema:"
+msgstr "New topic title:"
+
+#: app/ui/telegram_temas_dialog.py:261
+msgid "Tema renombrado."
+msgstr "Renamed theme."
+
+#: app/ui/telegram_temas_dialog.py:271 app/ui/telegram_temas_dialog.py:292
+#: app/ui/telegram_temas_dialog.py:313
+msgid "Selecciona un tema concreto primero."
+msgstr "Select a specific topic first."
+
+#: app/ui/telegram_temas_dialog.py:284
+msgid "Tema cerrado."
+msgstr "Topic closed."
+
+#: app/ui/telegram_temas_dialog.py:284
+msgid "Tema reabierto."
+msgstr "Reopened topic."
+
+#: app/ui/telegram_temas_dialog.py:305
+msgid "Tema fijado."
+msgstr "Topic fixed."
+
+#: app/ui/telegram_temas_dialog.py:305
+msgid "Tema desfijado."
+msgstr "Unfixed theme."
+
+#: app/ui/telegram_temas_dialog.py:315
+#, python-brace-format
+msgid "¿Eliminar el tema «{0}» y todos sus mensajes?"
+msgstr "Delete the topic “{0}” and all its messages?"
+
+#: app/ui/telegram_temas_dialog.py:316
+msgid "Borrar tema"
+msgstr "Delete topic"
+
+#: app/ui/telegram_temas_dialog.py:330
+msgid "Tema eliminado."
+msgstr "Deleted topic."
+
+#: app/ui/telegram_temas_dialog.py:338
+msgid "Abrir tema (Intro)"
+msgstr "Open topic (Intro)"
+
+#: app/ui/telegram_temas_dialog.py:338
+msgid "Ver todos los temas"
+msgstr "See all topics"
+
+#: app/ui/telegram_temas_dialog.py:340
+msgid "Crear tema..."
+msgstr "Create topic..."
+
+#: app/ui/telegram_temas_dialog.py:344
+msgid "Renombrar..."
+msgstr "Rename..."
+
+#: app/ui/telegram_temas_dialog.py:345
+msgid "Reabrir tema"
+msgstr "Reopen topic"
+
+#: app/ui/telegram_temas_dialog.py:345
+msgid "Cerrar tema"
+msgstr "Close topic"
+
+#: app/ui/telegram_temas_dialog.py:346
+msgid "Desfijar tema"
+msgstr "Unpin theme"
+
+#: app/ui/telegram_temas_dialog.py:346
+msgid "Fijar tema"
+msgstr "Set theme"
+
+#: app/ui/telegram_temas_dialog.py:347
+msgid "Borrar tema..."
+msgstr "Delete topic..."
+
+#~ msgid "Cargando temas..."
+#~ msgstr "Loading topics..."
+
+#~ msgid "Este grupo no tiene temas de foro."
+#~ msgstr "This group does not have forum topics."
+
+#~ msgid "Todos los temas"
+#~ msgstr "All topics"
+
+#~ msgid "Elige un tema para verlo (o Todos):"
+#~ msgstr "Choose a topic to view (or All):"
+
+#~ msgid "todos los temas"
+#~ msgstr "all topics"
+
+#, python-brace-format
+#~ msgid "Mostrando {0}."
+#~ msgstr "Showing {0}."
+
+#, python-brace-format
+#~ msgid "Error al cargar temas: {0}"
+#~ msgstr "Error loading themes: {0}"
+
+#~ msgid "No hay temas en este grupo."
+#~ msgstr "There are no topics in this group."
+
+#~ msgid "Elija un tema:"
+#~ msgstr "Choose a theme:"
+
+#~ msgid "Gestionar temas"
+#~ msgstr "Manage themes"
 
 #~ msgid "Salir de SocialRSS"
 #~ msgstr "Sign out of SocialRSS"

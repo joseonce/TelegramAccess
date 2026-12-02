@@ -575,8 +575,9 @@ class _ConvExtrasMixin:
         if getattr(self, "btn_enviar", None):
             self.btn_enviar.Disable()
 
+        tema_id = getattr(self, "_tema_filtro", None)
         def _bg(ctx):
-            return telegram_service.enviar_mensaje(self.account_id, self.chat_id, texto, reply_to=reply_to)
+            return telegram_service.enviar_mensaje(self.account_id, self.chat_id, texto, reply_to=reply_to, thread_id=tema_id)
 
         def _finish(res, err):
             if not self:

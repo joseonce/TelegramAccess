@@ -1,3 +1,4 @@
+• Soporte completo para temas (topics) de foro en supergrupos: botón directo «Temas...» (Alt+A) y gestor accesible para abrir cualquier tema, filtrar mensajes por tema y enviar textos, archivos, álbumes o notas de voz directamente dentro del tema elegido, además de crear, renombrar, cerrar/reabrir, fijar/desfijar y borrar temas.
+• Nuevo campo {tema} y modelo rápido «Con tema (foros)» en las plantillas de lectura y columnas de mensajes.
 • Soporte multilenguaje completo: TelegramAccess ahora está traducido al español, inglés, portugués, francés, alemán e italiano (selector en Edición → Preferencias → General → Idioma de la aplicación).
-• Limpieza de referencias residuales de SocialRSS en avisos, diálogos y agente de red, conservando los créditos de origen.
-• Herramienta actualizada para extraer y compilar catálogos gettext (.pot / .po / .mo) con todas las cadenas de la aplicación.
+• Limpieza de referencias residuales innecesarias de SocialRSS y actualización completa de la documentación, manual y listado de teclas.

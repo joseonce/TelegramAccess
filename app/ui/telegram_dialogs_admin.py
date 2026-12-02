@@ -237,23 +237,23 @@ class TelegramAdminDialog(wx.Dialog):
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
 
     def _on_gestionar_temas(self, event):
-        """Lista los temas del foro y permite renombrar, cerrar/reabrir, fijar o borrar."""
-        def _bg(ctx):
-            return telegram_service.obtener_temas(self.account_id, self.chat_id)
-        def _finish(res, err):
-            if err:
-                notificar(_("Error al cargar temas: {0}").format(err))
-                return
-            if not res:
-                speak(_("No hay temas en este grupo."), interrupt=True)
-                return
-            etiquetas = [t.get("title") or str(t.get("id")) for t in res]
-            dlg = wx.SingleChoiceDialog(self, _("Elija un tema:"), _("Gestionar temas"), etiquetas)
-            if dlg.ShowModal() == wx.ID_OK:
-                self._accion_sobre_tema(res[dlg.GetSelection()])
-            dlg.Destroy()
-        speak(_("Cargando temas..."), interrupt=True)
-        task_manager.start_task(_bg, callback=_finish, pass_context=True)
+        """Lista los temas del foro con el diálogo accesible para abrir, crear, renombrar, cerrar/reabrir, fijar o borrar."""
+        from .telegram_temas_dialog import TelegramTemasDialog
+        dlg = TelegramTemasDialog(self, self.account_id, self.chat_id, self.chat_title, es_admin=True)
+        if dlg.ShowModal() == wx.ID_OK and dlg.elegido:
+            try:
+                p = self.GetParent()
+                if p and hasattr(p, "_tema_filtro"):
+                    if dlg.temas:
+                        p._temas_map = {t["id"]: (t.get("title") or "") for t in dlg.temas if t.get("id")}
+                    p._tema_filtro = dlg.selected_topic_id
+                    p._tema_titulo = dlg.selected_topic_title or ""
+                    p._lectura_inicializada = False
+                    p._refrescar_titulo()
+                    p._cargar_mensajes_cache()
+            except Exception:
+                pass
+        dlg.Destroy()
 
     def _accion_sobre_tema(self, tema):
         tid = tema.get("id")

@@ -9,13 +9,13 @@ Este proyecto surge como una evolución e independización directa del módulo d
 ## Ficha técnica
 
 * **Nombre de la aplicación:** TelegramAccess
-* **Versión:** 1.0.55
+* **Versión:** 1.0.56
 * **Desarrollador / Adaptador:** José Manuel Fernández Cortés
 * **Autor original del módulo matriz ([Social RSS](https://github.com/hxebolax/SocialRSS/releases/latest)):** Héctor J. Benítez Corredera (xebolax)
 * **Licencia:** Software Libre (GNU General Public License v3)
 * **Sistema operativo:** Windows 10 y Windows 11 (64 bits)
 * **Compatibilidad:** Diseñado para ser perfectamente manejable por todos independientemente de su discapacidad, con soporte completo para lectores de pantalla (NVDA, JAWS, Narrador) y navegación íntegra por teclado.
-* **Idioma:** Español
+* **Idiomas:** Español, Inglés, Portugués, Francés, Alemán e Italiano
 * **Tipo de distribución:** Portable (sin necesidad de instalador)
 * **Repositorio oficial en GitHub:** [https://github.com/joseonce/TelegramAccess](https://github.com/joseonce/TelegramAccess)
 * **Enlace de descarga de la última versión:** [Descargar última versión de TelegramAccess](https://github.com/joseonce/TelegramAccess/releases/latest)
@@ -30,7 +30,9 @@ A diferencia de los clientes web o la aplicación estándar de escritorio, Teleg
 ### Lectura y navegación de conversaciones
 * **Foco inteligente en mensajes no leídos:** Al abrir una conversación, el foco se sitúa de inmediato en el primer mensaje que aún no has leído (o en el último revisado si ya están todos al día), facilitando una lectura ordenada y sin desplazamientos innecesarios.
 * **Separador y avisos claros:** Incluye divisores informativos `--- Mensajes no leídos ---` y avisos acústicos al recibir nuevos mensajes.
-* **Plantillas y modelos rápidos de lectura:** Elige al vuelo desde el menú **Ver** o los menús contextuales cómo se leen y qué columnas muestran los chats y mensajes, o personaliza tus propios campos desde **Herramientas → Plantillas de lectura y columnas...**.
+* **Plantillas y modelos rápidos de lectura:** Elige al vuelo desde el menú **Ver** o los menús contextuales cómo se leen y qué columnas muestran los chats y mensajes (incluyendo `{tema}` para foros y el modelo **"Con tema (foros)"**), o personaliza tus propios campos desde **Herramientas → Plantillas de lectura y columnas...**.
+* **Temas de foro (Topics) en supergrupos:** Botón directo **Temas...** (`Alt+A`) para filtrar la conversación por un tema concreto y enviar mensajes, archivos, álbumes o notas de voz directamente dentro de ese tema, además de crear, renombrar, cerrar/reabrir, fijar y borrar temas.
+* **Soporte multilenguaje completo:** Interfaz traducida al español, inglés, portugués, francés, alemán e italiano seleccionable en **Preferencias → General**.
 * **Gestión total por teclado:** Responder, reenviar mensajes individuales o en bloque, editar mensajes propios, borrarlos (con **Supr** o desde el menú), fijar mensajes, reaccionar y guardar en Mensajes Guardados desde el menú contextual (**Tecla Aplicaciones**, **Mayús+F10** o **Ctrl+M**).
 
 ### Carpetas de Telegram y organización de chats

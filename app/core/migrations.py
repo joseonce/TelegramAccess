@@ -258,6 +258,8 @@ def ejecutar_migraciones():
         info_chats = [r[1] for r in db.query("PRAGMA table_info(telegram_chats)")]
         if "username" not in info_chats:
             db.execute("ALTER TABLE telegram_chats ADD COLUMN username TEXT;")
+        if "is_forum" not in info_chats:
+            db.execute("ALTER TABLE telegram_chats ADD COLUMN is_forum INTEGER DEFAULT 0;")
 
         info_msgs = [r[1] for r in db.query("PRAGMA table_info(telegram_messages)")]
         cols_msgs = [

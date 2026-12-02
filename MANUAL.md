@@ -1,6 +1,6 @@
 # TelegramAccess — Manual de Usuario
 
-**Versión 1.0.55**  
+**Versión 1.0.56**  
 **Desarrollador / Adaptador:** José Manuel Fernández Cortés  
 **Autor original de Social RSS:** Héctor J. Benítez Corredera (xebolax)  
 **Licencia:** GPL (Licencia Pública General de GNU)  
@@ -41,12 +41,16 @@ En esta versión independiente adaptada y ampliada por **José Manuel Fernández
    - **Descripción de imágenes con IA (`Ctrl+I`)**, **resumen de mensajes largos con IA** desde el menú contextual y **mejora de redacción con IA (`Ctrl+Shift+R`)** mientras escribes tu mensaje.
 
 3. **Plantillas de lectura, columnas y modelos rápidos:**
-   - Menús rápidos **"Modelo de lectura de chats"** y **"Modelo de lectura de mensajes"** en el menú **Ver** y en los menús contextuales, además del editor avanzado en **Herramientas → Plantillas de lectura y columnas...** con memoria de configuración personalizada y restauración a valores por defecto.
+   - Menús rápidos **"Modelo de lectura de chats"** y **"Modelo de lectura de mensajes"** en el menú **Ver** y en los menús contextuales (incluyendo `{tema}` y **"Con tema (foros)"**), además del editor avanzado en **Herramientas → Plantillas de lectura y columnas...** con memoria de configuración personalizada y restauración a valores por defecto.
 
-4. **Carpetas de Telegram completas:**
+4. **Temas de foro (Topics) e interfaz multilenguaje:**
+   - Soporte completo para navegar, filtrar, publicar y gestionar **temas (topics)** en supergrupos configurados como foro mediante el botón **Temas...** (`Alt+A`), el menú **Más acciones** y **Administrar**.
+   - Interfaz traducida a **6 idiomas** (español, inglés, portugués, francés, alemán e italiano), seleccionable en **Edición → Preferencias → General**.
+
+5. **Carpetas de Telegram completas:**
    - Soporte integral para crear, renombrar, reordenar, compartir por enlace y editar tanto los chats incluidos como los filtros automáticos (Contactos, Grupos, Canales, Bots, Solo no leídos, Sin silenciados).
 
-5. **Sistema de Actualización Automática Integrada:**
+6. **Sistema de Actualización Automática Integrada:**
    - Comprobación transparente de nuevas versiones desde GitHub Releases con verificación SHA-256, descarga protegida y **sonido continuo de espera** que se reproduce tras confirmar el reinicio mientras se instalan los archivos hasta que la nueva versión arranca.
 
 ---
@@ -142,6 +146,13 @@ Al pulsar **Intro** en un chat se abre su ventana de conversación:
 - **Ctrl+M:** Abre el menú contextual del mensaje enfocado sin salir del cuadro de edición.
 - **Tab / Shift+Tab / Escape:** Avanza hacia los botones de acción o regresa a la lista de mensajes.
 
+### Temas de Foro (Topics) en Supergrupos
+En supergrupos con los temas activados aparece automáticamente el botón **Temas...** (`Alt+A`) (también accesible desde **Más acciones → Temas del foro...** y **Administrar → Gestionar temas...**):
+- **Elegir y filtrar un tema:** Pulsa **Intro** sobre cualquier tema de la lista para ver únicamente sus mensajes (el título de la ventana mostrará `Tema: <nombre>`), o elige **"Todos los temas (vista general del grupo)"** para ver el grupo completo.
+- **Publicar directamente en un tema:** Mientras tengas un tema abierto, todos los mensajes, archivos, álbumes o notas de voz que envíes se publicarán automáticamente dentro de ese tema.
+- **Crear y administrar temas:** Desde el mismo diálogo (según permisos o administración) puedes usar los botones o el menú contextual para **Crear tema...**, **Renombrar...**, **Cerrar / Reabrir**, **Fijar / Desfijar**, **Borrar** o **Actualizar (`F5`)**.
+- **Columna `{tema}`:** Añade `{tema}` en tus plantillas o activa el modelo rápido **"Con tema (foros)"** para oír a qué tema pertenece cada mensaje en la vista general.
+
 ---
 
 ## 7. Inteligencia Artificial y Traducción
@@ -212,6 +223,7 @@ Accesible desde el menú **Archivo / Telegram → Telegram Drive (tu nube person
 | **Ctrl+Shift+J** | Insertar fragmento de texto / snippet (en el cuadro de edición) |
 | **Ctrl+Espacio** | Autocompletar `@mención` en grupos (en el cuadro de edición) |
 | **Tab / Shift+Tab / Escape** | Ir a los botones o regresar a la lista de mensajes |
+| **Alt+A** | Abrir el selector/gestor de temas del foro (en supergrupos foro) |
 | **Espacio** | Pausar/Reproducir audio o abrir botones interactivos |
 | **Supr** | Borrar el mensaje enfocado (en la lista de mensajes) |
 | **Ctrl+C** | Copiar texto del mensaje |
