@@ -4,7 +4,7 @@
 Mixin de TelegramService (parte de la refactorización modular).
 """
 from app.services.telegram.telegram_common import (
-    Optional, db, log)
+    Optional, db, log, tg_enums)
 
 
 class _ChatsMixin:
@@ -323,12 +323,17 @@ class _ChatsMixin:
             client = await self._cliente(account_id)
             temas = []
             async for t in client.get_forum_topics(chat_id, limit=limit):
+                if getattr(t, "is_deleted", False):
+                    continue
+                tid = getattr(t, "id", 0)
+                if tid == 1 and getattr(t, "is_hidden", False):
+                    continue
                 temas.append({
-                    "id": getattr(t, "id", 0),
-                    "title": getattr(t, "title", "") or "",
+                    "id": tid,
+                    "title": getattr(t, "title", None) or getattr(t, "name", None) or "",
                     "is_closed": bool(getattr(t, "is_closed", False)),
                     "is_pinned": bool(getattr(t, "is_pinned", False)),
-                    "is_general": bool(getattr(t, "is_general", False) or getattr(t, "id", 0) == 1),
+                    "is_general": bool(getattr(t, "is_general", False) or tid == 1),
                     "unread_count": int(getattr(t, "unread_count", 0) or 0),
                 })
             return temas
@@ -909,7 +914,11 @@ class _ChatsMixin:
                 except Exception:
                     info["online_count"] = 0
                 info["protegido"] = bool(getattr(chat, "has_protected_content", False))
-                info["es_foro"] = bool(getattr(chat, "is_forum", False))
+                forum_enum = getattr(tg_enums.ChatType, "FORUM", None) if tg_enums else None
+                info["es_foro"] = bool(
+                    getattr(chat, "is_forum", False)
+                    or (forum_enum is not None and getattr(chat, "type", None) == forum_enum)
+                )
                 # Grupo de comentarios vinculado (en canales) o canal asociado (en grupos).
                 vinc = getattr(chat, "linked_chat", None)
                 if vinc is not None:

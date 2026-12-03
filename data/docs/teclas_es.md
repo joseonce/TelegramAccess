@@ -1,6 +1,6 @@
 # TelegramAccess — Atajos de Teclado
 
-**Versión 1.0.56**  
+**Versión 1.0.57**  
 **Desarrollador / Adaptador:** José Manuel Fernández Cortés  
 **Autor original de Social RSS:** Héctor J. Benítez Corredera (xebolax)  
 **Licencia:** GPL (Licencia Pública General de GNU)  

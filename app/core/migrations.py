@@ -260,6 +260,11 @@ def ejecutar_migraciones():
             db.execute("ALTER TABLE telegram_chats ADD COLUMN username TEXT;")
         if "is_forum" not in info_chats:
             db.execute("ALTER TABLE telegram_chats ADD COLUMN is_forum INTEGER DEFAULT 0;")
+        # Reparar chats foro/supergrupo guardados anteriormente como 'private' por ChatType.FORUM
+        db.execute(
+            "UPDATE telegram_chats SET chat_type = 'supergroup', is_forum = 1 "
+            "WHERE chat_type = 'private' AND chat_id < 0;"
+        )
 
         info_msgs = [r[1] for r in db.query("PRAGMA table_info(telegram_messages)")]
         cols_msgs = [

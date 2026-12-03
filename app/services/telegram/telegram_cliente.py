@@ -340,9 +340,16 @@ class _ClienteMixin:
                 tg_enums.ChatType.SUPERGROUP: "supergroup",
                 tg_enums.ChatType.CHANNEL: "channel",
             }
-            return mapa.get(t, "private")
-        except Exception:
+            forum_enum = getattr(tg_enums.ChatType, "FORUM", None)
+            if forum_enum is not None:
+                mapa[forum_enum] = "supergroup"
+            if t in mapa:
+                return mapa[t]
+            if getattr(chat, "is_forum", False):
+                return "supergroup"
             return "private"
+        except Exception:
+            return "supergroup" if getattr(chat, "is_forum", False) else "private"
 
     def _guardar_chat(self, account_id: int, dialog):
         chat = dialog.chat
@@ -371,7 +378,11 @@ class _ClienteMixin:
                 last_media = getattr(media, "value", str(media))
 
         protegido = 1 if getattr(chat, "has_protected_content", False) else 0
-        es_foro = 1 if getattr(chat, "is_forum", False) else 0
+        forum_enum = getattr(tg_enums.ChatType, "FORUM", None)
+        es_foro = 1 if (
+            getattr(chat, "is_forum", False)
+            or (forum_enum is not None and getattr(chat, "type", None) == forum_enum)
+        ) else 0
         db.execute("""
             INSERT INTO telegram_chats (id, account_id, chat_id, title, chat_type, username, unread_count, last_message, last_message_date, pinned, muted, verified, last_media_type, protected, is_forum)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -530,7 +541,7 @@ class _ClienteMixin:
         # fila sin volver a la red. Cada Reaction tiene emoji y count (los premium, custom, salen ⭐).
         reactions = self._reacciones_texto(msg)
         # Tema (topic) del foro al que pertenece el mensaje, para poder filtrar la vista por tema.
-        thread_id = getattr(msg, "message_thread_id", None)
+        thread_id = getattr(msg, "message_thread_id", None) or getattr(getattr(msg, "topic", None), "id", None)
         # Enlaces del mensaje: se extraen de las entidades (hipervínculos con texto visible distinto de
         # la URL, p. ej. "Descargar aquí"), de las URLs sueltas del texto y de la vista previa web
         # (web_page). Se guardan como JSON para poder abrirlos sin volver a la red y sin depender de
@@ -581,19 +592,26 @@ class _ClienteMixin:
                      or " ".join(filter(None, [getattr(chat, "first_name", None),
                                                getattr(chat, "last_name", None)]))
                      or getattr(chat, "username", None) or str(chat_id))
+            forum_enum = getattr(tg_enums.ChatType, "FORUM", None)
+            es_foro = 1 if (
+                getattr(chat, "is_forum", False)
+                or (forum_enum is not None and getattr(chat, "type", None) == forum_enum)
+            ) else 0
             db.execute("""
                 INSERT INTO telegram_chats (id, account_id, chat_id, title, chat_type, username,
-                                            unread_count, last_message, last_message_date, last_media_type)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                            unread_count, last_message, last_message_date, last_media_type, is_forum)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                     last_message = excluded.last_message,
                     last_message_date = excluded.last_message_date,
                     last_media_type = excluded.last_media_type,
                     title = excluded.title,
+                    chat_type = excluded.chat_type,
+                    is_forum = MAX(COALESCE(telegram_chats.is_forum, 0), excluded.is_forum),
                     unread_count = unread_count + ?
             """, (f"{account_id}:{chat_id}", account_id, chat_id, title, self._tipo_chat(chat),
                   getattr(chat, "username", None), inc, texto.replace("\n", " ")[:200], fecha,
-                  last_media, inc))
+                  last_media, es_foro, inc))
         except Exception as e:
             log.debug(f"TG: no se pudo actualizar el chat por mensaje nuevo: {e}")
 

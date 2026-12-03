@@ -1,4 +1,4 @@
+• Corrección importante para grupos con temas (foros) en Kurigram: los foros (ChatType.FORUM) ahora se detectan y clasifican correctamente como supergrupos con temas activados (mostrando el botón «Temas...» / Alt+A y sus títulos reales desde ForumTopic.name) y reparando los ya guardados en caché al actualizar.
 • Soporte completo para temas (topics) de foro en supergrupos: botón directo «Temas...» (Alt+A) y gestor accesible para abrir cualquier tema, filtrar mensajes por tema y enviar textos, archivos, álbumes o notas de voz directamente dentro del tema elegido, además de crear, renombrar, cerrar/reabrir, fijar/desfijar y borrar temas.
 • Nuevo campo {tema} y modelo rápido «Con tema (foros)» en las plantillas de lectura y columnas de mensajes.
-• Soporte multilenguaje completo: TelegramAccess ahora está traducido al español, inglés, portugués, francés, alemán e italiano (selector en Edición → Preferencias → General → Idioma de la aplicación).
-• Limpieza de referencias residuales innecesarias de SocialRSS y actualización completa de la documentación, manual y listado de teclas.
+• Soporte multilenguaje completo: español, inglés, portugués, francés, alemán e italiano (selector en Edición → Preferencias → General → Idioma de la aplicación).

@@ -556,7 +556,7 @@ class _ConvAccionesMixin:
             acciones.append((_("Chats en común"), self._on_chats_comun))
         if self.chat_type in ("group", "supergroup", "channel"):
             acciones.append((_("Enviar como (elegir perfil/canal)..."), self._on_enviar_como))
-        if self.chat_type == "supergroup":
+        if self.chat_type == "supergroup" or getattr(self, "_es_foro", False):
             acciones.append((_("Temas del foro (ver por tema)..."), self._on_temas_foro))
         if self.chat_type == "channel":
             acciones.append((_("Potenciar canal (boost)"), self._on_potenciar))
@@ -571,23 +571,34 @@ class _ConvAccionesMixin:
         menu.Destroy()
 
     def _cargar_temas_si_foro(self):
-        """Detecta en segundo plano si el supergrupo tiene temas de foro, muestra el botón 'Temas...'
-        y cachea los títulos para la columna {tema}."""
+        """Detecta en segundo plano si el supergrupo tiene temas de foro, repara el tipo si venía
+        mal clasificado, muestra el botón 'Temas...' y cachea los títulos para la columna {tema}."""
         def _bg(ctx):
             info = telegram_service.obtener_info_chat(self.account_id, self.chat_id) or {}
             es_foro = bool(info.get("es_foro"))
+            tipo_real = info.get("type") or ""
             temas = telegram_service.obtener_temas(self.account_id, self.chat_id) if es_foro else []
-            return es_foro, (temas or [])
+            return es_foro, tipo_real, (temas or [])
         def _finish(res, err):
             if not self or err or not res:
                 return
-            es_foro, temas = res
+            es_foro, tipo_real, temas = res
             self._es_foro = bool(es_foro)
+            cambio_tipo = bool(tipo_real and tipo_real != self.chat_type)
+            if tipo_real in ("group", "supergroup", "channel"):
+                self.chat_type = tipo_real
             try:
-                db.execute("UPDATE telegram_chats SET is_forum = ? WHERE id = ?",
-                           (1 if es_foro else 0, f"{self.account_id}:{self.chat_id}"))
+                if tipo_real:
+                    db.execute("UPDATE telegram_chats SET is_forum = ?, chat_type = ? WHERE id = ?",
+                               (1 if es_foro else 0, tipo_real, f"{self.account_id}:{self.chat_id}"))
+                else:
+                    db.execute("UPDATE telegram_chats SET is_forum = ? WHERE id = ?",
+                               (1 if es_foro else 0, f"{self.account_id}:{self.chat_id}"))
             except Exception:
                 pass
+            if cambio_tipo and self.chat_type in ("group", "supergroup", "channel"):
+                self._comprobar_es_admin()
+                self._comprobar_permiso_publicar()
             if temas:
                 self._temas_map = {t["id"]: (t.get("title") or "") for t in temas if t.get("id")}
             if getattr(self, "btn_temas", None):

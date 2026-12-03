@@ -9,7 +9,7 @@ Este proyecto surge como una evolución e independización directa del módulo d
 ## Ficha técnica
 
 * **Nombre de la aplicación:** TelegramAccess
-* **Versión:** 1.0.56
+* **Versión:** 1.0.57
 * **Desarrollador / Adaptador:** José Manuel Fernández Cortés
 * **Autor original del módulo matriz ([Social RSS](https://github.com/hxebolax/SocialRSS/releases/latest)):** Héctor J. Benítez Corredera (xebolax)
 * **Licencia:** Software Libre (GNU General Public License v3)

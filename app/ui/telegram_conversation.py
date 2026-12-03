@@ -92,7 +92,11 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         self._restaurar_borrador()
         self._comprobar_es_admin()
         self._comprobar_permiso_publicar()
-        if self.chat_type == "supergroup":
+        try:
+            _es_neg = int(self.chat_id) < 0
+        except Exception:
+            _es_neg = False
+        if self.chat_type in ("group", "supergroup") or self._es_foro or (_es_neg and self.chat_type != "channel"):
             self._cargar_temas_si_foro()
 
     def _on_plantillas_actualizadas(self):
@@ -348,7 +352,7 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         # OCULTO y se muestra después (en segundo plano) si la comprobación lo confirma. Antes salía
         # para cualquier grupo/supergrupo/canal aunque no fueras admin.
         self.btn_admin = None
-        if self.chat_type in ("group", "supergroup", "channel"):
+        if self.chat_type != "bot":
             self.btn_admin = wx.Button(self, label=_("Ad&ministrar..."), name=_("Administrar grupo o canal"))
             self.btn_admin.SetHelpText(_("Abre las herramientas de administración del grupo o canal: miembros, permisos, enlaces de invitación y ajustes."))
             self.btn_admin.Bind(wx.EVT_BUTTON, self._on_administrar)
@@ -356,7 +360,7 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
             btn_sizer.Add(self.btn_admin, 0, wx.ALL, 5)
 
         self.btn_temas = None
-        if self.chat_type == "supergroup":
+        if self.chat_type not in ("bot", "channel"):
             self.btn_temas = wx.Button(self, label=_("Tem&as..."), name=_("Temas del foro"))
             self.btn_temas.SetHelpText(_("Abre la lista de temas del foro para leer o escribir dentro de un tema concreto, o gestionar los temas."))
             self.btn_temas.Bind(wx.EVT_BUTTON, self._on_temas_foro)
