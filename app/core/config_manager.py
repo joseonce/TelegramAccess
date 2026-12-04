@@ -109,6 +109,7 @@ DEFAULTS: Dict[str, Any] = {
         "download_subdirs": True,
         "announce_new": True,
         "autoplay_voice": False,
+        "preload_unread_voice": True,
         "mark_read_on_focus": True,
         "show_unread_marker": True,
         "show_unread_divider": True,
@@ -126,7 +127,8 @@ DEFAULTS: Dict[str, Any] = {
         "confirmar_borrado": True,
         "limpiar_temporales": True,
         "cifrado": False,
-        "frecuencia_progreso_seg": 5
+        "frecuencia_progreso_seg": 5,
+        "mostrar_ruta_en": "title"
     },
     "shortcuts": {
         "mappings": {}
@@ -182,6 +184,23 @@ class ConfigManager:
                 self._dirty_in_batch = True
             else:
                 self._save_unlocked()
+
+    def set_diferido(self, section: str, key: str, value: Any, delay: float = 0.4):
+        """Actualiza en memoria al instante y agrupa el guardado en disco tras una breve pausa."""
+        with self.lock:
+            if section not in self._data or not isinstance(self._data[section], dict):
+                self._data[section] = {}
+            self._data[section][key] = value
+            if self._batch_depth > 0:
+                self._dirty_in_batch = True
+                return
+            t = getattr(self, "_save_timer", None)
+            if t is not None:
+                t.cancel()
+            t = threading.Timer(delay, self.save)
+            t.daemon = True
+            self._save_timer = t
+            t.start()
 
     def save(self):
         with self.lock:

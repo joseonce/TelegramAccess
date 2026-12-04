@@ -130,6 +130,16 @@ class PreferencesDialog(_PrefGeneralMixin, _PrefAccMixin, _PrefTelegramMixin, _P
 
     def _on_save(self, event):
         """Valida, guarda los cambios en config_manager y cierra."""
+        if hasattr(self, "cb_tgdrive_cifrado") and self.cb_tgdrive_cifrado.GetValue():
+            clave_cif = self.txt_tgdrive_clave.GetValue() if hasattr(self, "txt_tgdrive_clave") else ""
+            if not clave_cif:
+                from .accessible_controls import mostrar_error
+                mostrar_error(self, _(
+                    "Si activas el cifrado de Telegram Drive debes escribir una clave de cifrado."
+                ))
+                if hasattr(self, "txt_tgdrive_clave"):
+                    self.txt_tgdrive_clave.SetFocus()
+                return
         config.begin_batch()
         try:
             self._recoger_preferencias_en_lote()
@@ -264,6 +274,8 @@ class PreferencesDialog(_PrefGeneralMixin, _PrefAccMixin, _PrefTelegramMixin, _P
             config.set("telegram", "announce_new", self.cb_tg_announce.GetValue())
         if hasattr(self, "cb_tg_autoplay_voice"):
             config.set("telegram", "autoplay_voice", self.cb_tg_autoplay_voice.GetValue())
+        if hasattr(self, "cb_tg_preload_voice"):
+            config.set("telegram", "preload_unread_voice", self.cb_tg_preload_voice.GetValue())
         if hasattr(self, "cb_tg_mark_read"):
             config.set("telegram", "mark_read_on_focus", self.cb_tg_mark_read.GetValue())
         if hasattr(self, "cb_tg_unread_marker"):
@@ -294,6 +306,18 @@ class PreferencesDialog(_PrefGeneralMixin, _PrefAccMixin, _PrefTelegramMixin, _P
             config.set("telegram_drive", "limpiar_temporales", self.cb_tgdrive_limpiar.GetValue())
         if hasattr(self, "spin_tgdrive_progreso"):
             config.set("telegram_drive", "frecuencia_progreso_seg", int(self.spin_tgdrive_progreso.GetValue()))
+        if hasattr(self, "choice_tgdrive_ruta") and hasattr(self, "_tgdrive_ruta_valores"):
+            sel = self.choice_tgdrive_ruta.GetSelection()
+            if 0 <= sel < len(self._tgdrive_ruta_valores):
+                config.set("telegram_drive", "mostrar_ruta_en", self._tgdrive_ruta_valores[sel])
+        event_bus.emit("tgdrive_prefs_changed")
+        if hasattr(self, "cb_tgdrive_cifrado"):
+            quiere_cif = bool(self.cb_tgdrive_cifrado.GetValue())
+            clave_cif = self.txt_tgdrive_clave.GetValue() if hasattr(self, "txt_tgdrive_clave") else ""
+            config.set("telegram_drive", "cifrado", quiere_cif)
+            if clave_cif:
+                from app.core.security import security
+                security.guardar_credencial("telegram_drive", "encryption_key", clave_cif)
 
         # Sonidos
         if hasattr(self, "slider_volume"):

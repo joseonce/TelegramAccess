@@ -157,6 +157,33 @@ class _DriveStorageMixin:
         except Exception:
             return LIMITE_GRATIS
 
+    @staticmethod
+    async def _ejecutar_cancelable(coro, cancelado: Optional[Callable[[], bool]]):
+        """Ejecuta una corrutina cancelando la tarea asyncio casi al instante (cada 0,25 s)
+        si `cancelado()` pasa a True, sin esperar a que termine un bloque colgado."""
+        if not cancelado:
+            return await coro
+        if cancelado():
+            if hasattr(coro, "close"):
+                coro.close()
+            raise TransferenciaCancelada()
+        tarea = asyncio.create_task(coro)
+        try:
+            while not tarea.done():
+                done, _pend = await asyncio.wait({tarea}, timeout=0.25)
+                if done:
+                    break
+                if cancelado():
+                    tarea.cancel()
+                    try:
+                        await tarea
+                    except BaseException:
+                        pass
+                    raise TransferenciaCancelada()
+            return await tarea
+        except asyncio.CancelledError:
+            raise TransferenciaCancelada()
+
     def drive_subir_documento(self, account_id: int, channel_id: int, ruta: str,
                               caption: str = "",
                               progreso: Optional[Callable[[int, int], None]] = None,
@@ -179,19 +206,27 @@ class _DriveStorageMixin:
 
             try:
                 msg = await self._drive_llamar(
-                    lambda: client.send_document(channel_id, ruta, caption=caption or "",
-                                                 file_name=os.path.basename(ruta),
-                                                 progress=_prog, disable_notification=True))
+                    lambda: self._ejecutar_cancelable(
+                        client.send_document(channel_id, ruta, caption=caption or "",
+                                             file_name=os.path.basename(ruta),
+                                             progress=_prog, disable_notification=True),
+                        cancelado,
+                    ))
+            except TransferenciaCancelada:
+                raise
             except Exception as e:
                 if stop is not None and isinstance(e, stop):
                     raise TransferenciaCancelada()
                 raise
             doc = getattr(msg, "document", None)
+            mid = getattr(msg, "id", None)
+            if msg is None or not mid or doc is None or not getattr(doc, "file_id", None):
+                raise RuntimeError(_("Telegram no confirmó la subida del documento (respuesta incompleta)."))
             return {
-                "message_id": getattr(msg, "id", None),
-                "file_id": getattr(doc, "file_id", None) if doc else None,
-                "unique_id": getattr(doc, "file_unique_id", None) if doc else None,
-                "size": getattr(doc, "file_size", 0) if doc else 0,
+                "message_id": mid,
+                "file_id": doc.file_id,
+                "unique_id": getattr(doc, "file_unique_id", None),
+                "size": getattr(doc, "file_size", 0) or 0,
             }
         return self._run(_coro(), timeout=7200)
 
@@ -204,6 +239,8 @@ class _DriveStorageMixin:
         None. `progreso` se envuelve en wx.CallAfter internamente cuando wx está disponible.
         Si `cancelado()` pasa a True durante la descarga, se aborta al instante."""
         async def _coro():
+            if cancelado and cancelado():
+                raise TransferenciaCancelada()
             client = await self._cliente(account_id)
             await self._asegurar_peer_canal(client, account_id, channel_id)
             stop = _stop_transmission_exc()
@@ -214,27 +251,50 @@ class _DriveStorageMixin:
                 if progreso is None:
                     return
                 try:
-                    llamar_en_ui(progreso, current, total)
-                except Exception:
                     progreso(current, total)
+                except Exception:
+                    pass
 
+            if cancelado and cancelado():
+                raise TransferenciaCancelada()
             objetivo = None
             try:
                 objetivo = await self._drive_llamar(
                     lambda: client.get_messages(channel_id, message_id))
             except Exception as e:
                 log.debug("Drive: no se pudo obtener el mensaje %s: %s", message_id, e)
+            if cancelado and cancelado():
+                raise TransferenciaCancelada()
             if objetivo is None and file_id:
                 objetivo = file_id  # descargar por file_id directamente
             if objetivo is None:
                 raise FileNotFoundError("El mensaje del archivo ya no existe en Telegram.")
             try:
                 ruta = await self._drive_llamar(
-                    lambda: client.download_media(objetivo, file_name=destino, progress=_prog))
+                    lambda: self._ejecutar_cancelable(
+                        client.download_media(objetivo, file_name=destino, progress=_prog),
+                        cancelado,
+                    ))
+            except TransferenciaCancelada:
+                for cand in (destino, f"{os.path.abspath(destino)}.temp"):
+                    if os.path.exists(cand):
+                        try:
+                            os.remove(cand)
+                        except Exception:
+                            pass
+                raise
             except Exception as e:
                 if stop is not None and isinstance(e, stop):
                     raise TransferenciaCancelada()
                 raise
+            if ruta is None or (cancelado and cancelado()):
+                for cand in (destino, f"{os.path.abspath(destino)}.temp"):
+                    if os.path.exists(cand):
+                        try:
+                            os.remove(cand)
+                        except Exception:
+                            pass
+                raise TransferenciaCancelada()
             return ruta
         return self._run(_coro(), timeout=7200)
 

@@ -1,6 +1,6 @@
 # TelegramAccess — Manual de Usuario
 
-**Versión 1.0.57**  
+**Versión 1.0.58**  
 **Desarrollador / Adaptador:** José Manuel Fernández Cortés  
 **Autor original de Social RSS:** Héctor J. Benítez Corredera (xebolax)  
 **Licencia:** GPL (Licencia Pública General de GNU)  
@@ -41,7 +41,13 @@ En esta versión independiente adaptada y ampliada por **José Manuel Fernández
    - **Descripción de imágenes con IA (`Ctrl+I`)**, **resumen de mensajes largos con IA** desde el menú contextual y **mejora de redacción con IA (`Ctrl+Shift+R`)** mientras escribes tu mensaje.
 
 3. **Plantillas de lectura, columnas y modelos rápidos:**
-   - Menús rápidos **"Modelo de lectura de chats"** y **"Modelo de lectura de mensajes"** en el menú **Ver** y en los menús contextuales (incluyendo `{tema}` y **"Con tema (foros)"**), además del editor avanzado en **Herramientas → Plantillas de lectura y columnas...** con memoria de configuración personalizada y restauración a valores por defecto.
+   - **Importante (reinicio de columnas):** debido a los cambios en la estructura y orden de columnas (como la columna única `Estado` al principio en Telegram Drive), tras actualizar desde una versión anterior es recomendable abrir **Herramientas → Plantillas de lectura y columnas...** y pulsar **Restaurar esta** o **Restaurar todas** para reiniciar la configuración de columnas.
+   - Al cerrar una conversación, el foco vuelve al mismo chat en la lista; además puedes escribir la inicial (o varias letras seguidas) para saltar rápidamente a cualquier chat o contacto.
+   - Nueva categoría **Archivados** en el árbol de navegación (`Alt+1`), menú contextual dinámico **Archivar este chat** / **Desarchivar este chat** y sincronización real con el móvil/servidor al borrar o silenciar chats.
+   - Botón **Copiar enlace del chat (`Alt+L`)** en **Propiedades** del chat.
+
+4. **Copias de Seguridad Cifradas (Migración entre ordenadores):**
+   - Desde **Archivo → Exportar copia de seguridad (migración)...** e **Importar copia de seguridad...** puedes trasladar toda tu configuración a otro PC (ajustes, plantillas, atajos, sesiones, base de datos SQLite y credenciales `api_id`, `api_hash`, claves de IA y clave de cifrado de Drive) protegidas con contraseña.
 
 4. **Temas de foro (Topics) e interfaz multilenguaje:**
    - Soporte completo para navegar, filtrar, publicar y gestionar **temas (topics)** en supergrupos configurados como foro mediante el botón **Temas...** (`Alt+A`), el menú **Más acciones** y **Administrar**.
@@ -147,7 +153,7 @@ Al pulsar **Intro** en un chat se abre su ventana de conversación:
 - **Tab / Shift+Tab / Escape:** Avanza hacia los botones de acción o regresa a la lista de mensajes.
 
 ### Temas de Foro (Topics) en Supergrupos
-En supergrupos con los temas activados aparece automáticamente el botón **Temas...** (`Alt+A`) (también accesible desde **Más acciones → Temas del foro...** y **Administrar → Gestionar temas...**):
+En supergrupos con los temas activados, al abrir el chat se muestra directamente la lista de temas enfocando el primero con mensajes sin leer, y al abrir un tema el cursor se posiciona en su primer mensaje no leído (también accesible mediante el botón **Temas...** (`Alt+A`), **Más acciones → Temas del foro...** y **Administrar → Gestionar temas...**):
 - **Elegir y filtrar un tema:** Pulsa **Intro** sobre cualquier tema de la lista para ver únicamente sus mensajes (el título de la ventana mostrará `Tema: <nombre>`), o elige **"Todos los temas (vista general del grupo)"** para ver el grupo completo.
 - **Publicar directamente en un tema:** Mientras tengas un tema abierto, todos los mensajes, archivos, álbumes o notas de voz que envíes se publicarán automáticamente dentro de ese tema.
 - **Crear y administrar temas:** Desde el mismo diálogo (según permisos o administración) puedes usar los botones o el menú contextual para **Crear tema...**, **Renombrar...**, **Cerrar / Reabrir**, **Fijar / Desfijar**, **Borrar** o **Actualizar (`F5`)**.
@@ -168,22 +174,24 @@ En **Preferencias (`Ctrl+P`) → Inteligencia Artificial**:
 ## 8. Telegram Drive (Tu nube personal)
 
 Accesible desde el menú **Archivo / Telegram → Telegram Drive (tu nube personal)...** o con **Ctrl+Shift+U**:
-- Almacena cualquier tipo de archivo o carpeta en un canal privado seguro de tu cuenta de Telegram sin límites de cuota general.
+- Almacena cualquier tipo de archivo o carpeta en un canal privado seguro de tu cuenta de Telegram sin límites de cuota general, con **cifrado opcional AES-256-GCM en streaming** configurable en **Preferencias → Telegram Drive**.
 - **Gestión de archivos:**
   - Crear carpetas (**Ctrl+Mayús+N**).
-  - Subir archivos (**Ctrl+U**) o carpetas completas recursivamente (**Ctrl+Mayús+U**).
+  - Subir archivos (**Ctrl+U**), carpetas completas recursivamente (**Ctrl+Mayús+U**) o pegar/arrastrar directamente desde el Explorador de Windows (**Ctrl+V**).
   - Descargar archivos o carpetas (**Ctrl+D**).
   - Renombrar (**Ctrl+F2**), cortar/copiar/pegar (**Ctrl+X / C / V**), propiedades (**Alt+Intro**).
-  - Enviar a la papelera (**Supr**) o eliminar definitivamente (**Mayús+Supr**).
+  - Enviar a la papelera (**Supr**) o eliminar definitivamente (**Mayús+Supr**, también desde el menú contextual).
   - Buscar en la nube (**Ctrl+F**) y leer estado (**Ctrl+Mayús+B**).
-- **Archivos grandes:** Se particionan de forma automática al subir y se recomponen al descargar de manera transparente.
+  - **Columnas y ruta:** la columna **Estado** se sitúa al principio a la izquierda (indicando *Marcado* o *Cifrado*). En **Preferencias → Telegram Drive** puedes elegir mostrar la ruta en la barra de título o en la barra de estado.
+- **Ventana no modal de Transferencias (`Ver → Transferencias...`):** permite volver libremente a Telegram Drive sin bloquearlo (`Escape` o `Ctrl+W` para cerrar). La columna **Estado** aparece la primera a la izquierda, soporta selección múltiple (`Espacio`, `Ctrl+A`), botones dinámicos **Detener** y **Reintentar**, quitar terminadas con `Supr`, cancelación real de subidas/descargas y anuncio periódico de progreso por voz solo cuando la aplicación está en primer plano.
+- **Archivos grandes:** Se particionan de forma automática al subir (con validación estricta de todas sus partes y deduplicación segura) y se recomponen al descargar de manera transparente.
 
 ---
 
 ## 9. Carpetas, Plantillas, Seguridad y Actualizaciones
 
 - **Carpetas de chats (`Telegram → Carpetas...`):** Crea carpetas, edita con **Intro** o el botón **Editar chats/filtros...** qué chats o categorías (*Contactos*, *No contactos*, *Grupos*, *Canales*, *Bots*, *Excluir silenciados*, *Solo no leídos*) incluyen, renómbralas conservando su contenido, reordénalas o compártelas mediante enlace de invitación.
-- **Plantillas de lectura y columnas (`Herramientas → Plantillas de lectura y columnas...`):** Personaliza los campos y columnas de chats, mensajes, miembros y Telegram Drive. Recuerda tu configuración personalizada y permite volver a los valores de fábrica con **Restaurar esta** o **Restaurar todas**.
+- **Plantillas de lectura y columnas (`Herramientas → Plantillas de lectura y columnas...`):** Personaliza los campos y columnas de chats, mensajes, miembros y Telegram Drive. Recuerda tu configuración personalizada y permite volver a los valores de fábrica con **Restaurar esta** o **Restaurar todas**. *(Importante: tras actualizar a v1.0.58 se recomienda pulsar **Restaurar esta** o **Restaurar todas** en este diálogo para reiniciar la configuración de columnas al nuevo diseño con `Estado` al principio en Drive.)*
 - **Personalizar teclas (`Edición / Herramientas → Personalizar atajos de teclado...`):** Adapta los atajos principales a tu preferencia.
 - **Fragmentos de texto (`Herramientas → Fragmentos de texto (snippets)...`):** Guarda respuestas o textos frecuentes para insertarlos rápidamente con `Ctrl+Shift+J`.
 - **Actualizaciones automáticas (`Ayuda → Buscar actualizaciones...`):** Descarga y verifica por SHA-256 las nuevas versiones desde GitHub (`https://github.com/joseonce/TelegramAccess`). Tras aceptar el diálogo final de confirmación (*"La nueva versión se ha descargado y verificado correctamente..."* —donde **Intro** activa **Aceptar** directamente desde el texto—), suena un **aviso acústico continuo de espera** mientras se instalan los archivos y hasta que la app reinicia en la nueva versión.
@@ -243,7 +251,9 @@ Accesible desde el menú **Archivo / Telegram → Telegram Drive (tu nube person
 | **Shift+Izquierda / Shift+Derecha** | Retroceder / avanzar 5 s (con audio activo o en pausa) |
 | **Ctrl+Izquierda / Ctrl+Derecha** | Retroceder / avanzar 15 s (con audio activo o en pausa) |
 | **Ctrl+Shift+Izquierda / Ctrl+Shift+Derecha** | Retroceder / avanzar 30 s (con audio activo o en pausa) |
-| **F7 / F8** | Reducir / aumentar velocidad |
+| **F6** | Alternar velocidad rápida de reproducción (1.0x / 1.5x / 2.0x) |
+| **Mayús+F7 / Mayús+F8** | Velocidad directa 1.5x / 2.0x (alternar con 1.0x) |
+| **F7 / F8** | Reducir / aumentar velocidad (-/+ 0.25x) |
 | **F9 / F10** | Bajar / subir volumen |
 
 ---

@@ -85,6 +85,32 @@ class _PrefTelegramMixin:
             "solo al siguiente hasta que no quede ninguno. Pausas y reanudas con Espacio."))
         sizer.Add(self.cb_tg_autoplay_voice, 0, wx.ALL, 5)
 
+        # Precargar mensajes de voz no leídos en segundo plano al abrir un chat
+        self.cb_tg_preload_voice = wx.CheckBox(
+            panel,
+            label=_("Descargar en segundo plano los mensajes de voz no leídos al entrar en un chat"),
+            name=_("Precargar notas de voz no leídas en segundo plano"),
+        )
+        self.cb_tg_preload_voice.SetValue(bool(config.get("telegram", "preload_unread_voice", True)))
+        self.cb_tg_preload_voice.SetHelpText(_(
+            "Cuando abres un chat con notas de voz sin leer, las descarga y prepara en segundo plano para que al pulsar Espacio empiecen al instante."
+        ))
+        sizer.Add(self.cb_tg_preload_voice, 0, wx.ALL, 5)
+
+        _n_cache, _b_cache = telegram_service.obtener_tamano_cache_voces()
+        self.btn_tg_clear_voice_cache = wx.Button(
+            panel,
+            label=_("Borrar &caché de mensajes de voz descargados ({0})...").format(
+                self._formatear_bytes_cache(_b_cache)
+            ),
+            name=_("Borrar caché de mensajes de voz descargados"),
+        )
+        self.btn_tg_clear_voice_cache.SetHelpText(_(
+            "Elimina los archivos de notas de voz precargados y temporales acumulados para liberar espacio en disco."
+        ))
+        self.btn_tg_clear_voice_cache.Bind(wx.EVT_BUTTON, self._on_borrar_cache_voces)
+        sizer.Add(self.btn_tg_clear_voice_cache, 0, wx.LEFT | wx.BOTTOM, 10)
+
         # Marcar mensajes como leídos al pasar el foco por ellos
         self.cb_tg_mark_read = wx.CheckBox(
             panel, label=_("Marcar los mensajes como leídos al pasar por ellos"),
@@ -132,6 +158,49 @@ class _PrefTelegramMixin:
 
         panel.SetSizer(sizer)
         return panel
+
+    @staticmethod
+    def _formatear_bytes_cache(num_bytes: int) -> str:
+        val = float(max(0, int(num_bytes or 0)))
+        for unidad in ("B", "KB", "MB", "GB"):
+            if val < 1024.0 or unidad == "GB":
+                return f"{int(val)} B" if unidad == "B" else f"{val:.1f} {unidad}"
+            val /= 1024.0
+        return "0 B"
+
+    def _on_borrar_cache_voces(self, event):
+        from app.services.telegram.telegram_service import telegram_service
+        from .accessible_controls import confirmar
+        from app.core.speech import speak, notificar
+        n_archivos, n_bytes = telegram_service.obtener_tamano_cache_voces()
+        if n_archivos <= 0:
+            self.btn_tg_clear_voice_cache.SetLabel(
+                _("Borrar &caché de mensajes de voz descargados (0 B)...")
+            )
+            notificar(_("La caché de mensajes descargados ya está vacía."))
+            return
+        tam_txt = self._formatear_bytes_cache(n_bytes)
+        if confirmar(
+            self,
+            _("Se eliminarán {0} archivos temporales y notas de voz precargadas ({1}). Los archivos que descargaste manualmente en tu carpeta de descargas no se tocarán.\n\n¿Continuar?").format(
+                n_archivos, tam_txt
+            ),
+            _("Borrar caché de mensajes descargados"),
+        ) != wx.ID_YES:
+            return
+        borrados, liberados = telegram_service.borrar_cache_voces()
+        _cant, restante = telegram_service.obtener_tamano_cache_voces()
+        self.btn_tg_clear_voice_cache.SetLabel(
+            _("Borrar &caché de mensajes de voz descargados ({0})...").format(
+                self._formatear_bytes_cache(restante)
+            )
+        )
+        speak(
+            _("Caché borrada: {0} archivos eliminados ({1} liberados).").format(
+                borrados, self._formatear_bytes_cache(liberados)
+            ),
+            interrupt=True,
+        )
 
     def _panel_telegram_drive(self, parent) -> wx.Panel:
         """Subsección de Telegram: opciones de Telegram Drive (la nube personal)."""
@@ -186,6 +255,50 @@ class _PrefTelegramMixin:
             initial=int(config.get("telegram_drive", "frecuencia_progreso_seg", 5)),
             name=_("Frecuencia de anuncio de progreso de Telegram Drive"))
         sizer.Add(self.spin_tgdrive_progreso, 0, wx.LEFT | wx.BOTTOM, 10)
+
+        sizer.Add(wx.StaticText(panel, label=_("Mostrar la ruta actual de Telegram Drive en:")), 0, wx.ALL, 5)
+        self._tgdrive_ruta_valores = ["title", "status"]
+        self.choice_tgdrive_ruta = wx.Choice(
+            panel,
+            choices=[_("Barra de título"), _("Barra de estado")],
+            name=_("Dónde mostrar la ruta de Telegram Drive"),
+        )
+        ruta_en = config.get("telegram_drive", "mostrar_ruta_en", "title")
+        self.choice_tgdrive_ruta.SetSelection(
+            self._tgdrive_ruta_valores.index(ruta_en)
+            if ruta_en in self._tgdrive_ruta_valores
+            else 0
+        )
+        self.choice_tgdrive_ruta.SetHelpText(_(
+            "Elige si prefieres consultar la carpeta o vista actual de Telegram Drive en la barra de título o en la barra de estado."
+        ))
+        sizer.Add(self.choice_tgdrive_ruta, 0, wx.LEFT | wx.BOTTOM, 10)
+
+        self.cb_tgdrive_cifrado = wx.CheckBox(
+            panel,
+            label=_("Cifrar los archivos antes de subirlos a Telegram Drive (AES-256)"),
+            name=_("Cifrar archivos de Telegram Drive"),
+        )
+        self.cb_tgdrive_cifrado.SetValue(bool(config.get("telegram_drive", "cifrado", False)))
+        self.cb_tgdrive_cifrado.SetHelpText(_(
+            "Cifra localmente cada archivo antes de subirlo al canal privado de Telegram y lo descifra automáticamente al descargarlo."
+        ))
+        sizer.Add(self.cb_tgdrive_cifrado, 0, wx.LEFT | wx.BOTTOM, 8)
+
+        sizer.Add(wx.StaticText(panel, label=_("Clave de cifrado de Telegram Drive (necesaria para descifrar después):")), 0, wx.ALL, 5)
+        from app.core.security import security
+        clave_guardada = security.obtener_credencial("telegram_drive", "encryption_key") or ""
+        self.txt_tgdrive_clave = AccessibleTextCtrl(
+            panel,
+            value=clave_guardada,
+            style=wx.TE_PASSWORD,
+            name=_("Clave de cifrado de Telegram Drive"),
+            ayuda_texto=_(
+                "Contraseña que se usará para cifrar al subir y descifrar al descargar en Telegram Drive. "
+                "Guárdala también con «Exportar copia de seguridad» o en un lugar seguro."
+            ),
+        )
+        sizer.Add(self.txt_tgdrive_clave, 0, wx.EXPAND | wx.ALL, 5)
 
         panel.SetSizer(sizer)
         return panel

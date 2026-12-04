@@ -167,32 +167,40 @@ class _ConvMensajesMixin:
             pass
 
         return pos
+    @staticmethod
+    def _manejar_atajo_audio(code: int, mods: int) -> bool:
+        """Procesa los atajos del reproductor (F2, F4, F6..F10 y Shift+F7/F8). Devuelve True si se consumió."""
+        from app.services.media_player.player_service import player_service
+        if mods == wx.MOD_NONE:
+            acciones = {
+                wx.WXK_F2: player_service.alternar_pausa,
+                wx.WXK_F4: player_service.detener_con_aviso,
+                wx.WXK_F6: player_service.alternar_velocidad_rapida,
+                wx.WXK_F7: player_service.bajar_velocidad,
+                wx.WXK_F8: player_service.subir_velocidad,
+                wx.WXK_F9: player_service.bajar_volumen,
+                wx.WXK_F10: player_service.subir_volumen,
+            }
+            fn = acciones.get(code)
+            if fn:
+                fn()
+                return True
+        elif mods == wx.MOD_SHIFT:
+            if code == wx.WXK_F7:
+                player_service.alternar_velocidad_preset(1.5)
+                return True
+            if code == wx.WXK_F8:
+                player_service.alternar_velocidad_preset(2.0)
+                return True
+        return False
+
     def _on_key_down(self, event):
         code = event.GetKeyCode()
         mods = event.GetModifiers()
 
-        # Atajos multimedia mientras se redacta (F2, F4, F7..F10). F1 queda libre para Manual.
-        if mods == wx.MOD_NONE and code in (wx.WXK_F2, wx.WXK_F4,
-                                            wx.WXK_F7, wx.WXK_F8, wx.WXK_F9, wx.WXK_F10):
-            from app.services.media_player.player_service import player_service
-            if code == wx.WXK_F2:
-                player_service.alternar_pausa()
-                return
-            elif code == wx.WXK_F4:
-                player_service.detener_con_aviso()
-                return
-            elif code == wx.WXK_F7:
-                player_service.bajar_velocidad()
-                return
-            elif code == wx.WXK_F8:
-                player_service.subir_velocidad()
-                return
-            elif code == wx.WXK_F9:
-                player_service.bajar_volumen()
-                return
-            elif code == wx.WXK_F10:
-                player_service.subir_volumen()
-                return
+        # Atajos multimedia mientras se redacta (F2, F4, F6..F10, Shift+F7/F8). F1 queda libre para Manual.
+        if self._manejar_atajo_audio(code, mods):
+            return
 
         if mods == wx.MOD_CONTROL and code in (ord('M'), ord('m')):
             # Ctrl+M: abrir directamente el menú del mensaje seleccionado o más reciente
@@ -323,17 +331,26 @@ class _ConvMensajesMixin:
         # _max_leido_msg_id = id del último mensaje que ya has leído; lo que tenga id mayor está sin
         # leer y lleva el aviso "(nuevo)". El id se GUARDA en la base (last_read_message_id), así que
         # al volver a abrir el chat se retoma exactamente donde lo dejaste, no "unos mensajes atrás".
-        fila = db.query_one("SELECT unread_count, COALESCE(last_read_message_id, 0) "
-                            "FROM telegram_chats WHERE id = ?",
-                            (f"{self.account_id}:{self.chat_id}",))
-        no_leidos = (fila[0] if fila else 0) or 0
-        leido_guardado = (fila[1] if fila else 0) or 0
+        if tema is not None:
+            fila_t = db.query_one(
+                "SELECT unread_count, COALESCE(last_read_message_id, 0) "
+                "FROM telegram_topic_reads WHERE id = ?",
+                (f"{self.account_id}:{self.chat_id}:{tema}",),
+            )
+            no_leidos = (fila_t[0] if fila_t else 0) or 0
+            leido_guardado = (fila_t[1] if fila_t else 0) or 0
+        else:
+            fila = db.query_one("SELECT unread_count, COALESCE(last_read_message_id, 0) "
+                                "FROM telegram_chats WHERE id = ?",
+                                (f"{self.account_id}:{self.chat_id}",))
+            no_leidos = (fila[0] if fila else 0) or 0
+            leido_guardado = (fila[1] if fila else 0) or 0
 
         # PAGINACIÓN: la conversación NO carga todo el historial (un chat grande congelaba
         # la ventana y disparaba la memoria; la lista no es virtual). Se cargan los últimos
         # `_ventana_msgs` mensajes —suficiente para cubrir todos los no leídos con margen—
         # y el botón "Cargar mensajes anteriores" amplía la ventana hacia atrás por lotes.
-        if not getattr(self, "_ventana_msgs", 0):
+        if not getattr(self, "_ventana_msgs", 0) or no_leidos + 50 > getattr(self, "_ventana_msgs", 0):
             self._ventana_msgs = max(300, no_leidos + 50)
         total_bd = (db.query_one("""
             SELECT COUNT(*) FROM telegram_messages
@@ -349,9 +366,18 @@ class _ConvMensajesMixin:
 
         n_total = len(rows)
         self._actualizar_boton_anteriores(total_bd - n_total)
+        # Si aún hay no leídos pendientes de sincronizar del servidor al abrir, no fijamos todavía
+        # la frontera definitiva ni marcamos mensajes viejos de caché como si fueran los nuevos.
+        es_provisional = (
+            no_leidos > 0
+            and not getattr(self, "_historial_sincronizado", False)
+        )
         if not getattr(self, "_lectura_inicializada", False):
-            self._lectura_inicializada = True
-            self._max_leido_msg_id = self._frontera_inicial(rows, no_leidos, leido_guardado)
+            if rows and not es_provisional:
+                self._lectura_inicializada = True
+                self._max_leido_msg_id = self._frontera_inicial(rows, no_leidos, leido_guardado)
+            elif not rows or es_provisional:
+                self._max_leido_msg_id = leido_guardado or 0
 
         col_content = self._col_msg("content")
         marcar_nuevo = config.get("telegram", "show_unread_marker", True)
@@ -385,12 +411,24 @@ class _ConvMensajesMixin:
         if n > 0:
             if objetivo is None:
                 objetivo = n - 1
-            self.lista_msgs.Focus(objetivo)
-            self.lista_msgs.Select(objetivo)
-            self.lista_msgs.EnsureVisible(objetivo)
-            self.lista_msgs.SetFocus()
-            if no_leidos > 0:
-                speak(_("{0} mensajes sin leer. Te dejo en el primero.").format(no_leidos), interrupt=False)
+            if not es_provisional:
+                self._precargar_voces_no_leidas()
+            self._suprimir_marcado_foco = bool(es_provisional)
+            try:
+                self.lista_msgs.Focus(objetivo)
+                self.lista_msgs.Select(objetivo)
+                self.lista_msgs.EnsureVisible(objetivo)
+                self.lista_msgs.SetFocus()
+            finally:
+                self._suprimir_marcado_foco = False
+            if not es_provisional:
+                if no_leidos > 0:
+                    speak(_("{0} mensajes sin leer. Te dejo en el primero.").format(no_leidos), interrupt=False)
+                if config.get("telegram", "mark_read_on_focus", True) and getattr(self, "_lectura_inicializada", False):
+                    if 0 <= objetivo < len(self.msg_rows) and not self.msg_rows[objetivo].get("_separador"):
+                        self._marcar_leido_hasta_idx(objetivo)
+                    if no_leidos > 0 and self._restantes_no_leidos() == 0:
+                        self._programar_marcar_leido_servidor()
 
     def _insertar_separador_no_leidos(self, fila):
         """Inserta la fila separadora "Mensajes no leídos" y su metadato en msg_rows.
@@ -540,7 +578,7 @@ class _ConvMensajesMixin:
             evento = evento_sonido_media(self.msg_rows[idx].get("media_type"))
             if evento:
                 event_bus.emit("sound_trigger", evento)
-            if config.get("telegram", "mark_read_on_focus", True):
+            if config.get("telegram", "mark_read_on_focus", True) and not getattr(self, "_suprimir_marcado_foco", False):
                 self._marcar_leido_hasta_idx(idx)
         event.Skip()
 
@@ -584,16 +622,28 @@ class _ConvMensajesMixin:
         self._programar_marcar_leido_servidor()
 
     def _guardar_punto_lectura(self, mid):
-        """Guarda EN LOCAL el id del último mensaje leído (solo si avanza). Es lo que hace que al
-        volver a abrir el chat te deje justo donde lo dejaste, sin depender de unread_count del
-        servidor —que no cuenta tus mensajes ni los de servicio y desplazaba la marca hacia atrás."""
+        """Guarda EN LOCAL el id del último mensaje leído (solo si avanza), tanto del tema activo
+        como del chat general."""
         if not mid:
             return
         try:
-            db.execute(
-                "UPDATE telegram_chats SET last_read_message_id = ? "
-                "WHERE id = ? AND COALESCE(last_read_message_id, 0) < ?",
-                (mid, f"{self.account_id}:{self.chat_id}", mid))
+            tema = getattr(self, "_tema_filtro", None)
+            if tema is not None:
+                db.execute("""
+                    INSERT INTO telegram_topic_reads (id, account_id, chat_id, topic_id, unread_count, last_read_message_id)
+                    VALUES (?, ?, ?, ?, 0, ?)
+                    ON CONFLICT(id) DO UPDATE SET
+                        last_read_message_id = CASE
+                            WHEN COALESCE(telegram_topic_reads.last_read_message_id, 0) < excluded.last_read_message_id
+                            THEN excluded.last_read_message_id
+                            ELSE telegram_topic_reads.last_read_message_id
+                        END
+                """, (f"{self.account_id}:{self.chat_id}:{tema}", self.account_id, self.chat_id, tema, mid))
+            else:
+                db.execute(
+                    "UPDATE telegram_chats SET last_read_message_id = ? "
+                    "WHERE id = ? AND COALESCE(last_read_message_id, 0) < ?",
+                    (mid, f"{self.account_id}:{self.chat_id}", mid))
         except Exception:
             pass
 
@@ -610,9 +660,14 @@ class _ConvMensajesMixin:
             self._marcar_leido_servidor_ahora()
 
     def _restantes_no_leidos(self):
-        """Número de mensajes cargados con id mayor que _max_leido_msg_id (los que quedan sin leer)."""
+        """Número de mensajes ENTRANTES cargados con id mayor que _max_leido_msg_id (los que quedan sin leer)."""
         mx = getattr(self, "_max_leido_msg_id", 0)
-        return sum(1 for m in self.msg_rows if (m.get("message_id") or 0) > mx)
+        return sum(
+            1 for m in self.msg_rows
+            if not m.get("_separador", False)
+            and not m.get("outgoing", False)
+            and (m.get("message_id") or 0) > mx
+        )
 
     def _marcar_leido_servidor_ahora(self):
         max_id = getattr(self, "_max_leido_msg_id", 0)
@@ -620,9 +675,13 @@ class _ConvMensajesMixin:
             return
         cuenta, chat = self.account_id, self.chat_id
         restantes = self._restantes_no_leidos()
+        tema = getattr(self, "_tema_filtro", None)
 
         def _bg(ctx):
-            telegram_service.marcar_leido_hasta(cuenta, chat, max_id, restantes)
+            if tema is not None:
+                telegram_service.marcar_tema_leido_hasta(cuenta, chat, tema, max_id, restantes)
+            else:
+                telegram_service.marcar_leido_hasta(cuenta, chat, max_id, restantes)
         task_manager.start_task(_bg, pass_context=True)
 
     def _persistir_leido_al_salir(self):
@@ -641,34 +700,16 @@ class _ConvMensajesMixin:
         code = event.GetKeyCode()
         mods = event.GetModifiers()
 
-        # Atajos multimedia desde la lista de mensajes (F2, F4, F7..F10; las flechas con audio
+        # Atajos multimedia desde la lista de mensajes (F2, F4, F6..F10, Shift+F7/F8; las flechas con audio
         # activo las resuelve AccessibleListCtrl._on_key_down vía player_service.manejar_flecha_audio).
-        if mods == wx.MOD_NONE:
-            if code == wx.WXK_DELETE:
-                idx = self._indice_msg_actual()
-                if 0 <= idx < len(self.msg_rows):
-                    meta = self.msg_rows[idx]
-                    self._on_borrar(meta)
-                return
-            from app.services.media_player.player_service import player_service
-            if code == wx.WXK_F2:
-                player_service.alternar_pausa()
-                return
-            elif code == wx.WXK_F4:
-                player_service.detener_con_aviso()
-                return
-            elif code == wx.WXK_F7:
-                player_service.bajar_velocidad()
-                return
-            elif code == wx.WXK_F8:
-                player_service.subir_velocidad()
-                return
-            elif code == wx.WXK_F9:
-                player_service.bajar_volumen()
-                return
-            elif code == wx.WXK_F10:
-                player_service.subir_volumen()
-                return
+        if mods == wx.MOD_NONE and code == wx.WXK_DELETE:
+            idx = self._indice_msg_actual()
+            if 0 <= idx < len(self.msg_rows):
+                meta = self.msg_rows[idx]
+                self._on_borrar(meta)
+            return
+        if self._manejar_atajo_audio(code, mods):
+            return
 
         # Menú contextual del mensaje (tecla Aplicaciones, Shift+F10 o Ctrl+M)
         if (code in (wx.WXK_MENU, wx.WXK_WINDOWS_MENU) and mods == wx.MOD_NONE) or \
@@ -787,10 +828,64 @@ class _ConvMensajesMixin:
                       else _("Siguiente nota de voz."), interrupt=True)
             else:
                 speak(_("Reproduciendo. Pulse Espacio para pausar."), interrupt=True)
-            # Si está activada la autorreproducción, encadenar las siguientes notas de voz/audio.
+        # Si está activada la autorreproducción, encadenar las siguientes notas de voz/audio.
             self._autoplay_iniciar_cadena()
 
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
+
+    def _precargar_voces_no_leidas(self):
+        """Descarga en segundo plano las notas de voz no leídas de la conversación (si está activado)."""
+        if getattr(self, "_conv_cerrada", False):
+            return
+        if not config.get("telegram", "preload_unread_voice", True):
+            return
+        import os, threading
+        ya_en_cola = getattr(self, "_voces_precargadas_ids", None)
+        if ya_en_cola is None:
+            ya_en_cola = set()
+            self._voces_precargadas_ids = ya_en_cola
+        pendientes = []
+        for m in list(getattr(self, "msg_rows", []) or []):
+            if m.get("_separador") or m.get("leido", True) or m.get("media_type") != "voice":
+                continue
+            mid = m.get("message_id")
+            if not mid or mid in ya_en_cola:
+                continue
+            ruta = m.get("media_path")
+            if ruta and os.path.exists(ruta):
+                ya_en_cola.add(mid)
+                continue
+            ya_en_cola.add(mid)
+            pendientes.append(mid)
+        if not pendientes:
+            return
+        acc, chat = self.account_id, self.chat_id
+
+        def _worker():
+            for mid in pendientes:
+                if getattr(self, "_conv_cerrada", False):
+                    break
+                try:
+                    ruta = telegram_service.descargar_voz_cache(acc, chat, mid)
+                except Exception:
+                    ruta = None
+                if ruta and not getattr(self, "_conv_cerrada", False):
+                    def _actualizar(m_id=mid, r=ruta):
+                        if not self or getattr(self, "_conv_cerrada", False):
+                            return
+                        for j, item in enumerate(getattr(self, "msg_rows", []) or []):
+                            if item.get("message_id") == m_id:
+                                item["media_path"] = r
+                                item["descargado"] = True
+                                if hasattr(self, "_refrescar_descarga_fila"):
+                                    self._refrescar_descarga_fila(j, True)
+                                break
+                    try:
+                        wx.CallAfter(_actualizar)
+                    except Exception:
+                        pass
+
+        threading.Thread(target=_worker, daemon=True).start()
 
     # --- COLA DE AUTORREPRODUCCIÓN DE NOTAS DE VOZ / AUDIOS ---
     def _autoplay_activo(self):

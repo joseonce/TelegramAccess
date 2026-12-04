@@ -153,7 +153,7 @@ class MainFrame(wx.Frame):
             style=wx.LC_REPORT | wx.LC_SINGLE_SEL,
             name=_("Lista de chats"),
             ayuda_texto=_(
-                "Lista de chats. Pulsa Intro para abrir la conversación, F5 para actualizar desde Telegram, Ctrl+M para marcar leído/no leído, Ctrl+B para fijar, Supr para salir o borrar, y Aplicaciones o Mayús+F10 para ver todas las acciones."
+                "Lista de chats. Escribe una letra para saltar a un chat por su nombre, pulsa Intro para abrir la conversación, F5 para actualizar desde Telegram, Ctrl+M para marcar leído/no leído, Ctrl+B para fijar, Supr para salir o borrar, y Aplicaciones o Mayús+F10 para ver todas las acciones."
             )
         )
         sizer_lista.Add(self.lbl_lista, 0, wx.ALL, 4)
@@ -175,6 +175,7 @@ class MainFrame(wx.Frame):
         self.lista_items.Bind(wx.EVT_LIST_ITEM_ACTIVATED, self._on_chat_activated)
         self.lista_items.Bind(wx.EVT_CONTEXT_MENU, self._on_context_menu)
         self.lista_items.Bind(wx.EVT_KEY_DOWN, self._on_list_key_down)
+        self.lista_items.Bind(wx.EVT_CHAR, self._on_list_char)
 
         # Temporizador para refresco periódico
         self.timer_sync = wx.Timer(self)
@@ -199,6 +200,12 @@ class MainFrame(wx.Frame):
         menu_archivo.AppendSeparator()
         item_drive = menu_archivo.Append(wx.ID_ANY, _("Telegram Drive (tu nube personal)...\tCtrl+Shift+U"), _("Abrir el explorador de archivos en la nube"))
         self.Bind(wx.EVT_MENU, self._on_tg_drive, item_drive)
+
+        menu_archivo.AppendSeparator()
+        item_exportar_cfg = menu_archivo.Append(wx.ID_ANY, _("Exportar copia de seguridad (migración)..."), _("Exportar configuración, api_id, api_hash y sesiones a otro ordenador"))
+        self.Bind(wx.EVT_MENU, self._on_exportar_copia, item_exportar_cfg)
+        item_importar_cfg = menu_archivo.Append(wx.ID_ANY, _("Importar copia de seguridad..."), _("Restaurar configuración y credenciales desde una copia"))
+        self.Bind(wx.EVT_MENU, self._on_importar_copia, item_importar_cfg)
 
         menu_archivo.AppendSeparator()
         item_salir = menu_archivo.Append(wx.ID_EXIT, _("Salir\tAlt+F4"), _("Cerrar la aplicación"))
@@ -391,6 +398,9 @@ class MainFrame(wx.Frame):
             "media_bajar_volumen": lambda e: player_service.bajar_volumen(),
             "media_subir_velocidad": lambda e: player_service.subir_velocidad(),
             "media_bajar_velocidad": lambda e: player_service.bajar_velocidad(),
+            "media_velocidad_rapida": lambda e: player_service.alternar_velocidad_rapida(),
+            "media_velocidad_15": lambda e: player_service.alternar_velocidad_preset(1.5),
+            "media_velocidad_20": lambda e: player_service.alternar_velocidad_preset(2.0),
         }
         self.SetAcceleratorTable(shortcut_manager.construir_tabla(self, mapa))
 
@@ -398,6 +408,7 @@ class MainFrame(wx.Frame):
         event_bus.subscribe("telegram_new_message", self._on_tg_evt_nuevo_mensaje)
         event_bus.subscribe("telegram_message_edited", self._on_tg_evt_mensaje_editado)
         event_bus.subscribe("telegram_messages_deleted", self._on_tg_evt_mensajes_borrados)
+        event_bus.subscribe("telegram_chat_updated", self._on_tg_evt_chat_actualizado)
         event_bus.subscribe("telegram_typing", self._on_tg_evt_typing)
         event_bus.subscribe("telegram_user_status", self._on_tg_evt_user_status)
 
@@ -461,23 +472,29 @@ class MainFrame(wx.Frame):
             ("group", _("Grupos")),
             ("supergroup", _("Supergrupos")),
             ("channel", _("Canales")),
+            ("archived", _("Archivados")),
             ("contacts", _("Contactos")),
         ]
 
         for acc_id, acc_name in cuentas:
-            fila = db.query_one("SELECT COALESCE(SUM(unread_count), 0) FROM telegram_chats WHERE account_id = ?", (acc_id,))
+            fila = db.query_one(
+                "SELECT COALESCE(SUM(unread_count), 0) FROM telegram_chats WHERE account_id = ? AND COALESCE(archived, 0) = 0",
+                (acc_id,),
+            )
             no_leidos = fila[0] if fila else 0
             badge = _(" ({0} sin leer)").format(no_leidos) if no_leidos > 0 else ""
             acc_node = self.tree_nav.AppendItem(root, f"{acc_name}{badge}", data={"type": "account", "account_id": acc_id})
 
             for b_id, b_label in buffer_labels:
                 # Contar no leídos por categoría
-                extra_cond = ""
+                extra_cond = " AND COALESCE(archived, 0) = 0"
                 params = [acc_id]
                 if b_id == "unread":
-                    extra_cond = " AND unread_count > 0"
+                    extra_cond += " AND unread_count > 0"
+                elif b_id == "archived":
+                    extra_cond = " AND COALESCE(archived, 0) = 1"
                 elif b_id in ("private", "bot", "group", "supergroup", "channel"):
-                    extra_cond = " AND chat_type = ?"
+                    extra_cond += " AND chat_type = ?"
                     params.append(b_id)
 
                 if b_id == "contacts":
@@ -485,7 +502,10 @@ class MainFrame(wx.Frame):
                     tot = f_c[0] if f_c else 0
                     b_txt = f"{b_label} ({tot})" if tot > 0 else b_label
                 elif b_id == "unread":
-                    f_c = db.query_one("SELECT COUNT(*), COALESCE(SUM(unread_count), 0) FROM telegram_chats WHERE account_id = ? AND unread_count > 0", (acc_id,))
+                    f_c = db.query_one(
+                        "SELECT COUNT(*), COALESCE(SUM(unread_count), 0) FROM telegram_chats WHERE account_id = ? AND COALESCE(archived, 0) = 0 AND unread_count > 0",
+                        (acc_id,),
+                    )
                     tot_chats, tot_msgs = f_c if f_c else (0, 0)
                     if tot_msgs > 0:
                         b_txt = _("{0} ({1} chats, {2} sin leer)").format(b_label, tot_chats, tot_msgs)
@@ -535,13 +555,16 @@ class MainFrame(wx.Frame):
 
         acc_id = data.get("account_id")
         if data.get("type") == "buffer":
+            nuevo_buf = data.get("buffer", "all")
+            cambio = (acc_id != self.active_account_id) or (nuevo_buf != self.active_timeline_type)
             self.active_account_id = acc_id
-            self.active_timeline_type = data.get("buffer", "all")
-            self._cargar_listado_chats()
+            self.active_timeline_type = nuevo_buf
+            self._cargar_listado_chats(preservar_foco=not cambio)
         elif data.get("type") == "account":
+            cambio = (acc_id != self.active_account_id) or (self.active_timeline_type != "all")
             self.active_account_id = acc_id
             self.active_timeline_type = "all"
-            self._cargar_listado_chats()
+            self._cargar_listado_chats(preservar_foco=not cambio)
 
     # --- LISTADO DE CHATS ---
     def _refrescar_carpetas_cache(self):
@@ -561,7 +584,17 @@ class MainFrame(wx.Frame):
                 c_ids = set()
             self._carpetas_cache.append((f_id, f_title, c_ids))
 
-    def _cargar_listado_chats(self):
+    def _cargar_listado_chats(self, preservar_foco: bool = True, chat_id_objetivo=None):
+        idx_prev = self.lista_items.GetFocusedItem()
+        if idx_prev == -1:
+            idx_prev = self.lista_items.GetFirstSelected()
+        chat_prev = str(chat_id_objetivo) if chat_id_objetivo is not None else None
+        if chat_prev is None and preservar_foco and 0 <= idx_prev < len(self.lista_items_db_ids):
+            try:
+                chat_prev = self.lista_items_db_ids[idx_prev].split("|", 2)[1]
+            except Exception:
+                chat_prev = None
+
         self.lista_items.Freeze()
         try:
             self.lista_items.DeleteAllItems()
@@ -608,15 +641,17 @@ class MainFrame(wx.Frame):
 
             sql = """
             SELECT id, chat_id, title, chat_type, unread_count, last_message, last_message_date,
-                   COALESCE(muted,0), COALESCE(pinned,0), COALESCE(verified,0), COALESCE(protected,0), COALESCE(blocked,0)
+                   COALESCE(muted,0), COALESCE(pinned,0), COALESCE(verified,0), COALESCE(protected,0), COALESCE(blocked,0), COALESCE(archived,0)
             FROM telegram_chats WHERE account_id = ?
             """
             params = [self.active_account_id]
 
-            if self.active_timeline_type == "unread":
-                sql += " AND unread_count > 0"
+            if self.active_timeline_type == "archived":
+                sql += " AND COALESCE(archived, 0) = 1"
+            elif self.active_timeline_type == "unread":
+                sql += " AND COALESCE(archived, 0) = 0 AND unread_count > 0"
             elif self.active_timeline_type in ("private", "bot", "group", "supergroup", "channel"):
-                sql += " AND chat_type = ?"
+                sql += " AND COALESCE(archived, 0) = 0 AND chat_type = ?"
                 params.append(self.active_timeline_type)
             elif str(self.active_timeline_type).startswith("folder:"):
                 folder_id = self.active_timeline_type.split(":", 1)[1]
@@ -631,6 +666,8 @@ class MainFrame(wx.Frame):
                     params.extend(ids)
                 else:
                     sql += " AND 0"
+            else:
+                sql += " AND COALESCE(archived, 0) = 0"
 
             sql += " ORDER BY pinned DESC, last_message_date DESC LIMIT 500"
             rows = db.query(sql, tuple(params))
@@ -641,7 +678,7 @@ class MainFrame(wx.Frame):
             }
 
             for idx, r in enumerate(rows):
-                db_id, chat_id, title, chat_type, unread, last_msg, last_date, muted, pinned, verified, protected, blocked = r
+                db_id, chat_id, title, chat_type, unread, last_msg, last_date, muted, pinned, verified, protected, blocked, archived = r
                 tipo_txt = tipo_labels.get(chat_type, chat_type or _("Chat"))
                 fecha_rel = formatear_tiempo_relativo(str(last_date)) if last_date else ""
 
@@ -683,15 +720,32 @@ class MainFrame(wx.Frame):
                     "title": title or "",
                     "verified": bool(verified),
                     "protected": bool(protected),
+                    "archived": bool(archived),
                 }
 
             total_chats = len(rows)
             self.status_bar.SetStatusText(_("Mostrando {0} chats.").format(total_chats), 0)
             self.status_bar.SetStatusText(_("Cuenta ID: {0}").format(self.active_account_id), 1)
 
-            if total_chats > 0 and self.lista_items.GetSelectedItemCount() == 0:
-                self.lista_items.Select(0)
-                self.lista_items.Focus(0)
+            if total_chats > 0:
+                nuevo_idx = 0
+                if preservar_foco:
+                    encontrado = None
+                    if chat_prev is not None:
+                        for i, entry in enumerate(self.lista_items_db_ids):
+                            try:
+                                if entry.split("|", 2)[1] == chat_prev:
+                                    encontrado = i
+                                    break
+                            except Exception:
+                                pass
+                    if encontrado is not None:
+                        nuevo_idx = encontrado
+                    elif idx_prev >= 0:
+                        nuevo_idx = min(idx_prev, total_chats - 1)
+                self.lista_items.Select(nuevo_idx)
+                self.lista_items.Focus(nuevo_idx)
+                self.lista_items.EnsureVisible(nuevo_idx)
         finally:
             self.lista_items.Thaw()
 
@@ -734,15 +788,37 @@ class MainFrame(wx.Frame):
             return
         acc_id, chat_id_str, title = int(parts[0]), int(parts[1]), parts[2]
 
-        fila = db.query_one("SELECT chat_type FROM telegram_chats WHERE id = ?", (f"{acc_id}:{chat_id_str}",))
+        fila = db.query_one("SELECT chat_type, COALESCE(is_forum, 0) FROM telegram_chats WHERE id = ?",
+                            (f"{acc_id}:{chat_id_str}",))
         chat_type = fila[0] if fila else "private"
+        es_foro = bool(fila[1]) if fila else False
 
-        dlg = TelegramConversationDialog(self, acc_id, chat_id_str, title, chat_type=chat_type)
+        tema_inicial = None
+        tema_titulo = ""
+        temas_lista = None
+        if es_foro:
+            from .telegram_temas_dialog import TelegramTemasDialog
+            dlg_t = TelegramTemasDialog(self, acc_id, chat_id_str, title, tema_actual=None, es_admin=False)
+            ok = (dlg_t.ShowModal() == wx.ID_OK and dlg_t.elegido)
+            tema_inicial = dlg_t.selected_topic_id
+            tema_titulo = dlg_t.selected_topic_title or ""
+            temas_lista = list(dlg_t.temas or [])
+            dlg_t.Destroy()
+            if not ok:
+                return
+
+        dlg = TelegramConversationDialog(
+            self, acc_id, chat_id_str, title, chat_type=chat_type,
+            tema_inicial=tema_inicial, tema_titulo_inicial=tema_titulo, temas_iniciales=temas_lista,
+        )
         dlg.ShowModal()
         dlg.Destroy()
 
-        # Refrescar listado para actualizar contador de leídos
-        wx.CallLater(300, self._cargar_listado_chats)
+        # Refrescar listado manteniendo el foco sobre el chat que acabamos de cerrar
+        wx.CallLater(
+            300,
+            lambda cid=chat_id_str: self._cargar_listado_chats(preservar_foco=True, chat_id_objetivo=cid) if self else None,
+        )
 
     def _on_context_menu(self, event):
         idx = self.lista_items.GetFirstSelected()
@@ -756,7 +832,7 @@ class MainFrame(wx.Frame):
         est = self._chats_cache.get(chat_id)
         if not est:
             fila = db.query_one(
-                "SELECT unread_count, muted, pinned, chat_type, COALESCE(blocked,0), title FROM telegram_chats WHERE id = ?",
+                "SELECT unread_count, muted, pinned, chat_type, COALESCE(blocked,0), title, COALESCE(archived,0) FROM telegram_chats WHERE id = ?",
                 (f"{self.active_account_id}:{chat_id}",)
             )
             if not fila:
@@ -768,6 +844,7 @@ class MainFrame(wx.Frame):
                 "tipo": fila[3] or "private",
                 "blocked": bool(fila[4]),
                 "title": fila[5] or "",
+                "archived": bool(fila[6]),
             }
 
         unread = est["unread"]
@@ -776,6 +853,7 @@ class MainFrame(wx.Frame):
         tipo = est["tipo"]
         blocked = est["blocked"]
         title = est["title"]
+        archived = bool(est.get("archived", False))
 
         menu = wx.Menu()
 
@@ -792,13 +870,13 @@ class MainFrame(wx.Frame):
         item_pin = menu.Append(wx.ID_ANY, _("Desfijar de la lista") if pinned else _("Fijar en la lista"))
         self.Bind(wx.EVT_MENU, lambda e, c=chat_id: self._chat_accion(c, "fijar"), item_pin)
 
-        # Archivar / Desarchivar
-        sub_arch = wx.Menu()
-        it_a = sub_arch.Append(wx.ID_ANY, _("Archivar este chat"))
-        self.Bind(wx.EVT_MENU, lambda e, c=chat_id: self._chat_accion(c, "archivar"), it_a)
-        it_da = sub_arch.Append(wx.ID_ANY, _("Sacar del archivo"))
-        self.Bind(wx.EVT_MENU, lambda e, c=chat_id: self._chat_accion(c, "desarchivar"), it_da)
-        menu.AppendSubMenu(sub_arch, _("Archivar / desarchivar"))
+        # Archivar / Desarchivar (dinámico según si el chat ya está archivado o no)
+        if archived:
+            item_arch = menu.Append(wx.ID_ANY, _("Desarchivar este chat"))
+            self.Bind(wx.EVT_MENU, lambda e, c=chat_id: self._chat_accion(c, "desarchivar"), item_arch)
+        else:
+            item_arch = menu.Append(wx.ID_ANY, _("Archivar este chat"))
+            self.Bind(wx.EVT_MENU, lambda e, c=chat_id: self._chat_accion(c, "archivar"), item_arch)
 
         # Silenciar
         if muted:
@@ -901,9 +979,11 @@ class MainFrame(wx.Frame):
                 elif accion == "desbloquear":
                     telegram_service.desbloquear_usuario(cuenta, chat_id)
                 elif accion == "borrar":
-                    telegram_service.salir_chat(cuenta, chat_id, eliminar=True)
+                    tipo_c = (self._chats_cache.get(chat_id) or {}).get("tipo")
+                    telegram_service.salir_chat(cuenta, chat_id, eliminar=True, tipo=tipo_c)
                 elif accion == "salir":
-                    telegram_service.salir_chat(cuenta, chat_id, eliminar=False)
+                    tipo_c = (self._chats_cache.get(chat_id) or {}).get("tipo")
+                    telegram_service.salir_chat(cuenta, chat_id, eliminar=False, tipo=tipo_c)
                 wx.CallAfter(self._cargar_listado_chats)
             except Exception as e:
                 wx.CallAfter(lambda: mostrar_error(self, str(e), _("Error en Telegram")))
@@ -939,6 +1019,101 @@ class MainFrame(wx.Frame):
                 self._chat_accion(int(parts[1]), "borrar")
         else:
             event.Skip()
+
+    @staticmethod
+    def _normalizar_para_letra(texto: str) -> str:
+        """Normaliza un título para navegación por inicial: quita tildes, emojis/símbolos
+        iniciales y pasa a minúsculas."""
+        import unicodedata
+        if not texto:
+            return ""
+        sin_tildes = "".join(
+            c for c in unicodedata.normalize("NFD", str(texto))
+            if unicodedata.category(c) != "Mn"
+        ).lower().strip()
+        # Saltar emojis o signos iniciales (p. ej. '🟢 José' o '@jose') para que la 'j' encuentre a José.
+        for i, ch in enumerate(sin_tildes):
+            if ch.isalnum():
+                return sin_tildes[i:]
+        return sin_tildes
+
+    def _on_list_char(self, event):
+        """Navegación rápida por letra inicial o prefijo (p. ej. pulsar J para José o L para Luis)."""
+        import time
+        mods = event.GetModifiers()
+        if mods & (wx.MOD_CONTROL | wx.MOD_ALT):
+            event.Skip()
+            return
+        uc = event.GetUnicodeKey()
+        if not uc or uc == wx.WXK_NONE:
+            kc = event.GetKeyCode()
+            uc = kc if 32 < kc < 127 else 0
+        if uc <= 32 or not chr(uc).isprintable():
+            event.Skip()
+            return
+        ch_raw = chr(uc)
+        ch = self._normalizar_para_letra(ch_raw)
+        if not ch:
+            event.Skip()
+            return
+        ch = ch[0]
+        total = min(self.lista_items.GetItemCount(), len(self.lista_items_db_ids))
+        if total <= 0:
+            return
+
+        ahora = time.monotonic()
+        if ahora - getattr(self, "_busqueda_ts", 0.0) > 0.85:
+            self._busqueda_letras = ""
+        prefijo = getattr(self, "_busqueda_letras", "") + ch
+        self._busqueda_letras = prefijo
+        self._busqueda_ts = ahora
+
+        actual = self.lista_items.GetFocusedItem()
+        if actual == wx.NOT_FOUND or actual < 0:
+            actual = self.lista_items.GetFirstSelected()
+
+        def _nombre_fila(idx: int) -> str:
+            parts = self.lista_items_db_ids[idx].split("|", 2)
+            titulo = parts[2] if len(parts) >= 3 else ""
+            if not titulo:
+                titulo = self.lista_items.GetItemText(idx)
+            return self._normalizar_para_letra(titulo)
+
+        def _buscar_desde(inicio: int, pref: str):
+            for offset in range(total):
+                i = (inicio + offset) % total
+                if _nombre_fila(i).startswith(pref):
+                    return i
+            return None
+
+        destino = None
+        if len(prefijo) == 1:
+            inicio = (actual + 1) % total if actual >= 0 else 0
+            destino = _buscar_desde(inicio, prefijo)
+        else:
+            inicio_actual = actual if actual >= 0 else 0
+            destino = _buscar_desde(inicio_actual, prefijo)
+            if destino is None and all(c == prefijo[0] for c in prefijo):
+                inicio = (actual + 1) % total if actual >= 0 else 0
+                destino = _buscar_desde(inicio, prefijo[0])
+            elif destino is None:
+                # Si la segunda letra no formó prefijo válido, probar solo la nueva letra
+                self._busqueda_letras = ch
+                inicio = (actual + 1) % total if actual >= 0 else 0
+                destino = _buscar_desde(inicio, ch)
+                prefijo = ch
+
+        if destino is not None:
+            self.lista_items.Focus(destino)
+            self.lista_items.Select(destino)
+            self.lista_items.EnsureVisible(destino)
+            if destino == actual:
+                lectura = self.lista_items.obtener_lectura(destino)
+                if lectura:
+                    speak(lectura, interrupt=True)
+        else:
+            self._busqueda_letras = ""
+            speak(_("No hay ningún chat que empiece por «{0}».").format(ch_raw), interrupt=True)
 
     def _on_toggle_leido(self, event):
         idx = self.lista_items.GetFirstSelected()
@@ -1386,6 +1561,11 @@ class MainFrame(wx.Frame):
     def _on_tg_evt_mensajes_borrados(self, *args, **kwargs):
         wx.CallAfter(self._cargar_listado_chats)
 
+    def _on_tg_evt_chat_actualizado(self, *args, **kwargs):
+        acc_id = args[0] if len(args) > 0 and isinstance(args[0], int) else kwargs.get("account_id")
+        if acc_id is None or acc_id == self.active_account_id:
+            wx.CallAfter(self._cargar_listado_chats)
+
     def _on_tg_evt_typing(self, *args, **kwargs):
         desc = ""
         if len(args) >= 3:
@@ -1681,6 +1861,39 @@ class MainFrame(wx.Frame):
             os.startfile(str(p))
         except Exception as e:
             mostrar_error(self, _("No se pudo abrir la carpeta: {0}").format(e))
+
+    def _on_exportar_copia(self, event=None):
+        from .backup_dialog import ExportarCopiaDialog
+        dlg = ExportarCopiaDialog(self)
+        dlg.ShowModal()
+        dlg.Destroy()
+
+    def _on_importar_copia(self, event=None):
+        from .backup_dialog import ImportarCopiaDialog
+        def _detener():
+            try:
+                if self.timer_sync.IsRunning():
+                    wx.CallAfter(self.timer_sync.Stop)
+            except Exception:
+                pass
+            try:
+                player_service.detener()
+            except Exception:
+                pass
+            try:
+                telegram_service.shutdown()
+            except Exception:
+                pass
+        dlg = ImportarCopiaDialog(self, detener_servicios_cb=_detener)
+        dlg.ShowModal()
+        importado = dlg.importado
+        dlg.Destroy()
+        if importado:
+            self._cargar_cuentas_nav()
+            self._cargar_listado_chats()
+            if confirmar(self, _("¿Cerrar TelegramAccess ahora para reiniciarlo con la copia recién importada?"),
+                         _("Reinicio recomendado")):
+                self.Close()
 
     def _on_menu_salir(self, event):
         self.Close()

@@ -83,6 +83,25 @@ class _AdminMixin:
         Solo se quita de la lista LOCAL si el servidor CONFIRMA, o si el error indica que ya no eras
         miembro/no existe para ti. Si hay un error REAL (p. ej. eres el único propietario de un canal
         y Telegram no te deja salir sin borrarlo), NO se quita en local y se propaga el error."""
+        if not tipo:
+            try:
+                fila_t = db.query_one("SELECT chat_type FROM telegram_chats WHERE id = ?",
+                                      (f"{account_id}:{chat_id}",))
+                if fila_t and fila_t[0]:
+                    tipo = fila_t[0]
+            except Exception:
+                pass
+            if not tipo:
+                try:
+                    cid_num = int(chat_id)
+                    if cid_num > 0:
+                        tipo = "private"
+                    elif str(cid_num).startswith("-100"):
+                        tipo = "supergroup"
+                    else:
+                        tipo = "group"
+                except Exception:
+                    pass
         es_privado = tipo in ("private", "bot")
         es_grupo_basico = tipo == "group"
         async def _coro():

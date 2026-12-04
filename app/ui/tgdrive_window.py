@@ -10,6 +10,8 @@ también su entrada de menú (el usuario no está obligado a conocerlos).
 import os
 import wx
 
+from app.core.config_manager import config
+from app.core.event_bus import event_bus
 from app.core.speech import speak, notificar
 from app.core.task_manager import task_manager
 from .accessible_controls import (AccessibleListCtrl, CustomTextEntryDialog, mostrar_info,
@@ -38,13 +40,17 @@ class TelegramDriveFrame(wx.Frame):
         self._busqueda = ""
         self._items = []
         self._portapapeles = None            # (accion, [item_ids])
+        self._seq_portapapeles_win = None    # secuencia del portapapeles de Windows al copiar/cortar en Drive
         self._marcados = set()               # ids de elementos marcados con la casilla (Espacio)
         self._plantilla_actual = None        # cadena de plantilla con la que se pintaron las columnas
+        self._dlg_transferencias = None      # ventana no modal de transferencias, si está abierta
         self._panel = wx.Panel(self)
         self._construir_ui()
         self._crear_menu()
         self._registrar_atajos()
         self.svc.set_callback_ui(self._on_cambio_servicio)
+        event_bus.subscribe("tgdrive_prefs_changed", self._on_prefs_cambiadas)
+        self.Bind(wx.EVT_CLOSE, self._on_cerrar)
         # Reanudar lo pendiente de sesiones anteriores (si el origen sigue existiendo) y avisar.
         try:
             _res = self.svc.reanudar_pendientes() or {}
@@ -73,13 +79,14 @@ class TelegramDriveFrame(wx.Frame):
             self._panel, style=wx.LC_REPORT | wx.BORDER_SUNKEN,
             name=_("Contenido de Telegram Drive"),
             ayuda_texto=_(
-                "Lista de archivos y carpetas de Telegram Drive. Intro para abrir carpeta o descargar, Retroceso para subir un nivel, F5 para actualizar, Espacio para marcar varios, Ctrl+U para subir, Ctrl+D para descargar, Supr para papelera y Aplicaciones o Mayús+F10 para más opciones."
+                "Lista de archivos y carpetas de Telegram Drive. Intro para abrir carpeta o descargar, Retroceso para subir un nivel, F5 para actualizar, Espacio para marcar varios, Ctrl+U para subir, Ctrl+D para descargar, Supr para papelera, Mayús+Supr para eliminar definitivamente y Aplicaciones o Mayús+F10 para más opciones."
             ))
         # Las COLUMNAS (y su orden) salen de la plantilla configurable "Telegram Drive (nube)".
         self._cols = self._crear_columnas()
         self.lista.Bind(wx.EVT_LIST_ITEM_ACTIVATED, lambda e: self._abrir())
         self.lista.Bind(wx.EVT_LIST_ITEM_RIGHT_CLICK, self._menu_contextual)
         self.lista.Bind(wx.EVT_CONTEXT_MENU, self._menu_contextual)
+        self.lista.SetDropTarget(_DriveDropTarget(self))
         s.Add(self.lista, 1, wx.EXPAND | wx.ALL, 6)
         self._panel.SetSizer(s)
         # Barra de estado real (se lee con Ctrl+Mayús+B). El texto útil lo pone _actualizar_estado.
@@ -113,16 +120,23 @@ class TelegramDriveFrame(wx.Frame):
         plantilla (el que no aparezca en la plantilla, simplemente no se muestra ni se lee)."""
         estados = {"normal": "", "trash": _("En la papelera"), "incomplete": _("Subiendo"),
                    "deleted": _("Eliminándose")}
+        estado_txt = estados.get(it.estado, it.estado)
+        if it.estado == "normal" and getattr(it, "encrypted", False):
+            estado_txt = _("Cifrado")
+        cols_activas = {c for c, _e in (getattr(self, "_cols", None) or ())}
+        marca_txt = _("Marcado") if it.id in self._marcados else ""
+        if "estado" not in cols_activas and estado_txt:
+            col_estado = f"{marca_txt}, {estado_txt}" if marca_txt else estado_txt
+        else:
+            col_estado = marca_txt
         return {
-            # Valor CLARO en la columna Marcado: al navegar por columnas se lee "Marcado, Sí" o
-            # "Marcado, No" (antes, vacío = solo se oía el encabezado y no se sabía el estado).
-            "marcado": _("Sí") if it.id in self._marcados else _("No"),
+            "marcado": col_estado,
             "nombre": it.name,
             "tipo": _("Carpeta") if it.es_carpeta else _("Archivo"),
             "tam": "" if it.es_carpeta else self._tam(it.size),
             "modificado": (it.modified_at or "")[:16].replace("T", " "),
             "descripcion": it.descripcion or "",
-            "estado": estados.get(it.estado, it.estado),
+            "estado": estado_txt,
         }
 
     # Atajos con CONTROL: van por la tabla de aceleradores (funcionan con cualquier foco). wx no
@@ -244,10 +258,19 @@ class TelegramDriveFrame(wx.Frame):
             self._atras()
         elif code == wx.WXK_RIGHT and mod == wx.MOD_ALT:
             self._adelante()
-        elif code == wx.WXK_DELETE and mod == wx.MOD_SHIFT:
-            self._eliminar_definitivo()
-        elif code == wx.WXK_DELETE and mod == wx.MOD_NONE:
-            self._a_papelera()
+        elif code in (wx.WXK_DELETE, wx.WXK_NUMPAD_DELETE) and (mod & ~wx.MOD_SHIFT) == wx.MOD_NONE:
+            shift_activo = bool(mod & wx.MOD_SHIFT) or event.ShiftDown() or bool(wx.GetKeyState(wx.WXK_SHIFT))
+            if not shift_activo:
+                try:
+                    import sys, ctypes
+                    if sys.platform == "win32":
+                        shift_activo = bool(ctypes.windll.user32.GetAsyncKeyState(0x10) & 0x8000)
+                except Exception:
+                    pass
+            if shift_activo:
+                self._eliminar_definitivo()
+            else:
+                self._a_papelera()
         elif code == wx.WXK_F5 and mod == wx.MOD_NONE:
             self._refrescar(event)
         elif code in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and mod == wx.MOD_ALT:
@@ -331,8 +354,8 @@ class TelegramDriveFrame(wx.Frame):
             self._items = self.repo.listar(self.account_id, self._carpeta_actual)
             self._ubicacion = self._ruta_actual()
         self.lbl_ruta.SetLabel(_("Ubicación: {0}").format(self._ubicacion))
-        # El TÍTULO de la ventana refleja la ruta/vista actual (al navegar, no por pulsación).
-        self.SetTitle(_("Telegram Drive — {0}").format(self._ubicacion))
+        # El título o la barra de estado muestran la ruta según la preferencia elegida.
+        self._aplicar_titulo_ruta()
         nuevo_foco = 0
         for i, it in enumerate(self._items):
             self._pintar_fila(i, it)
@@ -379,12 +402,52 @@ class TelegramDriveFrame(wx.Frame):
             lectura = it.name
         self.lista.establecer_lectura(pos, lectura)
 
+    @staticmethod
+    def _mostrar_ruta_en():
+        """Devuelve dónde prefiere el usuario ver la ruta actual: 'title' o 'status'."""
+        val = config.get("telegram_drive", "mostrar_ruta_en", "title")
+        return val if val in ("title", "status") else "title"
+
+    def _aplicar_titulo_ruta(self):
+        """Actualiza el título de la ventana según si la ruta va en título o en barra de estado."""
+        ubicacion = getattr(self, "_ubicacion", "/") or "/"
+        if self._mostrar_ruta_en() == "status":
+            self.SetTitle(_("Telegram Drive"))
+        else:
+            self.SetTitle(_("Telegram Drive — {0}").format(ubicacion))
+
+    def _on_prefs_cambiadas(self, *args, **kwargs):
+        wx.CallAfter(self._refrescar_titulo_estado)
+
+    def _refrescar_titulo_estado(self):
+        if not self:
+            return
+        self._aplicar_titulo_ruta()
+        self._actualizar_estado()
+
+    def _on_cerrar(self, event):
+        try:
+            event_bus.unsubscribe("tgdrive_prefs_changed", self._on_prefs_cambiadas)
+        except Exception:
+            pass
+        dlg_tr = getattr(self, "_dlg_transferencias", None)
+        if dlg_tr is not None:
+            try:
+                if bool(dlg_tr):
+                    dlg_tr.Destroy()
+            except Exception:
+                pass
+            self._dlg_transferencias = None
+        event.Skip()
+
     def _actualizar_estado(self):
         """Compone la barra de estado con información ÚTIL y la guarda para poder leerla con
-        Ctrl+Mayús+B: ubicación, elementos a la vista, marcados, transferencias en curso y el
-        tamaño total de la nube."""
+        Ctrl+Mayús+B: ubicación (si está configurada en barra de estado), elementos a la vista,
+        marcados, transferencias en curso y el tamaño total de la nube."""
         try:
-            partes = [_("Ubicación: {0}").format(getattr(self, "_ubicacion", "/"))]
+            partes = []
+            if self._mostrar_ruta_en() == "status":
+                partes.append(_("Ubicación: {0}").format(getattr(self, "_ubicacion", "/")))
             partes.append(_("{0} elementos a la vista").format(len(self._items)))
             marcados = self._contar_marcados()
             if marcados:
@@ -595,19 +658,80 @@ class TelegramDriveFrame(wx.Frame):
                     self._refrescar()
         dlg.Destroy()
 
+    @staticmethod
+    def _clipboard_seq():
+        """Número de secuencia del portapapeles de Windows para detectar copias externas posteriores."""
+        try:
+            import sys, ctypes
+            if sys.platform == "win32":
+                return int(ctypes.windll.user32.GetClipboardSequenceNumber())
+        except Exception:
+            pass
+        return None
+
+    @staticmethod
+    def _rutas_portapapeles_sistema():
+        """Devuelve rutas locales existentes copiadas en el portapapeles del sistema (Explorador)."""
+        rutas = []
+        try:
+            if wx.TheClipboard.Open():
+                try:
+                    if wx.TheClipboard.IsSupported(wx.DataFormat(wx.DF_FILENAME)):
+                        data = wx.FileDataObject()
+                        if wx.TheClipboard.GetData(data):
+                            rutas = [r for r in (data.GetFilenames() or []) if r and os.path.exists(r)]
+                finally:
+                    wx.TheClipboard.Close()
+        except Exception:
+            pass
+        return rutas
+
+    def _subir_desde_rutas_sistema(self, rutas):
+        """Encola archivos y carpetas locales (pegados o soltados desde el Explorador) en la
+        carpeta actual de Telegram Drive."""
+        validas = [r for r in (rutas or []) if r and os.path.exists(r)]
+        if not validas:
+            return False
+        if self._modo != "normal":
+            notificar(_("Vuelve a una carpeta normal para pegar aquí archivos o carpetas del Explorador."))
+            return True
+        if self.svc.obtener_channel_id(self.account_id) is None:
+            self._asegurar_canal()
+            return True
+        archivos = [r for r in validas if os.path.isfile(r)]
+        carpetas = [r for r in validas if os.path.isdir(r)]
+        if archivos:
+            self._encolar_subidas(archivos, self._carpeta_actual, "")
+        for carpeta in carpetas:
+            self._encolar_carpeta(carpeta, self._carpeta_actual, "")
+        return True
+
     def _cortar(self, event=None):
         sel = self._seleccionados()
         if sel:
             self._portapapeles = ("cortar", [i.id for i in sel])
+            self._seq_portapapeles_win = self._clipboard_seq()
             speak(_("{0} elementos cortados.").format(len(sel)), interrupt=True)
 
     def _copiar(self, event=None):
         sel = self._seleccionados()
         if sel:
             self._portapapeles = ("copiar", [i.id for i in sel])
+            self._seq_portapapeles_win = self._clipboard_seq()
             speak(_("{0} elementos copiados.").format(len(sel)), interrupt=True)
 
     def _pegar(self, event=None):
+        seq_ahora = self._clipboard_seq()
+        win_cambio = (
+            self._seq_portapapeles_win is None
+            or seq_ahora is None
+            or seq_ahora != self._seq_portapapeles_win
+        )
+        if not self._portapapeles or win_cambio:
+            rutas_sistema = self._rutas_portapapeles_sistema()
+            if rutas_sistema:
+                self._subir_desde_rutas_sistema(rutas_sistema)
+                return
         if not self._portapapeles or self._modo != "normal":
             return
         accion, ids = self._portapapeles
@@ -657,6 +781,8 @@ class TelegramDriveFrame(wx.Frame):
                      _("Eliminar definitivamente")) != wx.ID_YES:
             return
         ids = [i.id for i in sel]
+        for iid in ids:
+            self._marcados.discard(iid)
         speak(_("Eliminando..."), interrupt=True)
 
         def _bg(ctx):
@@ -665,6 +791,8 @@ class TelegramDriveFrame(wx.Frame):
             return True
 
         def _fin(res, err):
+            if not self:
+                return
             if err:
                 notificar(_("Error al eliminar: {0}").format(err))
             else:
@@ -769,13 +897,15 @@ class TelegramDriveFrame(wx.Frame):
             self.svc.encolar_subida(self.account_id, parent_id, ruta, nombre, descripcion)
             encolados += 1
         if encolados:
-            notificar(_("{0} archivos añadidos a la cola de subida.").format(encolados))
+            notificar(_("Subida iniciada en segundo plano ({0} archivo(s)). Consulta el progreso en Ver → Transferencias.").format(encolados))
 
     def _encolar_carpeta(self, raiz_local, parent_id, descripcion=""):
         """Sube una carpeta completa conservando su estructura: crea las carpetas virtuales y
         encola cada archivo. Recorre el árbol local. La descripción se pone en la carpeta raíz."""
+        nombre_base = os.path.basename(raiz_local.rstrip("\\/")) or "carpeta"
+        nombre_raiz = self.repo.nombre_disponible(self.account_id, parent_id, nombre_base)
         mapa = {raiz_local: self.repo.crear_carpeta(
-            self.account_id, parent_id, os.path.basename(raiz_local.rstrip("\\/")) or "carpeta",
+            self.account_id, parent_id, nombre_raiz,
             self.svc.obtener_channel_id(self.account_id), descripcion).id}
         total = 0
         for dir_actual, subdirs, ficheros in os.walk(raiz_local):
@@ -830,9 +960,19 @@ class TelegramDriveFrame(wx.Frame):
 
     # ------------------------------------------------------------- transferencias / índice
     def _abrir_transferencias(self, event=None):
+        dlg = getattr(self, "_dlg_transferencias", None)
+        try:
+            if dlg is not None and bool(dlg):
+                dlg.Raise()
+                if hasattr(dlg, "lista") and dlg.lista:
+                    dlg.lista.SetFocus()
+                return
+        except Exception:
+            pass
         dlg = TransferenciasDialog(self, self.svc, self.account_id)
-        dlg.ShowModal()
-        dlg.Destroy()
+        self._dlg_transferencias = dlg
+        dlg.Show()
+        dlg.Raise()
         self._actualizar_estado()
 
     def _reconstruir_indice(self, event=None):
@@ -1018,7 +1158,8 @@ class TelegramDriveFrame(wx.Frame):
             self._add(menu, _("Cortar"), self._cortar)
             self._add(menu, _("Copiar"), self._copiar)
             self._add(menu, _("Pegar"), self._pegar)
-            self._add(menu, _("Enviar a la papelera"), self._a_papelera)
+            self._add(menu, _("Enviar a la papelera (Supr)"), self._a_papelera)
+            self._add(menu, _("Eliminar definitivamente (Mayús+Supr)"), self._eliminar_definitivo)
             self._add(menu, _("Propiedades"), self._propiedades)
         self.lista.PopupMenu(menu)
         menu.Destroy()
@@ -1031,3 +1172,14 @@ class TelegramDriveFrame(wx.Frame):
                 return f"{int(n)} {u}" if u == "B" else f"{n:.1f} {u}"
             n /= 1024
         return ""
+
+
+class _DriveDropTarget(wx.FileDropTarget):
+    """Permite soltar archivos o carpetas desde el Explorador sobre la lista de Telegram Drive."""
+
+    def __init__(self, frame):
+        super().__init__()
+        self._frame = frame
+
+    def OnDropFiles(self, x, y, filenames):
+        return bool(self._frame._subir_desde_rutas_sistema(filenames))

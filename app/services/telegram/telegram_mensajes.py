@@ -217,7 +217,8 @@ class _MensajesMixin:
         return str(p)
 
     def descargar_media(self, account_id: int, chat_id: int, message_id: int,
-                        progreso: Optional[Callable[[int, int], None]] = None) -> Optional[str]:
+                        progreso: Optional[Callable[[int, int], None]] = None,
+                        destino_dir: Optional[str] = None) -> Optional[str]:
         """Descarga el archivo multimedia de un mensaje. Devuelve la ruta local."""
         async def _coro():
             client = await self._cliente(account_id)
@@ -229,16 +230,21 @@ class _MensajesMixin:
                 if progreso:
                     llamar_en_ui(progreso, current, total)
 
-            # Organiza en subcarpetas: <chat>/<tipo>
-            nombre_chat = ""
-            try:
-                ch = getattr(mensaje, "chat", None)
-                nombre_chat = (getattr(ch, "title", None)
-                               or getattr(ch, "first_name", None)
-                               or (f"chat_{chat_id}"))
-            except Exception:
-                nombre_chat = f"chat_{chat_id}"
-            destino = self._download_dir([nombre_chat, self._tipo_media(mensaje)])
+            if destino_dir:
+                from pathlib import Path
+                Path(destino_dir).mkdir(parents=True, exist_ok=True)
+                destino = str(destino_dir)
+            else:
+                # Organiza en subcarpetas: <chat>/<tipo>
+                nombre_chat = ""
+                try:
+                    ch = getattr(mensaje, "chat", None)
+                    nombre_chat = (getattr(ch, "title", None)
+                                   or getattr(ch, "first_name", None)
+                                   or (f"chat_{chat_id}"))
+                except Exception:
+                    nombre_chat = f"chat_{chat_id}"
+                destino = self._download_dir([nombre_chat, self._tipo_media(mensaje)])
             ruta = await client.download_media(mensaje, file_name=destino + "/", progress=_prog)
             return ruta
 
@@ -249,6 +255,101 @@ class _MensajesMixin:
                 (str(ruta), f"{account_id}:{chat_id}:{message_id}")
             )
         return str(ruta) if ruta else None
+
+    @staticmethod
+    def _carpeta_cache_voces(account_id: Optional[int] = None, chat_id: Optional[int] = None):
+        """Carpeta interna para notas de voz precargadas en segundo plano."""
+        p = get_data_path("cache") / "telegram_voice"
+        if account_id is not None:
+            p = p / str(account_id)
+        if chat_id is not None:
+            p = p / str(chat_id)
+        return p
+
+    def descargar_voz_cache(self, account_id: int, chat_id: int, message_id: int) -> Optional[str]:
+        """Descarga en segundo plano una nota de voz a la caché y la preconvierte para
+        reproducción instantánea. Si ya existe en disco, reutiliza la ruta guardada."""
+        ruta = self.ruta_descarga_valida(account_id, chat_id, message_id)
+        if not ruta:
+            cache_dir = self._carpeta_cache_voces(account_id, chat_id)
+            ruta = self.descargar_media(account_id, chat_id, message_id, destino_dir=str(cache_dir))
+        if ruta:
+            try:
+                from app.services.audio import microphone
+                microphone.convertir_a_wav_si_necesario(ruta)
+            except Exception:
+                pass
+        return ruta
+
+    def _archivos_cache_voces(self):
+        """Lista los Path de archivos pertenecientes a la caché de voces precargadas y WAVs temporales."""
+        archivos = []
+        base_voces = self._carpeta_cache_voces()
+        if base_voces.exists():
+            for f in base_voces.rglob("*"):
+                if f.is_file():
+                    archivos.append(f)
+        temp_dir = get_data_path("temp")
+        if temp_dir.exists():
+            for f in temp_dir.glob("play_*.wav"):
+                if f.is_file():
+                    archivos.append(f)
+        return archivos
+
+    def obtener_tamano_cache_voces(self) -> tuple[int, int]:
+        """Devuelve (num_archivos, bytes_totales) de la caché de voces descargadas."""
+        total_n = 0
+        total_b = 0
+        for f in self._archivos_cache_voces():
+            try:
+                total_b += f.stat().st_size
+                total_n += 1
+            except Exception:
+                pass
+        return total_n, total_b
+
+    def borrar_cache_voces(self) -> tuple[int, int]:
+        """Elimina la caché de notas de voz precargadas y WAVs temporales de reproducción,
+        y limpia las rutas obsoletas en SQLite. Devuelve (archivos_borrados, bytes_liberados)."""
+        import os
+        base_voces = str(self._carpeta_cache_voces().resolve())
+        temp_dir = str(get_data_path("temp").resolve())
+        borrados = 0
+        liberados = 0
+        for f in self._archivos_cache_voces():
+            try:
+                sz = f.stat().st_size
+                f.unlink()
+                borrados += 1
+                liberados += sz
+            except Exception as e:
+                log.debug(f"No se pudo borrar archivo de caché {f}: {e}")
+        # Podar subcarpetas vacías de cache/telegram_voice
+        raiz = self._carpeta_cache_voces()
+        if raiz.exists():
+            for d in sorted(raiz.rglob("*"), key=lambda x: len(x.parts), reverse=True):
+                if d.is_dir():
+                    try:
+                        d.rmdir()
+                    except Exception:
+                        pass
+        # Limpiar media_path en SQLite para archivos eliminados o pertenecientes a la caché
+        try:
+            filas = db.query("SELECT id, media_path FROM telegram_messages WHERE media_path IS NOT NULL AND media_path != ''")
+            ids_limpiar = []
+            for mid_pk, mpath in filas:
+                try:
+                    resuelta = os.path.abspath(mpath)
+                    en_cache = resuelta.startswith(base_voces) or resuelta.startswith(temp_dir)
+                    if en_cache or not os.path.exists(mpath):
+                        ids_limpiar.append((mid_pk,))
+                except Exception:
+                    ids_limpiar.append((mid_pk,))
+            if ids_limpiar:
+                db.executemany("UPDATE telegram_messages SET media_path = NULL WHERE id = ?", ids_limpiar)
+        except Exception as e:
+            log.debug(f"No se pudieron limpiar rutas de caché en BD: {e}")
+        return borrados, liberados
 
     # --- STREAMING (reproducir sin descargar el archivo entero) ---
     _STREAM_CHUNK = 1024 * 1024  # pyrogram/kurigram entrega el media en trozos de 1 MB

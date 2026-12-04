@@ -74,7 +74,7 @@ def main():
     print(f"\n[1/3] Comprimiendo {ORIGEN} -> {zip_destino.name} (excluyendo datos personales)...")
     archivos_totales = 0
     # Carpetas bajo data/ que contienen datos personales del usuario y NUNCA deben incluirse en la release
-    CARPETAS_PERSONALES = {"sessions", "database", "config", "logs", "backups", "downloads", "grabaciones", "temp"}
+    CARPETAS_PERSONALES = {"sessions", "database", "config", "logs", "backups", "downloads", "grabaciones", "temp", "cache"}
     EXTS_PERSONALES = {".session", ".session-journal", ".db", ".db-shm", ".db-wal", ".db-journal", ".enc", ".key", ".log", ".jsonl"}
 
     with zipfile.ZipFile(zip_destino, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:

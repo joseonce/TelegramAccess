@@ -154,7 +154,8 @@ class TelegramTemasDialog(wx.Dialog):
         self.lista.SetItem(0, 1, "")
         self.lista.SetItem(0, 2, _("Activo") if self._tema_actual is None else "")
 
-        foco = 0
+        foco = None
+        primer_no_leido = None
         for idx, t in enumerate(self.temas, start=1):
             titulo = t.get("title") or _("(sin título)")
             no_leidos = int(t.get("unread_count", 0) or 0)
@@ -162,6 +163,8 @@ class TelegramTemasDialog(wx.Dialog):
             if t.get("id") == self._tema_actual:
                 estados.append(_("Activo"))
                 foco = idx
+            if primer_no_leido is None and no_leidos > 0:
+                primer_no_leido = idx
             if t.get("is_general") or t.get("id") == 1:
                 estados.append(_("General"))
             if t.get("is_pinned"):
@@ -172,6 +175,14 @@ class TelegramTemasDialog(wx.Dialog):
             self.lista.InsertItem(idx, titulo)
             self.lista.SetItem(idx, 1, str(no_leidos) if no_leidos > 0 else "")
             self.lista.SetItem(idx, 2, ", ".join(estados))
+
+        if foco is None:
+            if primer_no_leido is not None:
+                foco = primer_no_leido
+            elif self.temas:
+                foco = 1
+            else:
+                foco = 0
 
         if self.lista.GetItemCount() > 0:
             self.lista.Focus(foco)

@@ -374,6 +374,26 @@ class PlayerService:
         self.establecer_velocidad(vel)
         speak(f"{vel:.2f}x", interrupt=True)
 
+    def alternar_velocidad_rapida(self):
+        """Alterna cíclicamente entre 1.0x, 1.5x y 2.0x y lo verbaliza."""
+        vel = round(float(self.backend.obtener_velocidad()), 2)
+        if vel < 1.45:
+            nueva = 1.5
+        elif vel < 1.95:
+            nueva = 2.0
+        else:
+            nueva = 1.0
+        self.establecer_velocidad(nueva)
+        speak(f"{nueva:.2f}x", interrupt=True)
+
+    def alternar_velocidad_preset(self, velocidad: float):
+        """Fija una velocidad predefinida (p. ej. 1.5x o 2.0x) o vuelve a 1.0x si ya está activa."""
+        objetivo = round(float(velocidad), 2)
+        actual = round(float(self.backend.obtener_velocidad()), 2)
+        nueva = 1.0 if abs(actual - objetivo) < 0.05 else objetivo
+        self.establecer_velocidad(nueva)
+        speak(f"{nueva:.2f}x", interrupt=True)
+
     def reproducir_siguiente(self) -> bool:
         """Avanza al siguiente elemento de la cola si existe y lo carga."""
         siguiente = self.cola.avanzar()

@@ -49,6 +49,9 @@ CATALOGO: List[Tuple[str, str, str, str]] = [
     ("media_subir_volumen", "Subir el volumen", SEC_REPRODUCTOR, "F10"),
     ("media_bajar_velocidad", "Reducir la velocidad", SEC_REPRODUCTOR, "F7"),
     ("media_subir_velocidad", "Aumentar la velocidad", SEC_REPRODUCTOR, "F8"),
+    ("media_velocidad_rapida", "Alternar velocidad rápida (1.0x / 1.5x / 2.0x)", SEC_REPRODUCTOR, "F6"),
+    ("media_velocidad_15", "Velocidad rápida 1.5x (alternar con 1.0x)", SEC_REPRODUCTOR, "Shift+F7"),
+    ("media_velocidad_20", "Velocidad rápida 2.0x (alternar con 1.0x)", SEC_REPRODUCTOR, "Shift+F8"),
 ]
 
 # Marcadores para extracción gettext de secciones, acciones y nombres de tecla
@@ -71,6 +74,9 @@ _EXTRAIBLES_ATAJOS = (
     lambda: _("Avanzar en la reproducción"), lambda: _("Detener la reproducción"),
     lambda: _("Bajar el volumen"), lambda: _("Subir el volumen"),
     lambda: _("Reducir la velocidad"), lambda: _("Aumentar la velocidad"),
+    lambda: _("Alternar velocidad rápida (1.0x / 1.5x / 2.0x)"),
+    lambda: _("Velocidad rápida 1.5x (alternar con 1.0x)"),
+    lambda: _("Velocidad rápida 2.0x (alternar con 1.0x)"),
     lambda: _("Mayús"), lambda: _("Espacio"), lambda: _("Flecha derecha"),
     lambda: _("Flecha izquierda"), lambda: _("Flecha arriba"), lambda: _("Flecha abajo"),
     lambda: _("Intro"), lambda: _("Escape"), lambda: _("Tabulador"),

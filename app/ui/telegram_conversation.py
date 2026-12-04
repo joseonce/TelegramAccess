@@ -18,7 +18,8 @@ from .telegram_conv_compartir import _ConvCompartirMixin
 
 class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvAccionesMixin, _ConvExtrasMixin,
                                  _ConvBotsMixin, wx.Dialog):
-    def __init__(self, parent, account_id: int, chat_id: int, chat_title: str, chat_type: str = "private"):
+    def __init__(self, parent, account_id: int, chat_id: int, chat_title: str, chat_type: str = "private",
+                 tema_inicial=None, tema_titulo_inicial: str = "", temas_iniciales=None):
         super().__init__(
             parent,
             title=_("Conversación: {0}").format(chat_title),
@@ -53,24 +54,30 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         # sola vez, bajo demanda, al primer Ctrl+Espacio). None = aún no cargada.
         self._miembros_cache = None
         # Tema (topic) de foro por el que está filtrada la vista, o None = todos los temas.
-        self._tema_filtro = None
-        self._tema_titulo = ""
-        self._temas_map = {}
+        self._tema_filtro = tema_inicial
+        self._tema_titulo = tema_titulo_inicial or ""
+        self._temas_map = {t["id"]: (t.get("title") or "") for t in (temas_iniciales or []) if t.get("id")}
         # Contenido protegido (noforwards) y si es un supergrupo con temas (foro).
         try:
             _fp = db.query_one(
                 "SELECT COALESCE(protected, 0), COALESCE(is_forum, 0) FROM telegram_chats WHERE id = ?",
                 (f"{account_id}:{chat_id}",))
             self._protegido = bool(_fp[0]) if _fp and _fp[0] else False
-            self._es_foro = bool(_fp[1]) if _fp and _fp[1] else False
+            self._es_foro = bool(_fp[1]) if _fp and _fp[1] else bool(temas_iniciales or tema_inicial is not None)
         except Exception:
             self._protegido = False
-            self._es_foro = False
+            self._es_foro = bool(temas_iniciales or tema_inicial is not None)
         # Estado de presencia mostrado en el título (En línea / Última conexión…) y
         # acción transitoria (escribiendo… / grabando un audio…).
+        self._conv_cerrada = False
+        self._historial_sincronizado = False
+        self._lectura_inicializada = False
+        self._voces_precargadas_ids = set()
         self._estado_presencia = ""
         self._accion_transitoria = ""
         self._init_ui()
+        if self._tema_filtro is not None:
+            self._refrescar_titulo()
         self.Bind(wx.EVT_CLOSE, self._on_cerrar_conv)
         self.CenterOnParent()
         self._cargar_mensajes_cache()
@@ -180,6 +187,7 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
                 except Exception as e:
                     import logging
                     logging.getLogger(__name__).debug(f"No se pudo autorreproducir la nota de voz: {e}")
+            self._precargar_voces_no_leidas()
         except Exception as e:
             import logging
             logging.getLogger(__name__).debug(f"No se pudieron insertar mensajes en vivo: {e}")
@@ -441,24 +449,6 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
                     shift=bool(mods & wx.MOD_SHIFT),
                 ):
                     return
-        if mods == wx.MOD_NONE:
-            from app.services.media_player.player_service import player_service
-            if code == wx.WXK_F2:
-                player_service.alternar_pausa()
-                return
-            elif code == wx.WXK_F4:
-                player_service.detener_con_aviso()
-                return
-            elif code == wx.WXK_F7:
-                player_service.bajar_velocidad()
-                return
-            elif code == wx.WXK_F8:
-                player_service.subir_velocidad()
-                return
-            elif code == wx.WXK_F9:
-                player_service.bajar_volumen()
-                return
-            elif code == wx.WXK_F10:
-                player_service.subir_volumen()
-                return
+        if self._manejar_atajo_audio(code, mods):
+            return
         event.Skip()

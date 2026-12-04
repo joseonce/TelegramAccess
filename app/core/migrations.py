@@ -260,6 +260,8 @@ def ejecutar_migraciones():
             db.execute("ALTER TABLE telegram_chats ADD COLUMN username TEXT;")
         if "is_forum" not in info_chats:
             db.execute("ALTER TABLE telegram_chats ADD COLUMN is_forum INTEGER DEFAULT 0;")
+        if "archived" not in info_chats:
+            db.execute("ALTER TABLE telegram_chats ADD COLUMN archived INTEGER DEFAULT 0;")
         # Reparar chats foro/supergrupo guardados anteriormente como 'private' por ChatType.FORUM
         db.execute(
             "UPDATE telegram_chats SET chat_type = 'supergroup', is_forum = 1 "
@@ -286,6 +288,16 @@ def ejecutar_migraciones():
                     db.execute(f"ALTER TABLE telegram_messages ADD COLUMN {col} {ctype};")
                 except Exception:
                     pass
+        db.execute("""
+        CREATE TABLE IF NOT EXISTS telegram_topic_reads (
+            id TEXT PRIMARY KEY,
+            account_id INTEGER NOT NULL,
+            chat_id INTEGER NOT NULL,
+            topic_id INTEGER NOT NULL,
+            unread_count INTEGER DEFAULT 0,
+            last_read_message_id INTEGER DEFAULT 0
+        );
+        """)
     except Exception as ex:
         log.debug(f"Aviso en migración incremental: {ex}")
 

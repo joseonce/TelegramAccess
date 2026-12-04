@@ -318,26 +318,127 @@ class _ChatsMixin:
 
     # --- TEMAS (FOROS) ---
     def obtener_temas(self, account_id: int, chat_id: int, limit: int = 100) -> list:
-        """Devuelve los temas (topics) de un supergrupo tipo foro con estado y no leídos."""
+        """Devuelve los temas (topics) de un supergrupo tipo foro con estado, no leídos y
+        `read_inbox_max_id` (para posicionar el cursor en el primer mensaje sin leer del tema)."""
         async def _coro():
+            from pyrogram import raw
             client = await self._cliente(account_id)
+            peer = await client.resolve_peer(chat_id)
             temas = []
-            async for t in client.get_forum_topics(chat_id, limit=limit):
-                if getattr(t, "is_deleted", False):
-                    continue
-                tid = getattr(t, "id", 0)
-                if tid == 1 and getattr(t, "is_hidden", False):
-                    continue
-                temas.append({
-                    "id": tid,
-                    "title": getattr(t, "title", None) or getattr(t, "name", None) or "",
-                    "is_closed": bool(getattr(t, "is_closed", False)),
-                    "is_pinned": bool(getattr(t, "is_pinned", False)),
-                    "is_general": bool(getattr(t, "is_general", False) or tid == 1),
-                    "unread_count": int(getattr(t, "unread_count", 0) or 0),
-                })
+            total = limit or (1 << 31) - 1
+            lote = min(100, total)
+            offset_date = 0
+            offset_id = 0
+            offset_topic = 0
+
+            while len(temas) < total:
+                r = await client.invoke(
+                    raw.functions.messages.GetForumTopics(
+                        peer=peer,
+                        offset_date=offset_date,
+                        offset_id=offset_id,
+                        offset_topic=offset_topic,
+                        limit=min(lote, total - len(temas)),
+                    )
+                )
+                raw_topics = getattr(r, "topics", None) or []
+                if not raw_topics:
+                    break
+                msg_dates = {
+                    getattr(m, "id", 0): int(getattr(m, "date", 0) or 0)
+                    for m in (getattr(r, "messages", None) or [])
+                    if getattr(m, "id", 0)
+                }
+                for t in raw_topics:
+                    if isinstance(t, raw.types.ForumTopicDeleted) or getattr(t, "deleted", False):
+                        continue
+                    tid = int(getattr(t, "id", 0) or 0)
+                    is_hidden = bool(getattr(t, "hidden", False))
+                    if tid == 1 and is_hidden:
+                        continue
+                    temas.append({
+                        "id": tid,
+                        "title": getattr(t, "title", None) or getattr(t, "name", None) or "",
+                        "is_closed": bool(getattr(t, "closed", False) or getattr(t, "is_closed", False)),
+                        "is_pinned": bool(getattr(t, "pinned", False) or getattr(t, "is_pinned", False)),
+                        "is_general": bool(tid == 1),
+                        "unread_count": int(getattr(t, "unread_count", 0) or 0),
+                        "read_inbox_max_id": int(getattr(t, "read_inbox_max_id", 0) or 0),
+                        "top_message": int(getattr(t, "top_message", 0) or 0),
+                    })
+                ultimo = raw_topics[-1]
+                ult_tid = int(getattr(ultimo, "id", 0) or 0)
+                ult_top = int(getattr(ultimo, "top_message", 0) or 0)
+                ult_date = msg_dates.get(ult_top) or int(getattr(ultimo, "date", 0) or 0)
+                if ult_tid == offset_topic and ult_top == offset_id:
+                    break
+                offset_topic = ult_tid
+                offset_id = ult_top
+                offset_date = ult_date
+                if len(raw_topics) < lote:
+                    break
             return temas
-        return self._run(_coro(), timeout=90)
+
+        res = self._run(_coro(), timeout=90)
+        # Persistir en caché local la frontera de lectura real reportada por Telegram para cada tema.
+        try:
+            with db.transaccion():
+                for t in (res or []):
+                    tid = t.get("id")
+                    if not tid:
+                        continue
+                    srv_read = int(t.get("read_inbox_max_id") or 0)
+                    unread = int(t.get("unread_count") or 0)
+                    db.execute("""
+                        INSERT INTO telegram_topic_reads (id, account_id, chat_id, topic_id, unread_count, last_read_message_id)
+                        VALUES (?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(id) DO UPDATE SET
+                            unread_count = excluded.unread_count,
+                            last_read_message_id = CASE
+                                WHEN COALESCE(telegram_topic_reads.last_read_message_id, 0) < excluded.last_read_message_id
+                                THEN excluded.last_read_message_id
+                                ELSE telegram_topic_reads.last_read_message_id
+                            END
+                    """, (f"{account_id}:{chat_id}:{tid}", account_id, chat_id, tid, unread, srv_read))
+        except Exception as e:
+            log.debug(f"No se pudo guardar lectura de temas: {e}")
+        return res
+
+    def marcar_tema_leido_hasta(self, account_id: int, chat_id: int, topic_id: int,
+                                max_msg_id: int, restantes: int = 0):
+        """Marca un tema concreto como leído hasta `max_msg_id` (local y en Telegram)."""
+        if not topic_id or not max_msg_id:
+            return
+        try:
+            db.execute("""
+                INSERT INTO telegram_topic_reads (id, account_id, chat_id, topic_id, unread_count, last_read_message_id)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    unread_count = excluded.unread_count,
+                    last_read_message_id = CASE
+                        WHEN COALESCE(telegram_topic_reads.last_read_message_id, 0) < excluded.last_read_message_id
+                        THEN excluded.last_read_message_id
+                        ELSE telegram_topic_reads.last_read_message_id
+                    END
+            """, (f"{account_id}:{chat_id}:{topic_id}", account_id, chat_id, topic_id, max(0, int(restantes)), int(max_msg_id)))
+        except Exception:
+            pass
+        async def _coro():
+            from pyrogram import raw
+            client = await self._cliente(account_id)
+            peer = await client.resolve_peer(chat_id)
+            try:
+                await client.invoke(raw.functions.messages.ReadDiscussion(
+                    peer=peer,
+                    msg_id=int(topic_id),
+                    read_max_id=int(max_msg_id),
+                ))
+            except Exception:
+                await client.read_chat_history(chat_id, max_id=int(max_msg_id))
+        try:
+            self._run(_coro(), timeout=20)
+        except Exception as e:
+            log.debug(f"No se pudo marcar tema {topic_id} leído en servidor: {e}")
 
     def crear_tema(self, account_id: int, chat_id: int, titulo: str):
         """Crea un nuevo tema en un supergrupo tipo foro."""
@@ -428,19 +529,48 @@ class _ChatsMixin:
         Sirve para 'leído hasta donde me quedé': se persiste en el servidor (read_chat_history) el
         punto al que llegaste y los que faltan siguen sin leer. La BD se actualiza YA (optimista)
         para que la lista de chats lo refleje al instante."""
-        # 1) BD al instante (optimista): la lista de chats muestra ya el nuevo contador.
-        db.execute("UPDATE telegram_chats SET unread_count = ? WHERE id = ?",
-                   (max(0, int(restantes)), f"{account_id}:{chat_id}"))
+        # 1) BD al instante (optimista): la lista de chats muestra ya el nuevo contador y el punto leído.
+        db.execute(
+            "UPDATE telegram_chats SET unread_count = ?, "
+            "last_read_message_id = CASE WHEN COALESCE(last_read_message_id, 0) < ? THEN ? ELSE last_read_message_id END "
+            "WHERE id = ?",
+            (max(0, int(restantes)), int(max_id or 0), int(max_id or 0), f"{account_id}:{chat_id}"),
+        )
         if not max_id:
             return None
 
-        # 2) Persistir en el SERVIDOR: marcar leído hasta ese mensaje. Si falla (red), la próxima
-        # sincronización de la lista corregiría el contador; no rompemos por ello.
+        # 2) Persistir en el SERVIDOR: marcar leído hasta ese mensaje y validar el contador real.
         async def _coro():
             client = await self._cliente(account_id)
-            return await client.read_chat_history(chat_id, max_id=int(max_id))
+            res = await client.read_chat_history(chat_id, max_id=int(max_id))
+            try:
+                from pyrogram import raw
+                peer = await client.resolve_peer(chat_id)
+                pd = await client.invoke(raw.functions.messages.GetPeerDialogs(
+                    peers=[raw.types.InputDialogPeer(peer=peer)]
+                ))
+                dlgs = getattr(pd, "dialogs", None) or []
+                if dlgs:
+                    d0 = dlgs[0]
+                    srv_unread = getattr(d0, "unread_count", None)
+                    srv_read = getattr(d0, "read_inbox_max_id", None)
+                    return res, srv_unread, srv_read
+            except Exception:
+                pass
+            return res, None, None
         try:
-            return self._run(_coro())
+            out = self._run(_coro())
+            if isinstance(out, tuple) and len(out) == 3:
+                res, srv_unread, srv_read = out
+                if srv_unread is not None:
+                    db.execute(
+                        "UPDATE telegram_chats SET unread_count = ?, "
+                        "last_read_message_id = CASE WHEN ? > COALESCE(last_read_message_id, 0) THEN ? ELSE last_read_message_id END "
+                        "WHERE id = ?",
+                        (max(0, int(srv_unread)), int(srv_read or 0), int(srv_read or 0), f"{account_id}:{chat_id}"),
+                    )
+                return res
+            return out
         except Exception as e:
             log.debug(f"No se pudo marcar leído hasta {max_id} en {chat_id}: {e}")
             return None
@@ -492,13 +622,16 @@ class _ChatsMixin:
             return True   # ante la duda, no ocultar la barra
 
     def archivar_chat(self, account_id: int, chat_id: int, archivar: bool = True):
-        """Archiva o desarchiva un chat."""
+        """Archiva o desarchiva un chat y actualiza su estado en la caché local."""
         async def _coro():
             client = await self._cliente(account_id)
             if archivar:
                 return await client.archive_chats(chat_id)
             return await client.unarchive_chats(chat_id)
-        return self._run(_coro())
+        res = self._run(_coro())
+        db.execute("UPDATE telegram_chats SET archived = ? WHERE id = ?",
+                   (1 if archivar else 0, f"{account_id}:{chat_id}"))
+        return res
 
     def obtener_enviar_como(self, account_id: int, chat_id: int) -> list:
         """Lista de perfiles/canales con los que puedes publicar en este chat ("Enviar como").
@@ -556,9 +689,9 @@ class _ChatsMixin:
             if not silenciar:
                 return await client.update_chat_notifications(chat_id, mute=False)
             if minutos and minutos > 0:
-                from datetime import datetime, timedelta
+                from datetime import timedelta
                 return await client.update_chat_notifications(
-                    chat_id, mute_until=datetime.now() + timedelta(minutes=minutos))
+                    chat_id, mute=True, mute_until=timedelta(minutes=minutos))
             return await client.update_chat_notifications(chat_id, mute=True)
         res = self._run(_coro())
         db.execute("UPDATE telegram_chats SET muted = ? WHERE id = ?",
@@ -882,11 +1015,20 @@ class _ChatsMixin:
         async def _coro():
             client = await self._cliente(account_id)
             chat = await client.get_chat(chat_id)
+            uname = getattr(chat, "username", None)
+            if not uname:
+                unames = getattr(chat, "usernames", None) or []
+                if unames:
+                    uname = getattr(unames[0], "username", None)
+            inv_link = getattr(chat, "invite_link", None) or ""
+            enlace = f"https://t.me/{uname}" if uname else inv_link
             info = {
                 "id": chat.id,
                 "title": chat.title or " ".join(filter(None, [getattr(chat, "first_name", None), getattr(chat, "last_name", None)])) or "",
                 "type": self._tipo_chat(chat),
-                "username": (f"@{chat.username}" if getattr(chat, "username", None) else ""),
+                "username": (f"@{uname}" if uname else ""),
+                "invite_link": inv_link,
+                "enlace": enlace,
                 "bio": getattr(chat, "bio", "") or getattr(chat, "description", "") or "",
                 "members_count": getattr(chat, "members_count", 0) or 0,
                 "estado": "",

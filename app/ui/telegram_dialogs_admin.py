@@ -91,7 +91,14 @@ class TelegramAdminDialog(wx.Dialog):
         self.lista.Bind(wx.EVT_CONTEXT_MENU, self._on_menu_miembro)
         sizer.Add(self.lista, 1, wx.EXPAND | wx.ALL, 4)
 
-        sizer.Add(wx.Button(self, wx.ID_CANCEL, _("Cerrar")), 0, wx.ALIGN_RIGHT | wx.ALL, 8)
+        btns_abajo = wx.BoxSizer(wx.HORIZONTAL)
+        self.btn_copiar_enlace = wx.Button(self, label=_("Copiar en&lace del chat"))
+        self.btn_copiar_enlace.SetHelpText(_("Copia al portapapeles el enlace público o de invitación de este chat para poder enviárselo a otra persona."))
+        self.btn_copiar_enlace.Bind(wx.EVT_BUTTON, self._on_copiar_enlace)
+        btns_abajo.Add(self.btn_copiar_enlace, 0, wx.ALL, 8)
+        btns_abajo.AddStretchSpacer()
+        btns_abajo.Add(wx.Button(self, wx.ID_CANCEL, _("Cerrar")), 0, wx.ALL, 8)
+        sizer.Add(btns_abajo, 0, wx.EXPAND)
         self.SetSizer(sizer)
         self._info = {}
         self._cargar_info()
@@ -844,6 +851,8 @@ class TelegramPropiedadesDialog(wx.Dialog):
         self.chat_id = chat_id
         self.chat_title = chat_title
         self._listas = {}
+        self._enlace_chat = ""
+        self._info_cargada = False
         self._init_ui()
         self.CenterOnParent()
         self._cargar_info()
@@ -898,7 +907,14 @@ class TelegramPropiedadesDialog(wx.Dialog):
         fila_b.Add(self.lbl_buscar, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 6)
         sizer.Add(fila_b, 0, wx.EXPAND)
 
-        sizer.Add(wx.Button(self, wx.ID_CANCEL, _("Cerrar")), 0, wx.ALIGN_RIGHT | wx.ALL, 8)
+        btns_abajo = wx.BoxSizer(wx.HORIZONTAL)
+        self.btn_copiar_enlace = wx.Button(self, label=_("Copiar en&lace del chat"))
+        self.btn_copiar_enlace.SetHelpText(_("Copia al portapapeles el enlace público o de invitación de este chat para poder enviárselo a otra persona."))
+        self.btn_copiar_enlace.Bind(wx.EVT_BUTTON, self._on_copiar_enlace)
+        btns_abajo.Add(self.btn_copiar_enlace, 0, wx.ALL, 8)
+        btns_abajo.AddStretchSpacer()
+        btns_abajo.Add(wx.Button(self, wx.ID_CANCEL, _("Cerrar")), 0, wx.ALL, 8)
+        sizer.Add(btns_abajo, 0, wx.EXPAND)
         self.SetSizer(sizer)
 
     def _cargar_info(self):
@@ -916,6 +932,10 @@ class TelegramPropiedadesDialog(wx.Dialog):
             ]
             if res.get("username"):
                 lineas.append(_("Usuario: {0}").format(res["username"]))
+            if res.get("enlace"):
+                lineas.append(_("Enlace: {0}").format(res["enlace"]))
+            self._enlace_chat = (res.get("enlace") or "").strip()
+            self._info_cargada = True
             if res.get("telefono"):
                 lineas.append(_("Teléfono: {0}").format(res["telefono"]))
             if res.get("estado"):
@@ -941,6 +961,22 @@ class TelegramPropiedadesDialog(wx.Dialog):
             speak(_("Información cargada."), interrupt=True)
         speak(_("Cargando información..."), interrupt=True)
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
+
+    def _on_copiar_enlace(self, event=None):
+        """Copia al portapapeles el enlace del chat (público t.me/... o de invitación)."""
+        if not self._info_cargada:
+            speak(_("Espera un momento mientras termina de cargar la información del chat."), interrupt=True)
+            return
+        enlace = (self._enlace_chat or "").strip()
+        if not enlace:
+            speak(_("Este chat no tiene enlace público ni de invitación disponible. Si eres administrador de un grupo o canal privado, puedes crear uno desde Administrar → Crear enlace de invitación."), interrupt=True)
+            return
+        if wx.TheClipboard.Open():
+            wx.TheClipboard.SetData(wx.TextDataObject(enlace))
+            wx.TheClipboard.Close()
+            notificar(_("Enlace copiado al portapapeles: {0}").format(enlace))
+        else:
+            speak(_("No se pudo abrir el portapapeles."), interrupt=True)
 
     def _on_page(self, event):
         idx = event.GetSelection()

@@ -28,6 +28,7 @@ from .tgdrive_models import (ItemNube, TIPO_ARCHIVO, ESTADO_NORMAL, ESTADO_INCOM
 from . import tgdrive_split as split
 from . import tgdrive_hash as hasher
 from . import tgdrive_manifest as manifest
+from . import tgdrive_crypto as crypto
 from .tgdrive_cola import _ColaTransferenciasMixin
 
 import builtins as _bi
@@ -151,15 +152,12 @@ class TgDriveService(_ColaTransferenciasMixin):
         def _cancel():
             return bool(cancelado and cancelado())
 
-        # 1) Hash del contenido completo (por bloques).
+        # 1) Hash del contenido completo original (por bloques).
         sha = hasher.sha256_archivo(ruta_local, cancelado=_cancel)
         if sha is None:
             return None
 
-        limite = backend.limite_tamano(account_id)
-        dividir = split.hace_falta_dividir(size, limite)
-        num_parts = (max(1, -(-size // limite)) if dividir else 1)
-
+        cifrar = bool(config.get("telegram_drive", "cifrado", False))
         # 2) ¿Reanudar un incompleto anterior (mismo contenido)? Si el candidato no cuadra (el
         # archivo cambió), se descarta con sus mensajes huérfanos y se empieza de cero.
         item = None
@@ -168,15 +166,16 @@ class TgDriveService(_ColaTransferenciasMixin):
             if cand and cand.estado == ESTADO_INCOMPLETO:
                 if cand.sha256 == sha and cand.size == size:
                     item = cand
+                    cifrar = bool(cand.encrypted)
                     log.info("Drive: reanudando subida de %s (partes ya subidas: %d).", nombre,
                              sum(1 for p in self.repo.obtener_partes(item.id) if p.estado == "uploaded"))
                 else:
                     self._cancelar_incompleto_con_canal(account_id, cand.id)
 
         # 3) Deduplicación (solo si NO estamos reanudando): si ya existe el mismo contenido
-        # COMPLETO, referenciar sus partes en vez de volver a subir.
+        # COMPLETO (con el mismo estado de cifrado), referenciar sus partes en vez de re-subir.
         if item is None and reusar_duplicado:
-            gemelo = self.repo.buscar_por_sha256(account_id, sha)
+            gemelo = self.repo.buscar_por_sha256(account_id, sha, encrypted=cifrar)
             if gemelo is not None:
                 copia = self.repo.copiar(gemelo.id, parent_id,
                                          self.repo.nombre_disponible(account_id, parent_id, nombre))
@@ -187,10 +186,42 @@ class TgDriveService(_ColaTransferenciasMixin):
                     on_progress(size, size)
                 return copia
 
+        ruta_subida = ruta_local
+        enc_tmp = None
+        sha_subida = sha
+        if cifrar:
+            from app.core.security import security
+            clave = security.obtener_credencial("telegram_drive", "encryption_key") or ""
+            if not clave:
+                raise ValueError(_(
+                    "El cifrado de Telegram Drive está activado, pero no hay clave configurada. "
+                    "Configúrala en Preferencias → Telegram Drive."))
+            enc_tmp = os.path.join(self._carpeta_temp(), f"enc_{uuid.uuid4().hex}.tgd")
+            try:
+                crypto.cifrar_archivo(ruta_local, enc_tmp, clave, cancelado=_cancel)
+            except InterruptedError:
+                split._borrar_si_existe(enc_tmp)
+                return None
+            # Si reanudábamos un cifrado multi-parte, el nuevo stream cifrado cambia de nonce: reiniciar partes.
+            if item is not None:
+                self._cancelar_incompleto_con_canal(account_id, item.id)
+                item = None
+            sha_subida = hasher.sha256_archivo(enc_tmp, cancelado=_cancel)
+            if sha_subida is None:
+                split._borrar_si_existe(enc_tmp)
+                return None
+            ruta_subida = enc_tmp
+
+        size_subida = os.path.getsize(ruta_subida)
+        limite = backend.limite_tamano(account_id)
+        dividir = split.hace_falta_dividir(size_subida, limite)
+        num_parts = (max(1, -(-size_subida // limite)) if dividir else 1)
+
         # 4) Fila de archivo INCOMPLETO (nueva o la que se reanuda).
         if item is None:
             item = self.repo.crear_archivo_incompleto(account_id, parent_id, nombre, size, mime,
                                                        sha, num_parts, channel_id,
+                                                       encrypted=cifrar,
                                                        descripcion=descripcion or "")
         if on_item:
             try:
@@ -212,11 +243,13 @@ class TgDriveService(_ColaTransferenciasMixin):
                     if _cancel():
                         self._limpiar_item_incompleto(item.id)
                         return None
-                    info = backend.subir(account_id, channel_id, ruta_local,
+                    info = backend.subir(account_id, channel_id, ruta_subida,
                                          caption=self._caption(item.id, 0),
                                          progreso=lambda c, t: _prog_parte(c, t, 0),
                                          cancelado=_cancel)
-                    self.repo.registrar_parte(item.id, 0, size, sha, info.get("message_id"),
+                    if not info or not info.get("message_id") or not info.get("file_id"):
+                        raise RuntimeError(_("Falta confirmación de Telegram tras subir el archivo."))
+                    self.repo.registrar_parte(item.id, 0, size_subida, sha_subida, info.get("message_id"),
                                               info.get("file_id"), info.get("unique_id"), "uploaded")
             else:
                 for orden in range(num_parts):
@@ -225,7 +258,7 @@ class TgDriveService(_ColaTransferenciasMixin):
                     if _cancel():
                         self._cancelar_incompleto_con_canal(account_id, item.id)
                         return None
-                    parte = split.extraer_parte(ruta_local, orden, limite, self._carpeta_temp(),
+                    parte = split.extraer_parte(ruta_subida, orden, limite, self._carpeta_temp(),
                                                 cancelado=_cancel)
                     if parte is None:
                         return None   # cancelado durante la extracción (se conserva para reanudar)
@@ -237,6 +270,8 @@ class TgDriveService(_ColaTransferenciasMixin):
                                              cancelado=_cancel)
                     finally:
                         split._borrar_si_existe(parte["ruta"])
+                    if not info or not info.get("message_id") or not info.get("file_id"):
+                        raise RuntimeError(_("Falta confirmación de Telegram tras subir la parte {0}.").format(orden + 1))
                     self.repo.registrar_parte(item.id, orden, parte["size"], parte["sha256"],
                                               info.get("message_id"), info.get("file_id"),
                                               info.get("unique_id"), "uploaded")
@@ -256,6 +291,9 @@ class TgDriveService(_ColaTransferenciasMixin):
             # poder REANUDAR en el siguiente intento sin empezar de cero.
             log.exception("Fallo al subir %s (se conserva lo subido para reanudar)", nombre)
             raise
+        finally:
+            if enc_tmp:
+                split._borrar_si_existe(enc_tmp)
 
     def _cancelar_incompleto_con_canal(self, account_id: int, item_id: str):
         """Descarta un archivo incompleto Y borra del canal los mensajes de sus partes ya subidas
@@ -312,26 +350,45 @@ class TgDriveService(_ColaTransferenciasMixin):
         temp = self._carpeta_temp()
         rutas_parte = []
         base_bytes = [0]
+        cifrado = bool(getattr(item, "encrypted", False))
+        clave_cif = ""
+        if cifrado:
+            from app.core.security import security
+            clave_cif = security.obtener_credencial("telegram_drive", "encryption_key") or ""
+            if not clave_cif:
+                raise ValueError(_(
+                    "Este archivo está cifrado. Configura la clave de cifrado de Telegram Drive "
+                    "en Preferencias → Telegram Drive para poder descifrarlo."))
+        ruta_bajada = os.path.join(temp, f"dl_enc_{uuid.uuid4().hex}.tgd") if cifrado else destino_final
         try:
             if len(partes) == 1:
                 p = partes[0]
                 ruta = backend.descargar(account_id, item.channel_id, p.message_id,
-                                         destino_final, file_id=p.tg_file_id,
+                                         ruta_bajada, file_id=p.tg_file_id,
                                          progreso=(lambda c, t: on_progress(c, t)) if on_progress else None,
                                          cancelado=_cancel)
-                if _cancel():
+                if _cancel() or not ruta:
                     split._borrar_si_existe(ruta)
+                    split._borrar_si_existe(ruta_bajada)
                     return None
-                # Verificar integridad.
-                if item.sha256:
-                    real = hasher.sha256_archivo(ruta, cancelado=_cancel)
-                    if real is None:
+                if cifrado:
+                    try:
+                        crypto.descifrar_archivo(ruta, destino_final, clave_cif, cancelado=_cancel)
+                    except InterruptedError:
+                        split._borrar_si_existe(destino_final)
+                        return None
+                    finally:
                         split._borrar_si_existe(ruta)
+                # Verificar integridad (del archivo final descifrado).
+                if item.sha256:
+                    real = hasher.sha256_archivo(destino_final, cancelado=_cancel)
+                    if real is None:
+                        split._borrar_si_existe(destino_final)
                         return None
                     if real != item.sha256:
-                        split._borrar_si_existe(ruta)
+                        split._borrar_si_existe(destino_final)
                         raise ValueError(_("La verificación de integridad falló: el archivo está dañado."))
-                return ruta
+                return destino_final
             # Varias partes: descargar cada una a un temporal, luego reconstruir.
             for p in partes:
                 if _cancel():
@@ -339,16 +396,36 @@ class TgDriveService(_ColaTransferenciasMixin):
                     return None
                 ruta_p = os.path.join(temp, f"dl_{item.id}.part{p.orden:04d}")
                 base = base_bytes[0]
-                backend.descargar(account_id, item.channel_id, p.message_id, ruta_p,
-                                  file_id=p.tg_file_id,
-                                  progreso=(lambda c, t, b=base: on_progress(b + c, item.size)) if on_progress else None,
-                                  cancelado=_cancel)
+                ruta_dl = backend.descargar(account_id, item.channel_id, p.message_id, ruta_p,
+                                            file_id=p.tg_file_id,
+                                            progreso=(lambda c, t, b=base: on_progress(b + c, item.size)) if on_progress else None,
+                                            cancelado=_cancel)
+                if _cancel() or not ruta_dl:
+                    split._borrar_si_existe(ruta_p)
+                    split._borrar_partes([{"ruta": r} for r in rutas_parte])
+                    return None
                 rutas_parte.append(ruta_p)
                 base_bytes[0] += p.size
-            sha_final = split.reconstruir(rutas_parte, destino_final, cancelado=_cancel)
-            if sha_final is None:
+            sha_rec = split.reconstruir(rutas_parte, ruta_bajada, cancelado=_cancel)
+            if sha_rec is None:
                 return None
-            if item.sha256 and sha_final != item.sha256:
+            if cifrado:
+                try:
+                    crypto.descifrar_archivo(ruta_bajada, destino_final, clave_cif, cancelado=_cancel)
+                except InterruptedError:
+                    split._borrar_si_existe(destino_final)
+                    return None
+                finally:
+                    split._borrar_si_existe(ruta_bajada)
+                if item.sha256:
+                    sha_final = hasher.sha256_archivo(destino_final, cancelado=_cancel)
+                    if sha_final is None:
+                        split._borrar_si_existe(destino_final)
+                        return None
+                    if sha_final != item.sha256:
+                        split._borrar_si_existe(destino_final)
+                        raise ValueError(_("La verificación de integridad falló: el archivo está dañado."))
+            elif item.sha256 and sha_rec != item.sha256:
                 split._borrar_si_existe(destino_final)
                 raise ValueError(_("La verificación de integridad falló: el archivo está dañado."))
             return destino_final
@@ -357,6 +434,8 @@ class TgDriveService(_ColaTransferenciasMixin):
             split._borrar_si_existe(destino_final)
             return None
         finally:
+            if cifrado:
+                split._borrar_si_existe(ruta_bajada)
             split._borrar_partes([{"ruta": r} for r in rutas_parte])
 
     @staticmethod

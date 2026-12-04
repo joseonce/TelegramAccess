@@ -46,6 +46,7 @@ class DatabaseManager:
     def __init__(self, filename: str = "database/telegram.db"):
         self.db_path = get_data_path(filename)
         self._conn: Optional[sqlite3.Connection] = None
+        self._generation: int = 0
         self.connect()
 
     def connect(self):
@@ -69,7 +70,13 @@ class DatabaseManager:
 
     def _get_read_conn(self) -> sqlite3.Connection:
         conn = getattr(_read_local, "conn", None)
-        if conn is None:
+        gen = getattr(_read_local, "gen", -1)
+        if conn is None or gen != self._generation:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
             conn = sqlite3.connect(
                 str(self.db_path),
                 timeout=30.0,
@@ -82,6 +89,7 @@ class DatabaseManager:
             except Exception:
                 pass
             _read_local.conn = conn
+            _read_local.gen = self._generation
             with _read_conns_lock:
                 _read_conns.append(conn)
         return conn
@@ -203,12 +211,15 @@ class DatabaseManager:
 
     def close(self):
         with db_lock:
+            self._generation += 1
             if self._conn:
                 try:
                     self._conn.close()
                 except Exception:
                     pass
                 self._conn = None
+        _read_local.conn = None
+        _read_local.gen = -1
         with _read_conns_lock:
             for c in _read_conns:
                 try:

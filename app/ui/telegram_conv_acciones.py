@@ -160,10 +160,14 @@ class _ConvAccionesMixin:
         """Aplica el título compuesto. Seguro desde cualquier hilo vía wx.CallAfter."""
         def _aplicar():
             try:
-                self.SetTitle(self._componer_titulo())
+                if self:
+                    self.SetTitle(self._componer_titulo())
             except RuntimeError:
                 pass  # la ventana ya se cerró
-        wx.CallAfter(_aplicar)
+        if wx.IsMainThread():
+            _aplicar()
+        else:
+            wx.CallAfter(_aplicar)
 
     def _cargar_estado_inicial(self):
         """Para chats privados/bots, consulta el estado actual (en línea / última
@@ -212,6 +216,7 @@ class _ConvAccionesMixin:
         self._refrescar_titulo()
 
     def _on_cerrar_conv(self, event):
+        self._conv_cerrada = True
         # Persistir el estado de leído: marcar leídos hasta donde llegaste y dejar el resto sin leer.
         try:
             self._persistir_leido_al_salir()
@@ -498,20 +503,44 @@ class _ConvAccionesMixin:
         # chat a mano (y en la medida que Telegram lo permita). Por defecto va apagado, porque en
         # chats enormes traer todo puede tardar.
         todo = config.get("telegram", "sincronizar_todo_al_abrir", False)
+        tema_id = getattr(self, "_tema_filtro", None)
+        no_leidos_objetivo = 0
+        if tema_id is not None:
+            try:
+                ft = db.query_one(
+                    "SELECT unread_count FROM telegram_topic_reads WHERE id = ?",
+                    (f"{self.account_id}:{self.chat_id}:{tema_id}",),
+                )
+                no_leidos_objetivo = (ft[0] if ft else 0) or 0
+            except Exception:
+                no_leidos_objetivo = 0
+        else:
+            try:
+                fc = db.query_one(
+                    "SELECT COALESCE(unread_count, 0) FROM telegram_chats WHERE id = ?",
+                    (f"{self.account_id}:{self.chat_id}",),
+                )
+                no_leidos_objetivo = (fc[0] if fc else 0) or 0
+            except Exception:
+                no_leidos_objetivo = 0
         speak(_("Descargando todo el historial...") if todo else _("Descargando mensajes..."),
               interrupt=True)
 
         def _bg(ctx):
-            # limit=0 = TODO el historial; si no, los últimos 50 (comportamiento clásico).
+            # limit=0 = TODO el historial; si no, al menos 50 o suficiente para cubrir TODOS los no leídos.
+            lim = 0 if todo else max(50, int(no_leidos_objetivo) + 30)
             return telegram_service.cargar_historial(self.account_id, self.chat_id,
-                                                     limit=0 if todo else 50)
+                                                     limit=lim, thread_id=tema_id)
 
         def _finish(res, err):
             # El diálogo pudo cerrarse mientras se descargaba: si su objeto wx ya está destruido,
             # NO tocar la lista (evita "wrapped C/C++ object ... has been deleted").
-            if not self:
+            if not self or getattr(self, "_conv_cerrada", False):
                 return
+            self._historial_sincronizado = True
             if err:
+                if not getattr(self, "_lectura_inicializada", False):
+                    self._cargar_mensajes_cache()
                 notificar(_("Error al cargar mensajes: {0}").format(err))
             else:
                 self._cargar_mensajes_cache()
@@ -627,6 +656,7 @@ class _ConvAccionesMixin:
             self._lectura_inicializada = False
             self._refrescar_titulo()
             self._cargar_mensajes_cache()
+            self._descargar_historial()
             if self._tema_filtro is None:
                 speak(_("Mostrando todos los temas."), interrupt=True)
             else:

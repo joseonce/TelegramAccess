@@ -1,6 +1,6 @@
 # TelegramAccess — Atajos de Teclado
 
-**Versión 1.0.57**  
+**Versión 1.0.58**  
 **Desarrollador / Adaptador:** José Manuel Fernández Cortés  
 **Autor original de Social RSS:** Héctor J. Benítez Corredera (xebolax)  
 **Licencia:** GPL (Licencia Pública General de GNU)  
@@ -14,7 +14,8 @@
 |---|---|---|
 | **Alt+1** | Llevar el foco al árbol de navegación (cuentas, categorías y carpetas) | Ventana principal |
 | **Alt+2** | Llevar el foco a la lista de chats | Ventana principal |
-| **Intro** | Abrir la conversación del chat enfocado | Lista de chats |
+| **Escribir letras (p. ej. `j`, `l`, `jo`)** | Navegar rápidamente al siguiente chat o contacto que empiece por esa letra o prefijo | Lista de chats / contactos |
+| **Intro** | Abrir la conversación del chat enfocado (en foros abre primero los temas) | Lista de chats |
 | **F5** | Actualizar la lista de chats desde el servidor | Lista de chats |
 | **Ctrl+M** | Marcar chat como leído / no leído | Lista de chats |
 | **Ctrl+B** | Fijar o desfijar el chat de la parte superior | Lista de chats |
@@ -83,9 +84,10 @@
 | **Mayús+Supr** | Eliminar definitivamente el elemento de la nube | Lista de la nube |
 | **Espacio** | Marcar / desmarcar elemento para operar sobre varios a la vez | Lista de la nube |
 | **Ctrl+A** | Seleccionar todos los elementos | Lista de la nube |
-| **Ctrl+X** / **Ctrl+C** / **Ctrl+V** | Cortar / Copiar / Pegar elementos entre carpetas | Lista de la nube |
+| **Ctrl+X** / **Ctrl+C** / **Ctrl+V** | Cortar / Copiar / Pegar elementos (Ctrl+V también pega archivos/carpetas del Explorador de Windows) | Lista de la nube |
 | **Alt+Intro** | Ver propiedades del archivo o carpeta | Lista de la nube |
 | **Ctrl+Mayús+B** | Leer la barra de estado de Telegram Drive (transferencias, espacio, elementos) | Ventana de la nube |
+| **Espacio / Ctrl+A / Supr / Escape** | En *Transferencias*: marcar, marcar todo, quitar transferencia terminada y volver a Drive | Ventana de transferencias |
 | **Escape** | Cerrar Telegram Drive | Ventana de la nube |
 
 ---
@@ -102,8 +104,11 @@ Disponibles en la ventana principal y dentro de la conversación (las teclas **F
 | **Mayús+Izquierda / Mayús+Derecha** | Retroceder / avanzar 5 segundos (audio activo o en pausa) |
 | **Ctrl+Izquierda / Ctrl+Derecha** | Retroceder / avanzar 15 segundos (audio activo o en pausa) |
 | **Ctrl+Mayús+Izquierda / Ctrl+Mayús+Derecha** | Retroceder / avanzar 30 segundos (audio activo o en pausa) |
-| **F7** | Reducir la velocidad de reproducción |
-| **F8** | Aumentar la velocidad de reproducción |
+| **F6** | Alternar velocidad rápida cíclicamente (1.0x → 1.5x → 2.0x → 1.0x) |
+| **Mayús+F7** | Alternar velocidad directa a 1.5x |
+| **Mayús+F8** | Alternar velocidad directa a 2.0x |
+| **F7** | Reducir la velocidad de reproducción (-0.25x) |
+| **F8** | Aumentar la velocidad de reproducción (+0.25x) |
 | **F9** | Bajar el volumen |
 | **F10** | Subir el volumen |
 

@@ -4,7 +4,8 @@
 Mixin de TelegramService (parte de la refactorización modular).
 """
 from app.services.telegram.telegram_common import (
-    datetime, db, event_bus, log, tg_enums)
+    Optional, datetime, db, event_bus, log, tg_enums)
+import time
 
 
 class _ClienteMixin:
@@ -60,10 +61,21 @@ class _ClienteMixin:
                 # TG-006: además del mensaje, ACTUALIZAR la lista de chats (vista previa, fecha y no
                 # leídos) y crear el chat si es desconocido; antes un mensaje nuevo no movía el diálogo.
                 self._actualizar_chat_por_mensaje(account_id, message)
-                # El sonido solo para mensajes ENTRANTES (no los propios enviados desde otro dispositivo).
+                chat_id_msg = getattr(getattr(message, "chat", None), "id", None)
+                # El sonido solo para mensajes ENTRANTES de chats NO silenciados.
                 if not getattr(message, "outgoing", False):
-                    event_bus.emit("sound_trigger", "telegram_new_message")
-                event_bus.emit("telegram_new_message", account_id, getattr(message.chat, "id", None))
+                    chat_silenciado = False
+                    if chat_id_msg is not None:
+                        try:
+                            fila_m = db.query_one(
+                                "SELECT COALESCE(muted, 0) FROM telegram_chats WHERE id = ?",
+                                (f"{account_id}:{chat_id_msg}",))
+                            chat_silenciado = bool(fila_m and fila_m[0])
+                        except Exception:
+                            chat_silenciado = False
+                    if not chat_silenciado:
+                        event_bus.emit("sound_trigger", "telegram_new_message")
+                event_bus.emit("telegram_new_message", account_id, chat_id_msg)
             except Exception as e:
                 log.debug(f"Error al procesar mensaje entrante de Telegram: {e}")
 
@@ -112,6 +124,51 @@ class _ClienteMixin:
                     act = getattr(update, "action", None)
                     descripcion = self._descripcion_accion(act)
                     event_bus.emit("telegram_typing", account_id, chat_id, descripcion)
+                elif tipo == "UpdateNotifySettings":
+                    peer_obj = getattr(update, "peer", None)
+                    ns = getattr(update, "notify_settings", None)
+                    if peer_obj is not None:
+                        p_name = peer_obj.__class__.__name__
+                        if p_name == "NotifyPeer" and getattr(peer_obj, "peer", None) is not None:
+                            from pyrogram import utils as _pyutils
+                            chat_id = _pyutils.get_peer_id(peer_obj.peer)
+                            estado = self._evaluar_peer_notify(ns)
+                            if estado is None:
+                                defaults = await self._obtener_defaults_notificaciones(client)
+                                fila_t = db.query_one(
+                                    "SELECT chat_type FROM telegram_chats WHERE id = ?",
+                                    (f"{account_id}:{chat_id}",))
+                                ctype = fila_t[0] if fila_t else "private"
+                                estado = bool(defaults.get(ctype, False))
+                            db.execute(
+                                "UPDATE telegram_chats SET muted = ? WHERE id = ?",
+                                (1 if estado else 0, f"{account_id}:{chat_id}"))
+                            event_bus.emit("telegram_chat_updated", account_id, chat_id)
+                        elif p_name in ("NotifyUsers", "NotifyChats", "NotifyBroadcasts"):
+                            import threading
+                            def _resync_mute():
+                                try:
+                                    self.cargar_chats(account_id)
+                                    event_bus.emit("telegram_chat_updated", account_id, None)
+                                except Exception as ex:
+                                    log.debug(f"No se pudo resincronizar mute global: {ex}")
+                            threading.Thread(target=_resync_mute, daemon=True).start()
+                elif tipo in ("UpdateReadHistoryInbox", "UpdateReadChannelInbox"):
+                    from pyrogram import utils as _pyutils
+                    if tipo == "UpdateReadChannelInbox":
+                        chat_id = _pyutils.get_channel_id(getattr(update, "channel_id", 0))
+                    else:
+                        peer = getattr(update, "peer", None)
+                        chat_id = _pyutils.get_peer_id(peer) if peer is not None else None
+                    if chat_id is not None:
+                        unread = max(0, int(getattr(update, "still_unread_count", 0) or 0))
+                        max_id = int(getattr(update, "max_id", 0) or 0)
+                        db.execute(
+                            "UPDATE telegram_chats SET unread_count = ?, "
+                            "last_read_message_id = CASE WHEN ? > COALESCE(last_read_message_id, 0) THEN ? ELSE last_read_message_id END "
+                            "WHERE id = ?",
+                            (unread, max_id, max_id, f"{account_id}:{chat_id}"))
+                        event_bus.emit("telegram_chat_updated", account_id, chat_id)
             except Exception as e:
                 log.debug(f"Error al procesar acción de chat: {e}")
 
@@ -177,15 +234,27 @@ class _ClienteMixin:
 
     # --- CHATS / DIÁLOGOS ---
     def cargar_chats(self, account_id: int, limit: int = 0) -> int:
-        """Descarga la lista de chats (diálogos) y los cachea. Devuelve el número guardado."""
+        """Descarga la lista de chats (activos y archivados) y los cachea. Devuelve el total."""
         async def _coro():
             client = await self._cliente(account_id)
+            notif_defaults = await self._obtener_defaults_notificaciones(client)
             chats = []
-            async for dialog in client.get_dialogs(limit=limit):
-                chats.append(dialog)
-            return chats
+            vistas = set()
+            for es_archivo in (False, True):
+                try:
+                    async for dialog in client.get_dialogs(limit=limit, from_archive=es_archivo):
+                        cid = getattr(getattr(dialog, "chat", None), "id", None)
+                        if cid is not None and cid in vistas:
+                            continue
+                        if cid is not None:
+                            vistas.add(cid)
+                        chats.append((dialog, 1 if es_archivo else 0))
+                except Exception as e:
+                    log.debug(f"Error al cargar diálogos (from_archive={es_archivo}): {e}")
+            return chats, notif_defaults
 
-        dialogs = self._run(_coro(), timeout=90)
+        dialogs, notif_defaults = self._run(_coro(), timeout=90)
+        ahora_ts = int(time.time())
         ids_vivos = set()
         # Tombstones: chats que el usuario borró o de los que salió. El servidor a veces sigue
         # devolviendo su diálogo (típico de canales/supergrupos), lo que hacía que "reaparecieran" al
@@ -199,7 +268,7 @@ class _ClienteMixin:
         # Toda la lista de chats en UNA transacción (un commit en vez de uno por chat). Con el
         # auto-join por hilo, los db.execute de _guardar_chat se unen solos a esta transacción.
         with db.transaccion():
-            for dialog in dialogs:
+            for dialog, arch_flag in dialogs:
                 cid = getattr(getattr(dialog, "chat", None), "id", None)
                 if cid is None:
                     continue
@@ -217,7 +286,8 @@ class _ClienteMixin:
                     else:
                         # Sigue borrado: NO reinsertar (así no reaparece al actualizar).
                         continue
-                self._guardar_chat(account_id, dialog)
+                self._guardar_chat(account_id, dialog, archivado=arch_flag,
+                                   notif_defaults=notif_defaults, ahora_ts=ahora_ts)
                 ids_vivos.add(cid)
         # PODA: quitar de la caché los chats que ya NO están en tu lista de diálogos (los que has
         # ABANDONADO o CERRADO/ELIMINADO siendo administrador, o que han desaparecido). Sin esto,
@@ -351,7 +421,66 @@ class _ClienteMixin:
         except Exception:
             return "supergroup" if getattr(chat, "is_forum", False) else "private"
 
-    def _guardar_chat(self, account_id: int, dialog):
+    @staticmethod
+    def _evaluar_peer_notify(notify_settings, ahora_ts: Optional[int] = None) -> Optional[bool]:
+        """Interpreta `PeerNotifySettings` de Telegram. Devuelve True/False si este peer tiene
+        regla explícita (mute_until o silent) o None si hereda la configuración global."""
+        if notify_settings is None:
+            return None
+        if ahora_ts is None:
+            ahora_ts = int(time.time())
+        mute_until = getattr(notify_settings, "mute_until", None)
+        if mute_until is not None:
+            try:
+                return int(mute_until) > int(ahora_ts)
+            except Exception:
+                pass
+        silent = getattr(notify_settings, "silent", None)
+        if silent is not None:
+            return bool(silent)
+        return None
+
+    async def _obtener_defaults_notificaciones(self, client) -> dict:
+        """Lee los valores globales de notificaciones (privados, grupos, canales) del servidor."""
+        defaults = {}
+        try:
+            from pyrogram import raw
+            ahora_ts = int(time.time())
+            specs = (
+                (("private", "bot"), raw.types.InputNotifyUsers()),
+                (("group", "supergroup"), raw.types.InputNotifyChats()),
+                (("channel",), raw.types.InputNotifyBroadcasts()),
+            )
+            for ctypes_keys, peer_in in specs:
+                try:
+                    ns = await client.invoke(raw.functions.account.GetNotifySettings(peer=peer_in))
+                    est = self._evaluar_peer_notify(ns, ahora_ts=ahora_ts)
+                    if est is not None:
+                        for k in ctypes_keys:
+                            defaults[k] = est
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        return defaults
+
+    def _esta_silenciado_dialog(self, dialog, notif_defaults=None, ahora_ts: Optional[int] = None) -> bool:
+        """Determina si un diálogo está silenciado leyendo `dialog.raw.notify_settings` y
+        heredando los ajustes globales si no tiene excepción propia."""
+        ns = getattr(getattr(dialog, "raw", None), "notify_settings", None)
+        estado = self._evaluar_peer_notify(ns, ahora_ts=ahora_ts)
+        if estado is not None:
+            return estado
+        if notif_defaults:
+            chat = getattr(dialog, "chat", None)
+            if chat is not None:
+                ctype = self._tipo_chat(chat)
+                if ctype in notif_defaults:
+                    return bool(notif_defaults[ctype])
+        return bool(getattr(dialog, "is_muted", False))
+
+    def _guardar_chat(self, account_id: int, dialog, archivado: Optional[int] = None,
+                      notif_defaults=None, ahora_ts: Optional[int] = None):
         chat = dialog.chat
         chat_id = chat.id
         is_self = getattr(chat, "is_self", False)
@@ -383,40 +512,64 @@ class _ClienteMixin:
             getattr(chat, "is_forum", False)
             or (forum_enum is not None and getattr(chat, "type", None) == forum_enum)
         ) else 0
+        es_archivado = archivado if archivado is not None else (1 if getattr(dialog, "folder_id", None) == 1 else 0)
+        es_silenciado = 1 if self._esta_silenciado_dialog(dialog, notif_defaults=notif_defaults, ahora_ts=ahora_ts) else 0
+        last_read_id = max(0, int(getattr(dialog, "last_read_inbox_message_id", 0) or 0))
         db.execute("""
-            INSERT INTO telegram_chats (id, account_id, chat_id, title, chat_type, username, unread_count, last_message, last_message_date, pinned, muted, verified, last_media_type, protected, is_forum)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO telegram_chats (id, account_id, chat_id, title, chat_type, username, unread_count, last_message, last_message_date, pinned, muted, verified, last_media_type, protected, is_forum, archived, last_read_message_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 title=excluded.title, chat_type=excluded.chat_type, username=excluded.username,
                 unread_count=excluded.unread_count, last_message=excluded.last_message,
                 last_message_date=excluded.last_message_date, pinned=excluded.pinned, muted=excluded.muted,
-                last_media_type=excluded.last_media_type, protected=excluded.protected, is_forum=excluded.is_forum
+                last_media_type=excluded.last_media_type, protected=excluded.protected, is_forum=excluded.is_forum,
+                archived=excluded.archived,
+                last_read_message_id=CASE
+                    WHEN excluded.last_read_message_id > 0 THEN excluded.last_read_message_id
+                    ELSE telegram_chats.last_read_message_id
+                END
         """, (
             f"{account_id}:{chat_id}", account_id, chat_id, title, self._tipo_chat(chat),
             getattr(chat, "username", None), dialog.unread_messages_count or 0,
             (last_msg or "").replace("\n", " ")[:200], last_date,
-            1 if dialog.is_pinned else 0, 1 if getattr(dialog, "is_muted", False) else 0,
-            1 if self._chat_verificado(chat) else 0, last_media, protegido, es_foro
+            1 if dialog.is_pinned else 0, es_silenciado,
+            1 if self._chat_verificado(chat) else 0, last_media, protegido, es_foro, es_archivado,
+            last_read_id
         ))
 
     # --- MENSAJES ---
-    def cargar_historial(self, account_id: int, chat_id: int, limit: int = 50) -> int:
-        """Descarga los últimos mensajes de un chat y los cachea."""
+    def cargar_historial(self, account_id: int, chat_id: int, limit: int = 50,
+                         thread_id: Optional[int] = None) -> int:
+        """Descarga los últimos mensajes de un chat (o de un tema de foro concreto si se indica
+        `thread_id`) y los cachea en SQLite."""
         async def _coro():
             client = await self._cliente(account_id)
             mensajes = []
-            async for msg in client.get_chat_history(chat_id, limit=limit):
-                mensajes.append(msg)
-            return mensajes
+            desde_replies = False
+            if thread_id:
+                try:
+                    async for msg in client.get_discussion_replies(chat_id, int(thread_id), limit=limit):
+                        mensajes.append(msg)
+                    if mensajes:
+                        desde_replies = True
+                except Exception as e:
+                    log.debug(f"get_discussion_replies({chat_id}, {thread_id}) falló, respaldo historial: {e}")
+            if not mensajes:
+                async for msg in client.get_chat_history(chat_id, limit=limit):
+                    mensajes.append(msg)
+            return mensajes, desde_replies
 
-        mensajes = self._run(_coro(), timeout=90)
+        mensajes, desde_replies = self._run(_coro(), timeout=90)
         # Guardado por LOTES: con "sincronizar todo" un chat grande trae miles de
         # mensajes; una única transacción gigante retenía el lock de escritura (y el
         # WAL crecía de golpe). En lotes de 500 el resto de la app sigue fluida.
         for i in range(0, len(mensajes), 500):
             with db.transaccion():
                 for msg in mensajes[i:i + 500]:
-                    self._guardar_mensaje(account_id, msg)
+                    self._guardar_mensaje(
+                        account_id, msg,
+                        forced_thread_id=thread_id if (desde_replies and thread_id) else None,
+                    )
         return len(mensajes)
 
     def cargar_mas_antiguos(self, account_id: int, chat_id: int, before_message_id: int,
@@ -462,7 +615,7 @@ class _ClienteMixin:
                 return valor.isoformat()
         return str(valor or "")
 
-    def _guardar_mensaje(self, account_id: int, msg):
+    def _guardar_mensaje(self, account_id: int, msg, forced_thread_id=None):
         chat_id = getattr(msg.chat, "id", None)
         if chat_id is None:
             return
@@ -541,7 +694,11 @@ class _ClienteMixin:
         # fila sin volver a la red. Cada Reaction tiene emoji y count (los premium, custom, salen ⭐).
         reactions = self._reacciones_texto(msg)
         # Tema (topic) del foro al que pertenece el mensaje, para poder filtrar la vista por tema.
-        thread_id = getattr(msg, "message_thread_id", None) or getattr(getattr(msg, "topic", None), "id", None)
+        thread_id = (
+            getattr(msg, "message_thread_id", None)
+            or getattr(getattr(msg, "topic", None), "id", None)
+            or forced_thread_id
+        )
         # Enlaces del mensaje: se extraen de las entidades (hipervínculos con texto visible distinto de
         # la URL, p. ej. "Descargar aquí"), de las URLs sueltas del texto y de la vista previa web
         # (web_page). Se guardan como JSON para poder abrirlos sin volver a la red y sin depender de

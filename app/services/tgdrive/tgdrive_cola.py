@@ -8,6 +8,7 @@ a medias tras reiniciar. El progreso se persiste con moderación (no en cada byt
 a la interfaz mediante el callback registrado (que la UI envuelve en wx.CallAfter).
 """
 import os
+import sys
 import threading
 import time as _t
 import uuid
@@ -16,6 +17,8 @@ from typing import Optional, List, Dict, Any
 
 from app.core.database import db
 from app.core.config_manager import config
+from app.core.plataforma import llamar_en_ui
+from app.core.speech import speak, notificar
 from .tgdrive_models import (TR_PENDIENTE, TR_SUBIENDO, TR_DESCARGANDO, TR_CANCELANDO,
                              TR_CANCELADA, TR_COMPLETADA, TR_FALLIDA, TR_PREPARANDO,
                              ESTADOS_ACTIVOS)
@@ -29,6 +32,35 @@ log = logging.getLogger(__name__)
 
 # Cada cuánto se persiste el progreso a la base (evita martillearla en cada bloque).
 _PERSISTIR_CADA_SEG = 1.0
+
+
+def _app_en_primer_plano() -> bool:
+    """True solo si la ventana activa del sistema pertenece a esta aplicación."""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+            user32 = ctypes.windll.user32
+            hwnd = user32.GetForegroundWindow()
+            if not hwnd:
+                return False
+            pid = ctypes.c_ulong(0)
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            return int(pid.value) == os.getpid()
+    except Exception:
+        pass
+    try:
+        _wx = sys.modules.get("wx")
+        if _wx is not None and _wx.GetApp() is not None:
+            return bool(_wx.GetApp().IsActive())
+    except Exception:
+        pass
+    return False
+
+
+def _hablar_progreso_si_activo(mensaje: str):
+    """Anuncia el progreso por voz solo si la app está en primer plano."""
+    if _app_en_primer_plano():
+        speak(mensaje, interrupt=False)
 
 
 def _ahora():
@@ -79,16 +111,22 @@ class _ColaTransferenciasMixin:
 
     # ---------------------------------------------------------------- control
     def cancelar_transferencia(self, tid: str):
-        """Marca una transferencia para cancelación cooperativa (el trabajador la detiene en
-        el siguiente bloque y limpia lo temporal)."""
+        """Marca una transferencia para cancelación cooperativa (si aún estaba pendiente en
+        cola pasa a cancelada al instante; si está activa, el trabajador la detiene de inmediato)."""
         self._cola_init()
         with self._cola_lock:
             if not hasattr(self, "_cancelados"):
                 self._cancelados = set()
             self._cancelados.add(tid)
-        db.execute("UPDATE tgdrive_transfers SET estado = 'cancelando', updated_at = ? "
-                   "WHERE id = ? AND estado IN ('pendiente','preparando','subiendo','descargando')",
-                   (_ahora(), tid))
+        fila = db.query_one("SELECT estado FROM tgdrive_transfers WHERE id = ?", (tid,))
+        estado_actual = fila[0] if fila else ""
+        if estado_actual == TR_PENDIENTE:
+            db.execute("UPDATE tgdrive_transfers SET estado = 'cancelada', updated_at = ? WHERE id = ?",
+                       (_ahora(), tid))
+        else:
+            db.execute("UPDATE tgdrive_transfers SET estado = 'cancelando', updated_at = ? "
+                       "WHERE id = ? AND estado IN ('preparando','subiendo','descargando')",
+                       (_ahora(), tid))
         self._notificar_ui()
 
     def reintentar_transferencia(self, tid: str):
@@ -297,6 +335,8 @@ class _ColaTransferenciasMixin:
                 return tid in getattr(self, "_cancelados", set())
 
         ultimo = [0.0]
+        ultimo_voz = [0.0]
+        ultimo_pct = [-1]
 
         def _prog(hecho, total):
             ahora = _t.time()
@@ -309,6 +349,25 @@ class _ColaTransferenciasMixin:
                 except Exception:
                     pass
                 self._notificar_ui()
+            try:
+                freq = max(1.0, float(config.get("telegram_drive", "frecuencia_progreso_seg", 5) or 5))
+            except Exception:
+                freq = 5.0
+            if total and ahora - ultimo_voz[0] >= freq:
+                pct = int(min(100, (hecho or 0) * 100 // total))
+                if pct != ultimo_pct[0]:
+                    ultimo_voz[0] = ahora
+                    ultimo_pct[0] = pct
+                    msg_prog = (
+                        _("Subiendo {0}: {1} por ciento").format(nombre, pct)
+                        if op == "upload"
+                        else _("Descargando {0}: {1} por ciento").format(nombre, pct)
+                    )
+                    if not llamar_en_ui(_hablar_progreso_si_activo, msg_prog):
+                        try:
+                            _hablar_progreso_si_activo(msg_prog)
+                        except Exception:
+                            pass
 
         estado_activo = TR_SUBIENDO if op == "upload" else TR_DESCARGANDO
         db.execute("UPDATE tgdrive_transfers SET estado = ?, updated_at = ? WHERE id = ?",
@@ -333,6 +392,7 @@ class _ColaTransferenciasMixin:
                                           reanudar_item_id=item_id, on_item=_on_item)
                 if item is None:
                     self._marcar_transferencia(tid, TR_CANCELADA)
+                    llamar_en_ui(notificar, _("Transferencia detenida: {0}").format(nombre))
                     return
                 db.execute("UPDATE tgdrive_transfers SET item_id = ? WHERE id = ?",
                            (item.id, tid))
@@ -341,17 +401,25 @@ class _ColaTransferenciasMixin:
                                            on_progress=_prog, cancelado=_cancelado)
                 if ruta is None:
                     self._marcar_transferencia(tid, TR_CANCELADA)
+                    llamar_en_ui(notificar, _("Descarga detenida: {0}").format(nombre))
                     return
                 db.execute("UPDATE tgdrive_transfers SET local_path = ? WHERE id = ?",
                            (ruta, tid))
             self._marcar_transferencia(tid, TR_COMPLETADA, bytes_full=True)
             log.info("Drive cola: completado %s (%s).", nombre, op)
+            aviso_fin = (
+                _("Subida completada: {0}").format(nombre)
+                if op == "upload"
+                else _("Descarga completada: {0}").format(nombre)
+            )
+            llamar_en_ui(notificar, aviso_fin)
             # Tras completar una subida, actualizar el índice remoto (best-effort).
             if op == "upload":
                 self._exportar_indice_seguro(account_id)
         except Exception as e:
             log.warning("Transferencia %s (%s) falló: %s", tid, op, e)
             self._marcar_transferencia(tid, TR_FALLIDA, error=str(e)[:400])
+            llamar_en_ui(notificar, _("Error en transferencia {0}: {1}").format(nombre, str(e)[:120]))
         finally:
             with self._cola_lock:
                 getattr(self, "_cancelados", set()).discard(tid)

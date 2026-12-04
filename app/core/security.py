@@ -371,6 +371,25 @@ class SecurityManager:
             log.error(f"Error al borrar secreto '{key_name}': {e}")
         return False
 
+    def exportar_secretos(self) -> dict:
+        """Devuelve una copia del diccionario completo de secretos descifrados para migración."""
+        with self._rmw_lock:
+            return dict(self._cargar_secretos())
+
+    def importar_secretos(self, secretos: dict, reemplazar: bool = True) -> int:
+        """Guarda un lote de secretos (p. ej. tras migrar desde otro equipo), recifrándolos
+        con la clave DPAPI/maestra del equipo actual. Devuelve cuántos secretos se guardaron."""
+        if not isinstance(secretos, dict):
+            raise ValueError("El lote de secretos debe ser un diccionario.")
+        with self._rmw_lock:
+            base = {} if reemplazar else self._cargar_secretos()
+            limpios = {str(k): str(v) for k, v in secretos.items() if v is not None}
+            base.update(limpios)
+            # La importación intencional sustituye cualquier almacén previo ilegible.
+            self._ilegible = False
+            self._guardar_secretos(base)
+            return len(limpios)
+
     def _cargar_secretos(self) -> dict:
         """Carga y descifra el diccionario de secretos. {} si no existe o no descifra.
 

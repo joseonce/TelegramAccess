@@ -96,15 +96,27 @@ class TgDriveRepo:
                           tg_file_id=r[4], tg_unique_id=r[5], estado=r[6], id=r[7])
                 for r in filas]
 
-    def buscar_por_sha256(self, account_id: int, sha256: str) -> Optional[ItemNube]:
+    def buscar_por_sha256(self, account_id: int, sha256: str,
+                          encrypted: Optional[bool] = None) -> Optional[ItemNube]:
         """Busca un archivo YA subido con el mismo contenido (para no volver a subir sus
-        bytes). Solo considera archivos completos y con partes válidas."""
+        bytes). Solo considera archivos completos y con todas sus partes válidas."""
         if not sha256:
             return None
-        r = db.query_one(
+        sql = (
             f"SELECT {self._COLS} FROM tgdrive_items WHERE account_id = ? AND sha256 = ? "
-            "AND tipo = 'file' AND estado = 'normal' LIMIT 1", (account_id, sha256))
-        return self._fila_a_item(r) if r else None
+            "AND tipo = 'file' AND estado = 'normal'"
+        )
+        params = [account_id, sha256]
+        if encrypted is not None:
+            sql += " AND COALESCE(encrypted, 0) = ?"
+            params.append(1 if encrypted else 0)
+        filas = db.query(sql, tuple(params))
+        for r in filas:
+            it = self._fila_a_item(r)
+            partes = self.obtener_partes(it.id)
+            if len(partes) >= max(1, it.num_parts) and all(p.message_id and p.tg_file_id for p in partes):
+                return it
+        return None
 
     def buscar(self, account_id: int, texto: str, estado: str = ESTADO_NORMAL) -> List[ItemNube]:
         """Búsqueda por nombre (subcadena, sin distinguir mayúsculas) en toda la cuenta."""
