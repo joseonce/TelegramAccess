@@ -4,9 +4,12 @@
 Extraídos de main_frame para que otros módulos los importen sin arrastrar la ventana.
 """
 import json
+import locale
+import logging
+import re
+import sys
 from datetime import datetime
 from app.core.config_manager import config
-import logging
 
 
 log = logging.getLogger(__name__)
@@ -63,6 +66,151 @@ def formatear_duracion_legible(segundos) -> str:
     return _("{0} y {1}").format(", ".join(partes[:-1]), partes[-1])
 
 
+def _obtener_esquema_fecha_pais():
+    """Devuelve `(orden_componentes, separador, fmt_hora)` según la configuración regional del país.
+
+    Ejemplo:
+    - España/FR/IT/PT: (['d', 'M', 'y'], '/', '%H:%M')
+    - Alemania: (['d', 'M', 'y'], '.', '%H:%M')
+    - EE. UU.: (['M', 'd', 'y'], '/', '%I:%M %p')
+    """
+    short_date = ""
+    short_time = ""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            LOCALE_USER_DEFAULT = 0x0400
+            LOCALE_SSHORTDATE = 0x001F
+            LOCALE_STIMEFORMAT = 0x1003
+            dbuf = ctypes.create_unicode_buffer(80)
+            if ctypes.windll.kernel32.GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_SSHORTDATE, dbuf, 80):
+                short_date = dbuf.value
+            tbuf = ctypes.create_unicode_buffer(80)
+            if ctypes.windll.kernel32.GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_STIMEFORMAT, tbuf, 80):
+                short_time = tbuf.value
+        except Exception:
+            pass
+
+    if not short_date:
+        loc_code = ""
+        try:
+            loc_code = (locale.getlocale()[0] or "").lower()
+        except Exception:
+            loc_code = ""
+        if not loc_code:
+            try:
+                loc_code = str(config.get("general", "language", "") or "").lower()
+            except Exception:
+                loc_code = ""
+        if "en_us" in loc_code:
+            short_date, short_time = "M/d/yyyy", "h:mm tt"
+        elif loc_code.startswith("de"):
+            short_date, short_time = "dd.MM.yyyy", "HH:mm"
+        else:
+            short_date, short_time = "dd/MM/yyyy", "HH:mm"
+
+    matches = list(re.finditer(r"([dMy]+)", short_date))
+    orden = []
+    for m in matches:
+        ch = m.group(1)[0]
+        tok = "M" if ch == "M" else ("y" if ch.lower() == "y" else "d")
+        if tok not in orden:
+            orden.append(tok)
+    if len(orden) != 3:
+        orden = ["d", "M", "y"]
+
+    sep = "/"
+    if len(matches) >= 2:
+        entre = short_date[matches[0].end():matches[1].start()].strip()
+        if entre:
+            sep = entre
+
+    fmt_hora = "%I:%M %p" if "t" in (short_time or "").lower() else "%H:%M"
+    return orden, sep, fmt_hora
+
+
+def parsear_fecha_local(date_str: str):
+    """Convierte una cadena de fecha ISO/SQL a `datetime` naive en hora local del equipo, o None."""
+    if not date_str:
+        return None
+    ds = str(date_str).strip()
+    if not ds:
+        return None
+    if ds.endswith("Z"):
+        ds = ds[:-1] + "+00:00"
+    dt = None
+    try:
+        dt = datetime.fromisoformat(ds)
+    except ValueError:
+        clean_str = ds.replace("T", " ")
+        for fmt in ("%Y-%m-%d %H:%M:%S.%f", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+            try:
+                dt = datetime.strptime(clean_str[:26] if len(clean_str) > 26 else clean_str, fmt)
+                break
+            except ValueError:
+                continue
+    if dt is not None and dt.tzinfo is not None:
+        dt = dt.astimezone().replace(tzinfo=None)
+    return dt
+
+
+def formatear_fecha_absoluta(dt: datetime, ahora: datetime = None, incluir_hora: bool = True) -> str:
+    """Formatea `dt` según el formato del país omitiendo año/mes/día redundantes:
+    - Mismo día (hoy): solo hora (p. ej. `12:15`)
+    - Mismo mes y año, distinto día: solo día + hora (p. ej. `día 3, 12:15`)
+    - Mismo año, distinto mes: día y mes según país + hora (p. ej. `03/11 12:15` o `11/03 12:15`)
+    - Distinto año: fecha completa según país + hora (p. ej. `03/11/2025 12:15`)
+    """
+    try:
+        _
+    except NameError:
+        _ = lambda x: x
+
+    ahora = ahora or datetime.now()
+    orden, sep, fmt_hora = _obtener_esquema_fecha_pais()
+    hora_str = dt.strftime(fmt_hora) if incluir_hora else ""
+    if fmt_hora.startswith("%I") and hora_str.startswith("0"):
+        hora_str = hora_str[1:]
+
+    mapa = {
+        "d": f"{dt.day:02d}",
+        "M": f"{dt.month:02d}",
+        "y": f"{dt.year:04d}",
+    }
+
+    if dt.date() == ahora.date():
+        if hora_str:
+            return hora_str
+        return sep.join(mapa[k] for k in orden)
+
+    if dt.year == ahora.year and dt.month == ahora.month:
+        if hora_str:
+            return _("día {0}, {1}").format(dt.day, hora_str)
+        return _("día {0}").format(dt.day)
+
+    if dt.year == ahora.year:
+        partes = [mapa[k] for k in orden if k in ("d", "M")]
+    else:
+        partes = [mapa[k] for k in orden]
+
+    fecha_txt = sep.join(partes)
+    return f"{fecha_txt} {hora_str}".strip() if hora_str else fecha_txt
+
+
+def formatear_fecha_local(date_str: str, incluir_hora: bool = True) -> str:
+    """Parsea `date_str` y la formatea siempre en formato corto de país (omitido si es hoy/mes/año)."""
+    if not date_str:
+        return ""
+    try:
+        dt = parsear_fecha_local(str(date_str))
+        if not dt:
+            return str(date_str)[:16].replace("T", " ")
+        return formatear_fecha_absoluta(dt, incluir_hora=incluir_hora)
+    except Exception as e:
+        log.warning(f"Error al formatear fecha local para {date_str}: {e}")
+        return str(date_str)[:16].replace("T", " ")
+
+
 def formatear_tiempo_relativo(date_str: str) -> str:
     try:
         _
@@ -72,37 +220,18 @@ def formatear_tiempo_relativo(date_str: str) -> str:
     if not date_str:
         return ""
     try:
-        # Usar fromisoformat primero porque conserva la zona horaria (offset).
-        # No se debe truncar la cadena, ya que eso descartaría el "+00:00" y
-        # convertiría una fecha UTC en una falsa fecha local (desfase de horas).
-        ds = date_str.strip()
-        if ds.endswith("Z"):
-            ds = ds[:-1] + "+00:00"
-        dt = None
-        try:
-            dt = datetime.fromisoformat(ds)
-        except ValueError:
-            clean_str = ds.replace("T", " ")
-            for fmt in ("%Y-%m-%d %H:%M:%S.%f", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
-                try:
-                    dt = datetime.strptime(clean_str[:26] if len(clean_str) > 26 else clean_str, fmt)
-                    break
-                except ValueError:
-                    continue
+        dt = parsear_fecha_local(date_str)
         if not dt:
             return date_str[:16].replace("T", " ")
 
         ahora = datetime.now()
-        if dt.tzinfo is not None:
-            # Convertir de su zona (normalmente UTC) a la hora local antes de
-            # comparar, para que "hace X" sea correcto y en tiempo real.
-            dt = dt.astimezone().replace(tzinfo=None)
 
-        # Marcas de tiempo relativas (como TWBlue). Si el usuario las desactiva en
-        # Preferencias, se muestra la fecha y hora absolutas en su lugar.
+        # Marcas de tiempo relativas ("hace 2 horas"). Si el usuario las desactiva en
+        # Preferencias, se muestra el formato local inteligente ("12:15", "día 3, 12:15",
+        # "03/11 12:15" o "03/11/2025 12:15").
         try:
             if not config.get("general", "relative_times", True):
-                return dt.strftime("%d/%m/%Y %H:%M")
+                return formatear_fecha_absoluta(dt, ahora=ahora)
         except Exception:
             pass
 

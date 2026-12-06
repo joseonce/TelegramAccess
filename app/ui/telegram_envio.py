@@ -80,6 +80,8 @@ class TelegramEnviarArchivosDialog(wx.Dialog):
 
         fin = wx.BoxSizer(wx.HORIZONTAL)
         self.btn_enviar = wx.Button(self, wx.ID_OK, _("&Enviar"), name=_("Enviar"))
+        self.btn_enviar.SetHelpText(_("Envía los archivos seleccionados (atajo: Ctrl+Intro)."))
+        self.btn_enviar.SetDefault()
         self.btn_enviar.Bind(wx.EVT_BUTTON, self._on_enviar)
         self.btn_enviar.Enable(False)
         fin.Add(self.btn_enviar, 0, wx.ALL, 5)
@@ -89,13 +91,33 @@ class TelegramEnviarArchivosDialog(wx.Dialog):
 
         self.SetSizer(s)
         self.SetEscapeId(wx.ID_CANCEL)
+        self.Bind(wx.EVT_CHAR_HOOK, self._on_char_hook_envio)
 
         if rutas_iniciales:
             self._agregar_rutas(rutas_iniciales)
         if self.items:
             self._seleccionar_fila(0)
+            if len(self.items) == 1:
+                it0 = self.items[0]
+                self.txt_comentario.SetName(
+                    _("Comentario para {0} ({1})").format(
+                        os.path.basename(it0["ruta"]), _etiqueta_tipo(it0["tipo"])
+                    )
+                )
+                self.txt_comentario.SetFocus()
         else:
             wx.CallAfter(self._on_añadir, None)   # abrir directamente el selector de archivos
+
+    def _on_char_hook_envio(self, event):
+        code = event.GetKeyCode()
+        mods = event.GetModifiers()
+        if mods == wx.MOD_CONTROL and code in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            if self.btn_enviar.IsEnabled() and self.items:
+                self.EndModal(wx.ID_OK)
+            else:
+                speak(_("Añade al menos un archivo."), interrupt=True)
+            return
+        event.Skip()
 
     # ---- gestión de la lista de archivos ----
     def _agregar_rutas(self, rutas):

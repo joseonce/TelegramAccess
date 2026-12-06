@@ -4,32 +4,246 @@
 Mixin de TelegramService (parte de la refactorización modular).
 """
 import os
+import re
+from urllib.parse import parse_qs, urlparse
 from app.services.telegram.telegram_common import (
     asyncio, Optional, db, get_data_path, log, TelegramError)
 from app.core.event_bus import event_bus
 
+_HOST_TELEGRAM = {"t.me", "www.t.me", "telegram.me", "www.telegram.me", "telegram.dog", "www.telegram.dog"}
+_RUTAS_NO_CHAT = {
+    "joinchat", "addlist", "addstickers", "addemoji", "addtheme", "setlanguage",
+    "proxy", "socks", "share", "iv", "c", "s", "boost", "giftcode", "nft",
+    "bg", "login", "confirmphone", "auth", "contact", "faq", "privacy",
+    "blog", "apps", "dl", "k", "a", "z", "web",
+}
+
+
+def parsear_enlace_telegram(url: str, acepta_arroba: bool = False) -> Optional[dict]:
+    """Clasifica un enlace de Telegram si apunta a invitación, carpeta compartida, chat o mensaje.
+
+    Devuelve None si es un enlace web externo o una ruta especial de Telegram que debe abrirse en
+    el navegador (stickers, temas, proxy, etc.).
+    """
+    texto = (url or "").strip()
+    if not texto:
+        return None
+
+    # tg://join?invite=HASH | tg://resolve?domain=USER&post=ID | tg://addlist?slug=SLUG
+    if texto.lower().startswith("tg://"):
+        parsed = urlparse(texto)
+        host = (parsed.netloc or "").lower()
+        qs = parse_qs(parsed.query)
+        if host == "join":
+            h = (qs.get("invite") or [""])[0].strip()
+            if h:
+                return {"kind": "invite", "hash": h, "target": f"https://t.me/+{h}", "raw": texto}
+        elif host == "addlist":
+            slug = (qs.get("slug") or [""])[0].strip()
+            if slug:
+                return {"kind": "folder", "target": f"https://t.me/addlist/{slug}", "raw": texto}
+        elif host == "resolve":
+            dom = (qs.get("domain") or [""])[0].strip().lstrip("@")
+            if dom and dom.lower() not in _RUTAS_NO_CHAT and re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{3,63}", dom):
+                post_raw = (qs.get("post") or [""])[0].strip()
+                mid = int(post_raw) if post_raw.isdigit() else None
+                return {"kind": "public", "username": dom, "message_id": mid, "raw": texto}
+        return None
+
+    # Normalizar enlaces sin esquema tipo t.me/...
+    cand = texto
+    if re.match(r"^(?:www\.)?(?:t|telegram)\.(?:me|dog)/", cand, re.IGNORECASE):
+        cand = "https://" + cand
+
+    parsed = urlparse(cand)
+    if parsed.scheme.lower() in ("http", "https") and (parsed.netloc or "").lower() in _HOST_TELEGRAM:
+        partes = [p for p in parsed.path.split("/") if p]
+        if not partes:
+            return None
+        primero = partes[0]
+        if primero.startswith("+") and len(primero) > 1:
+            h = primero[1:]
+            return {"kind": "invite", "hash": h, "target": f"https://t.me/+{h}", "raw": texto}
+        if primero.lower() == "joinchat" and len(partes) >= 2 and partes[1]:
+            h = partes[1]
+            return {"kind": "invite", "hash": h, "target": f"https://t.me/+{h}", "raw": texto}
+        if primero.lower() == "addlist" and len(partes) >= 2 and partes[1]:
+            return {"kind": "folder", "target": f"https://t.me/addlist/{partes[1]}", "raw": texto}
+        if primero.lower() == "c" and len(partes) >= 2 and partes[1].isdigit():
+            cid = int(f"-100{partes[1]}")
+            mid = int(partes[-1]) if len(partes) >= 3 and partes[-1].isdigit() else None
+            return {"kind": "private_msg", "chat_id": cid, "message_id": mid, "raw": texto}
+        if primero.lower() == "s" and len(partes) >= 2:
+            partes = partes[1:]
+            primero = partes[0]
+        if primero.lower() not in _RUTAS_NO_CHAT and re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{3,63}", primero):
+            mid = int(partes[-1]) if len(partes) >= 2 and partes[-1].isdigit() else None
+            return {"kind": "public", "username": primero, "message_id": mid, "raw": texto}
+        return None
+
+    if acepta_arroba and "://" not in texto and "/" not in texto and " " not in texto:
+        u = texto.lstrip("@")
+        if re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{3,63}", u):
+            return {"kind": "public", "username": u, "message_id": None, "raw": texto}
+    return None
+
 
 class _AdminMixin:
-    def unirse_por_enlace(self, account_id: int, enlace: str):
-        """Se une a un grupo/canal por enlace de invitación o @usuario público."""
+    @staticmethod
+    def _titulo_chat(chat) -> str:
+        titulo = getattr(chat, "title", None) or ""
+        if not titulo:
+            titulo = " ".join(filter(None, [getattr(chat, "first_name", None), getattr(chat, "last_name", None)]))
+        return titulo or getattr(chat, "username", None) or str(getattr(chat, "id", ""))
+
+    def _registrar_chat_resuelto(self, account_id: int, chat, message_id=None) -> dict:
+        cid = getattr(chat, "id", None)
+        title = self._titulo_chat(chat)
+        ctype = self._tipo_chat(chat)
+        es_foro = bool(getattr(chat, "is_forum", False))
+        protegido = bool(getattr(chat, "has_protected_content", False))
+        uname = getattr(chat, "username", None) or ""
+        if cid is not None:
+            try:
+                db.execute("DELETE FROM telegram_deleted_chats WHERE id = ?", (f"{account_id}:{cid}",))
+            except Exception:
+                pass
+            try:
+                db.execute(
+                    """INSERT INTO telegram_chats (id, account_id, chat_id, title, chat_type, username, protected, is_forum)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                       ON CONFLICT(id) DO UPDATE SET
+                           title = excluded.title,
+                           chat_type = excluded.chat_type,
+                           username = CASE WHEN excluded.username != '' THEN excluded.username ELSE telegram_chats.username END,
+                           protected = excluded.protected,
+                           is_forum = excluded.is_forum""",
+                    (f"{account_id}:{cid}", account_id, cid, title, ctype, uname, int(protegido), int(es_foro)),
+                )
+            except Exception:
+                pass
+        res = {
+            "kind": "chat",
+            "chat_id": cid,
+            "title": title,
+            "chat_type": ctype,
+            "es_foro": es_foro,
+            "ya_miembro": True,
+        }
+        if message_id is not None:
+            res["message_id"] = message_id
+        return res
+
+    def inspeccionar_enlace(self, account_id: int, enlace: str) -> dict:
+        """Resuelve qué representa un enlace de Telegram sin unirse automáticamente."""
+        info = parsear_enlace_telegram(enlace, acepta_arroba=True)
+        if not info:
+            raise ValueError("El enlace no corresponde a un chat, grupo, canal o carpeta de Telegram.")
+
+        if info["kind"] == "folder":
+            return {"kind": "folder", "target": info["target"]}
+
         async def _coro():
             client = await self._cliente(account_id)
-            return await client.join_chat(enlace)
-        res = self._run(_coro())
-        # Si te re-unes a un chat que habías borrado, quitar su tombstone para que vuelva a aparecer
-        # (aunque no tenga mensajes nuevos respecto a cuando lo borraste).
-        try:
-            cid = getattr(res, "id", None)
-            if cid is not None:
-                db.execute("DELETE FROM telegram_deleted_chats WHERE id = ?", (f"{account_id}:{cid}",))
-        except Exception:
-            pass
-        # Refrescar la lista de chats tras unirse
-        try:
-            self.cargar_chats(account_id, limit=100)
-        except Exception:
-            pass
-        return res
+            if info["kind"] == "private_msg":
+                chat = await client.get_chat(info["chat_id"])
+                return self._registrar_chat_resuelto(account_id, chat, message_id=info.get("message_id"))
+
+            if info["kind"] == "invite":
+                chat = await client.get_chat(info["target"])
+                if getattr(chat, "is_preview", False):
+                    return {
+                        "kind": "invite_preview",
+                        "target": info["target"],
+                        "title": getattr(chat, "title", None) or "",
+                        "chat_type": self._tipo_chat(chat),
+                        "members_count": getattr(chat, "members_count", 0) or 0,
+                        "join_by_request": bool(getattr(chat, "join_by_request", False)),
+                    }
+                return self._registrar_chat_resuelto(account_id, chat)
+
+            # kind == "public"
+            chat = await client.get_chat(info["username"])
+            ctype = self._tipo_chat(chat)
+            if ctype in ("private", "bot"):
+                return self._registrar_chat_resuelto(account_id, chat, message_id=info.get("message_id"))
+            ya_miembro = False
+            try:
+                await client.get_chat_member(chat.id, "me")
+                ya_miembro = True
+            except Exception:
+                ya_miembro = False
+            if ya_miembro:
+                return self._registrar_chat_resuelto(account_id, chat, message_id=info.get("message_id"))
+            return {
+                "kind": "chat",
+                "chat_id": chat.id,
+                "title": self._titulo_chat(chat),
+                "chat_type": ctype,
+                "es_foro": bool(getattr(chat, "is_forum", False)),
+                "members_count": getattr(chat, "members_count", 0) or 0,
+                "ya_miembro": False,
+                "target": info["username"],
+                "message_id": info.get("message_id"),
+            }
+
+        return self._run(_coro())
+
+    def unirse_por_enlace(self, account_id: int, enlace: str) -> dict:
+        """Abre o se une a un chat, grupo, canal o carpeta por enlace o @usuario público."""
+        info = parsear_enlace_telegram(enlace, acepta_arroba=True)
+        if not info:
+            raise ValueError("Enlace o @usuario no válido.")
+
+        if info["kind"] == "folder":
+            self.unirse_a_carpeta(account_id, info["target"])
+            return {"kind": "folder", "target": info["target"]}
+
+        async def _coro():
+            client = await self._cliente(account_id)
+            if info["kind"] == "private_msg":
+                chat = await client.get_chat(info["chat_id"])
+                return self._registrar_chat_resuelto(account_id, chat, message_id=info.get("message_id"))
+
+            if info["kind"] == "invite":
+                chat = None
+                try:
+                    res = await client.join_chat(info["target"])
+                except Exception as e:
+                    if "USER_ALREADY_PARTICIPANT" not in str(e).upper():
+                        raise
+                    chat = await client.get_chat(info["target"])
+                else:
+                    if res.__class__.__name__ == "ChatJoinResultRequestSent":
+                        return {"kind": "request_sent"}
+                    chat = getattr(res, "chat", None)
+                    if chat is None:
+                        chat = await client.get_chat(info["target"])
+                return self._registrar_chat_resuelto(account_id, chat)
+
+            # kind == "public"
+            chat = await client.get_chat(info["username"])
+            ctype = self._tipo_chat(chat)
+            if ctype in ("group", "supergroup", "channel"):
+                try:
+                    res = await client.join_chat(info["username"])
+                except Exception as e:
+                    if "USER_ALREADY_PARTICIPANT" not in str(e).upper():
+                        raise
+                else:
+                    if res.__class__.__name__ == "ChatJoinResultRequestSent":
+                        return {"kind": "request_sent"}
+                    chat = getattr(res, "chat", None) or chat
+            return self._registrar_chat_resuelto(account_id, chat, message_id=info.get("message_id"))
+
+        resultado = self._run(_coro())
+        # Refrescar la lista de chats tras unirse/abrir
+        if resultado.get("kind") == "chat":
+            try:
+                self.cargar_chats(account_id, limit=100)
+            except Exception:
+                pass
+        return resultado
 
     @staticmethod
     def _es_error_no_miembro(e) -> bool:

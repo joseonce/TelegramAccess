@@ -142,9 +142,10 @@ class PropiedadesDialog(wx.Dialog):
                 _("Cifrado: {0}").format(_("sí") if it.encrypted else _("no")),
                 _("SHA-256: {0}").format(it.sha256 or ""),
             ]
+        from app.ui.ui_helpers import formatear_fecha_local
         lineas += [
-            _("Creado: {0}").format(it.created_at),
-            _("Modificado: {0}").format(it.modified_at),
+            _("Creado: {0}").format(formatear_fecha_local(it.created_at) if it.created_at else ""),
+            _("Modificado: {0}").format(formatear_fecha_local(it.modified_at) if it.modified_at else ""),
             _("Identificador interno: {0}").format(it.id),
             _("Canal: {0}").format(it.channel_id or ""),
             _("Versión de metadatos: {0}").format(it.meta_version),
@@ -281,6 +282,7 @@ class TransferenciasDialog(wx.Frame):
                          "descargando", "reconstruyendo", "verificando", "cancelando")
     _ESTADOS_REINTENTO = ("fallida", "cancelada")
     _ESTADOS_TERMINADOS = ("completada", "cancelada", "fallida")
+    _es_ventana_transferencias = True
 
     def __init__(self, parent, servicio, account_id):
         super().__init__(parent, title=_("Transferencias"), size=(760, 460),

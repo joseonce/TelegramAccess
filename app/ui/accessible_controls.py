@@ -868,8 +868,9 @@ class AccessibleListCtrl(wx.ListCtrl):
                 self._speak_cell(row, col)
             return
             
-        # Si se presiona Enter sobre un elemento, simular doble clic (abrir detalles)
-        if key in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+        # Si se presiona Enter sin modificadores sobre un elemento, simular doble clic (abrir detalles).
+        # Alt+Intro o Ctrl+Intro deben quedar libres para los atajos de la ventana (p. ej. Propiedades).
+        if key in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and mod == wx.MOD_NONE:
             # Lanzar evento de activación del ítem
             act_event = wx.ListEvent(wx.wxEVT_COMMAND_LIST_ITEM_ACTIVATED, self.GetId())
             act_event.SetIndex(row)
@@ -927,7 +928,7 @@ class AccessibleTextCtrl(wx.TextCtrl):
 class CustomTextEntryDialog(wx.Dialog):
     """Diálogo de entrada de texto accesible con botones Aceptar y Cancelar personalizados."""
     def __init__(self, parent, message, title, value="", multiline=False, password=False,
-                 max_length=0):
+                 max_length=0, ok_label=None):
         tam = (460, 360) if multiline else (400, 200)
         super().__init__(parent, title=title, size=tam, style=wx.DEFAULT_DIALOG_STYLE, name=title)
 
@@ -941,7 +942,7 @@ class CustomTextEntryDialog(wx.Dialog):
         lbl = wx.StaticText(self, label=message)
         sizer.Add(lbl, 0, wx.ALL | wx.EXPAND, 10)
 
-        estilo = wx.TE_MULTILINE if multiline else (wx.TE_PASSWORD if password else 0)
+        estilo = wx.TE_MULTILINE if multiline else ((wx.TE_PASSWORD if password else 0) | wx.TE_PROCESS_ENTER)
         self.txt = AccessibleTextCtrl(self, value=value, name=message, style=estilo)
         # Límite duro de caracteres (p. ej. el de la descripción de adjuntos que marca el servidor):
         # el control impide escribir más, igual que en los campos de opción de encuesta.
@@ -953,7 +954,9 @@ class CustomTextEntryDialog(wx.Dialog):
         sizer.Add(self.txt, 1 if multiline else 0, wx.ALL | wx.EXPAND, 10)
 
         btn_sizer = wx.BoxSizer(wx.HORIZONTAL)
-        self.btn_ok = wx.Button(self, wx.ID_OK, _("&Aceptar"), name=_("Confirmar y guardar"))
+        etiqueta_ok = ok_label or _("&Aceptar")
+        nombre_ok = (etiqueta_ok.replace("&", "").strip() if ok_label else _("Confirmar y guardar"))
+        self.btn_ok = wx.Button(self, wx.ID_OK, etiqueta_ok, name=nombre_ok)
         self.btn_cancel = wx.Button(self, wx.ID_CANCEL, _("&Cancelar"), name=_("Descartar cambios"))
         
         btn_sizer.Add(self.btn_ok, 0, wx.ALL, 5)
@@ -962,7 +965,17 @@ class CustomTextEntryDialog(wx.Dialog):
         sizer.Add(btn_sizer, 0, wx.ALIGN_RIGHT | wx.ALL, 10)
         
         self.SetSizer(sizer)
+        if not multiline:
+            self.btn_ok.SetDefault()
+            self.txt.Bind(wx.EVT_TEXT_ENTER, self._on_enter_confirmar)
         self.txt.SetFocus()
+
+    def _on_enter_confirmar(self, event=None):
+        if self.Validate() and self.TransferDataFromWindow():
+            if self.IsModal():
+                self.EndModal(wx.ID_OK)
+            else:
+                self.Close()
         
     def GetValue(self):
         return self.txt.GetValue()

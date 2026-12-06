@@ -1,9 +1,12 @@
 # -*- coding: utf-8 -*-
 """Diálogo accesible para explorar, abrir y gestionar los temas (topics) de un supergrupo foro."""
 
+from collections import defaultdict
 import app.core.i18n
 import wx
 
+from app.core.config_manager import config
+from app.core.plantillas import columnas_de_plantilla, definicion, pulir_lectura
 from app.core.speech import notificar, speak
 from app.core.task_manager import task_manager
 from app.services.telegram.telegram_service import telegram_service
@@ -13,6 +16,7 @@ from app.ui.accessible_controls import (
     confirmar,
     mostrar_error,
 )
+from app.ui.ui_helpers import formatear_tiempo_relativo
 
 
 class TelegramTemasDialog(wx.Dialog):
@@ -24,7 +28,7 @@ class TelegramTemasDialog(wx.Dialog):
         super().__init__(
             parent,
             title=_("Temas del foro: {0}").format(chat_title or ""),
-            size=(680, 480),
+            size=(820, 480),
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
             name=_("Diálogo de temas del foro"),
         )
@@ -57,12 +61,12 @@ class TelegramTemasDialog(wx.Dialog):
             style=wx.LC_REPORT | wx.LC_SINGLE_SEL | wx.BORDER_SUNKEN,
             name=_("Lista de temas del foro"),
             ayuda_texto=_(
-                "Muestra todos los temas del grupo foro. Pulsa Intro para abrir ese tema y filtrar la conversación, F5 para actualizar o Aplicaciones para gestionar el tema."
+                "Muestra todos los temas del grupo foro con las mismas columnas configuradas para la lista de chats. Pulsa Intro para abrir ese tema y filtrar la conversación, F5 para actualizar o Aplicaciones para gestionar el tema."
             ),
         )
-        self.lista.InsertColumn(0, _("Tema"), width=320)
-        self.lista.InsertColumn(1, _("No leídos"), width=100)
-        self.lista.InsertColumn(2, _("Estado"), width=200)
+        self._cols_tema = []
+        self._plantilla_actual = ""
+        self._construir_columnas_temas()
         self.lista.Bind(wx.EVT_LIST_ITEM_ACTIVATED, lambda e: self._on_abrir())
         self.lista.Bind(wx.EVT_CONTEXT_MENU, self._on_menu_contextual)
         s.Add(self.lista, 1, wx.EXPAND | wx.ALL, 8)
@@ -140,41 +144,138 @@ class TelegramTemasDialog(wx.Dialog):
             if not self:
                 return
             if err:
-                notificar(_("No se pudieron cargar los temas: {0}").format(err))
+                if "CHANNEL_FORUM_MISSING" in str(err).upper():
+                    notificar(_("Este supergrupo no tiene temas de foro habilitados."))
+                    self.EndModal(wx.ID_CANCEL)
+                else:
+                    notificar(_("No se pudieron cargar los temas: {0}").format(err))
                 return
             self.temas = res or []
             self._pintar()
 
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
 
+    _ANCHOS_CHAT = {
+        "chat": 220, "type": 110, "unread": 90, "content": 300,
+        "date": 120, "silenciado": 90, "fijado": 80, "verificado": 90, "protegido": 90,
+    }
+
+    @staticmethod
+    def _plantilla_chat_actual():
+        plantilla = config.get("accessibility", "telegram_chat", "") or definicion("telegram_chat")["default"]
+        cols = columnas_de_plantilla(plantilla)
+        if not cols:
+            plantilla = definicion("telegram_chat")["default"]
+            cols = columnas_de_plantilla(plantilla)
+        return plantilla, cols
+
+    def _construir_columnas_temas(self):
+        """Aplica la misma configuración de columnas/plantilla que la lista de chats."""
+        plantilla, cols = self._plantilla_chat_actual()
+        if plantilla == self._plantilla_actual and self._cols_tema:
+            return plantilla, cols
+        while self.lista.GetColumnCount() > 0:
+            self.lista.DeleteColumn(0)
+        for i, (campo, enc) in enumerate(cols):
+            self.lista.InsertColumn(i, enc, width=self._ANCHOS_CHAT.get(campo, 120))
+        self._cols_tema = cols
+        self._plantilla_actual = plantilla
+        return plantilla, cols
+
+    @staticmethod
+    def _ordenar_temas(temas: list) -> list:
+        """Ordena los temas respetando la preferencia `general.newest_first` (fijados primero)."""
+        newest_first = bool(config.get("general", "newest_first", True))
+        def _clave(t):
+            return (int(t.get("last_date_ts") or 0), int(t.get("top_message") or 0))
+        fijados = sorted([t for t in temas if t.get("is_pinned")], key=_clave, reverse=newest_first)
+        normales = sorted([t for t in temas if not t.get("is_pinned")], key=_clave, reverse=newest_first)
+        return fijados + normales
+
     def _pintar(self):
+        plantilla_chat, cols_chat = self._construir_columnas_temas()
+        campos_activos = {c for c, _e in cols_chat}
+        col_date_idx = next((i for i, (c, _e) in enumerate(cols_chat) if c == "date"), None)
+
+        self.temas = self._ordenar_temas(self.temas or [])
         self.lista.DeleteAllItems()
-        # Fila 0: Todos los temas
-        self.lista.InsertItem(0, _("Todos los temas (vista general del grupo)"))
-        self.lista.SetItem(0, 1, "")
-        self.lista.SetItem(0, 2, _("Activo") if self._tema_actual is None else "")
+        self.lista.limpiar_lecturas()
+
+        # Fila 0: Todos los temas (siguiendo las columnas configuradas)
+        titulo_todos = _("Todos los temas (vista general del grupo)")
+        estado_todos = _("Activo") if self._tema_actual is None else ""
+        chat_todos = f"{titulo_todos} ({estado_todos})" if estado_todos and "type" not in campos_activos else titulo_todos
+        vals_todos = {
+            "chat": chat_todos,
+            "type": estado_todos or _("Vista general"),
+            "unread": "",
+            "content": "",
+            "date": "",
+            "silenciado": "",
+            "fijado": "",
+            "verificado": "",
+            "protegido": "",
+        }
+        for col_idx, (campo, _enc) in enumerate(cols_chat):
+            val = vals_todos.get(campo, "")
+            if col_idx == 0:
+                self.lista.InsertItem(0, val)
+            else:
+                self.lista.SetItem(0, col_idx, val)
+        self.lista.establecer_lectura(
+            0, pulir_lectura(plantilla_chat.format_map(defaultdict(str, vals_todos)))
+        )
 
         foco = None
         primer_no_leido = None
         for idx, t in enumerate(self.temas, start=1):
             titulo = t.get("title") or _("(sin título)")
             no_leidos = int(t.get("unread_count", 0) or 0)
+            ultimo_msg = (t.get("last_message") or "").replace("\n", " ").strip()
+            last_date = t.get("last_date") or ""
+            fecha_rel = formatear_tiempo_relativo(str(last_date)) if last_date else ""
             estados = []
+            marcas_titulo = []
             if t.get("id") == self._tema_actual:
                 estados.append(_("Activo"))
+                marcas_titulo.append(_("Activo"))
                 foco = idx
             if primer_no_leido is None and no_leidos > 0:
                 primer_no_leido = idx
             if t.get("is_general") or t.get("id") == 1:
                 estados.append(_("General"))
-            if t.get("is_pinned"):
-                estados.append(_("Fijado"))
             if t.get("is_closed"):
                 estados.append(_("Cerrado"))
+                marcas_titulo.append(_("Cerrado"))
 
-            self.lista.InsertItem(idx, titulo)
-            self.lista.SetItem(idx, 1, str(no_leidos) if no_leidos > 0 else "")
-            self.lista.SetItem(idx, 2, ", ".join(estados))
+            chat_val = f"{titulo} ({', '.join(marcas_titulo)})" if marcas_titulo and "type" not in campos_activos else titulo
+            tipo_val = ", ".join(estados) if estados else _("Tema")
+            valores = {
+                "chat": chat_val,
+                "type": tipo_val,
+                "unread": _("{0} sin leer").format(no_leidos) if no_leidos > 0 else "",
+                "content": ultimo_msg,
+                "date": fecha_rel,
+                "silenciado": _("Silenciado") if t.get("is_muted") else "",
+                "fijado": _("Fijado") if t.get("is_pinned") else "",
+                "verificado": "",
+                "protegido": "",
+            }
+            for col_idx, (campo, _enc) in enumerate(cols_chat):
+                val = valores.get(campo, "")
+                if col_idx == 0:
+                    self.lista.InsertItem(idx, val)
+                else:
+                    self.lista.SetItem(idx, col_idx, val)
+
+            if col_date_idx is not None and last_date:
+                self.lista.establecer_fecha(idx, col_date_idx, str(last_date), fecha_rel)
+
+            try:
+                lectura = pulir_lectura(plantilla_chat.format_map(defaultdict(str, valores)))
+            except Exception:
+                lectura = f"{titulo}. {ultimo_msg}".strip()
+            self.lista.establecer_lectura(idx, lectura)
 
         if foco is None:
             if primer_no_leido is not None:
@@ -188,6 +289,7 @@ class TelegramTemasDialog(wx.Dialog):
             self.lista.Focus(foco)
             self.lista.Select(foco)
             self.lista.EnsureVisible(foco)
+            self.lista.SetFocus()
         speak(_("{0} temas disponibles.").format(len(self.temas)), interrupt=False)
 
     def _tema_seleccionado(self):

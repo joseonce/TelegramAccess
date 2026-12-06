@@ -143,6 +143,7 @@ class _NucleoMixin:
             # varias subidas de Telegram Drive a la vez). El número real de simultáneas lo limita
             # la cola del Drive según Preferencias (1..10); esto solo eleva el techo del cliente.
             max_concurrent_transmissions=10,
+            sleep_threshold=60,
         )
 
     @staticmethod
@@ -212,14 +213,15 @@ class _NucleoMixin:
             return "Telegram ha bloqueado ese numero para iniciar sesion."
         if nombre == "PhoneNumberFlood":
             return "Se han solicitado demasiados codigos para este numero. Espere antes de volver a intentarlo."
-        if nombre == "FloodWait":
-            segundos = getattr(error, "value", None)
+        if nombre in {"FloodWait", "FloodPremiumWait"}:
+            segundos = getattr(error, "value", None) or getattr(error, "seconds", None) or getattr(error, "x", None)
             if segundos:
                 return f"Telegram pide esperar {segundos} segundos antes de repetir esta acción. Inténtelo de nuevo pasado ese tiempo."
             return "Telegram pide esperar un momento antes de repetir esta acción."
         if nombre in {"ApiIdInvalid", "ApiIdPublishedFlood"}:
             return "El api_id o api_hash no son validos. Revise las credenciales en Preferencias, pestana Telegram."
-        if nombre in {"PremiumAccountRequired", "UserPremiumRequired"} or "PREMIUM" in str(error).upper():
+        if (nombre in {"PremiumAccountRequired", "UserPremiumRequired"}
+                or ("PREMIUM" in str(error).upper() and "FLOOD" not in str(error).upper())):
             return "Esta función requiere una cuenta de Telegram Premium. Esa reacción o acción solo está disponible para usuarios Premium."
         if nombre in {"ReactionInvalid", "ReactionEmpty"}:
             return "Esa reacción no está permitida en este chat."

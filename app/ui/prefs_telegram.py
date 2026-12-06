@@ -156,6 +156,28 @@ class _PrefTelegramMixin:
         self.cb_tg_buttons.SetHelpText(_("Muestra u oculta botones rápidos debajo de la lista principal de chats en la ventana principal."))
         sizer.Add(self.cb_tg_buttons, 0, wx.LEFT | wx.BOTTOM, 10)
 
+        # Modo de envío / nueva línea en la caja de mensaje
+        sizer.Add(wx.StaticText(panel, label=_("Al escribir un mensaje en el chat:")), 0, wx.LEFT | wx.TOP, 10)
+        self._tg_send_key_valores = ["ctrl_enter", "enter"]
+        self.choice_tg_send_key = wx.Choice(
+            panel,
+            choices=[
+                _("Ctrl+Intro envía, Intro añade nueva línea"),
+                _("Intro envía, Ctrl+Intro añade nueva línea"),
+            ],
+            name=_("Tecla para enviar mensajes"),
+        )
+        send_mode = config.get("telegram", "send_key_mode", "ctrl_enter")
+        self.choice_tg_send_key.SetSelection(
+            self._tg_send_key_valores.index(send_mode)
+            if send_mode in self._tg_send_key_valores
+            else 0
+        )
+        self.choice_tg_send_key.SetHelpText(_(
+            "Elige si prefieres enviar los mensajes con Ctrl+Intro y añadir nueva línea con Intro, o al revés."
+        ))
+        sizer.Add(self.choice_tg_send_key, 0, wx.LEFT | wx.BOTTOM, 10)
+
         panel.SetSizer(sizer)
         return panel
 

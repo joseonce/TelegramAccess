@@ -55,9 +55,14 @@ class _DriveStorageMixin:
             except Exception as e:
                 nombre = e.__class__.__name__
                 ultimo = e
-                if nombre == "FloodWait":
-                    segundos = getattr(e, "value", None) or getattr(e, "x", None) or 5
-                    log.info("Telegram Drive: FloodWait, esperando %s s.", segundos)
+                if nombre in ("FloodWait", "FloodPremiumWait"):
+                    segundos = (
+                        getattr(e, "value", None)
+                        or getattr(e, "seconds", None)
+                        or getattr(e, "x", None)
+                        or 5
+                    )
+                    log.info("Telegram Drive: %s, esperando %s s.", nombre, segundos)
                     await asyncio.sleep(min(int(segundos) + 1, 120))
                     continue
                 # Errores de red/servidor transitorios: espera creciente.

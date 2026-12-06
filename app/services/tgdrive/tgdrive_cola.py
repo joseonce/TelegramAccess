@@ -34,32 +34,32 @@ log = logging.getLogger(__name__)
 _PERSISTIR_CADA_SEG = 1.0
 
 
-def _app_en_primer_plano() -> bool:
-    """True solo si la ventana activa del sistema pertenece a esta aplicación."""
-    try:
-        if sys.platform == "win32":
-            import ctypes
-            user32 = ctypes.windll.user32
-            hwnd = user32.GetForegroundWindow()
-            if not hwnd:
-                return False
-            pid = ctypes.c_ulong(0)
-            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-            return int(pid.value) == os.getpid()
-    except Exception:
-        pass
+def _ventana_trafico_activa() -> bool:
+    """True solo si la ventana activa en primer plano es la de Transferencias (tráfico)."""
     try:
         _wx = sys.modules.get("wx")
-        if _wx is not None and _wx.GetApp() is not None:
-            return bool(_wx.GetApp().IsActive())
+        if _wx is None or _wx.GetApp() is None:
+            return False
+        foco = _wx.Window.FindFocus()
+        top = _wx.GetTopLevelParent(foco) if foco is not None else None
+        if top is None:
+            top = _wx.GetActiveWindow()
+        if top is None or not getattr(top, "_es_ventana_transferencias", False):
+            return False
+        if sys.platform == "win32":
+            import ctypes
+            hwnd_fg = ctypes.windll.user32.GetForegroundWindow()
+            hwnd_top = int(top.GetHandle() or 0)
+            if not hwnd_fg or hwnd_fg != hwnd_top:
+                return False
+        return bool(_wx.GetApp().IsActive())
     except Exception:
-        pass
-    return False
+        return False
 
 
 def _hablar_progreso_si_activo(mensaje: str):
-    """Anuncia el progreso por voz solo si la app está en primer plano."""
-    if _app_en_primer_plano():
+    """Anuncia el progreso por voz solo si la ventana de Transferencias está en primer plano."""
+    if _ventana_trafico_activa():
         speak(mensaje, interrupt=False)
 
 

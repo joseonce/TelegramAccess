@@ -1,6 +1,6 @@
 # TelegramAccess — Atajos de Teclado
 
-**Versión 1.0.58**  
+**Versión 1.0.59**  
 **Desarrollador / Adaptador:** José Manuel Fernández Cortés  
 **Autor original de Social RSS:** Héctor J. Benítez Corredera (xebolax)  
 **Licencia:** GPL (Licencia Pública General de GNU)  
@@ -27,6 +27,7 @@
 | **Ctrl+Tab** | Cambiar a la siguiente cuenta de Telegram conectada | Ventana principal |
 | **Ctrl+Mayús+Tab** | Cambiar a la cuenta de Telegram anterior | Ventana principal |
 | **Ctrl+Mayús+B** | Leer en voz alta el contenido de la barra de estado | Ventana principal |
+| **Alt+Intro** | Abrir Propiedades del chat enfocado | Lista de chats |
 | **Tecla Aplicaciones** o **Mayús+F10** | Menú contextual del chat (abrir, fijar, archivar, silenciar, carpetas, modelo de lectura, propiedades...) | Lista de chats |
 
 ---
@@ -36,14 +37,16 @@
 ### En el cuadro de redacción
 | Tecla | Acción |
 |---|---|
-| **Ctrl+Intro** | Enviar el mensaje escrito (**Intro** inserta un salto de línea) |
+| **Ctrl+Intro** (o **Intro**) | Enviar el mensaje escrito (configurable en Preferencias → Telegram entre Ctrl+Intro enviar / Intro nueva línea y viceversa) |
 | **Ctrl+Mayús+R** | Mejorar la redacción del mensaje (o selección) con Inteligencia Artificial |
 | **Ctrl+Mayús+T** | Abrir *Redactar traduciendo* (escribir en tu idioma y pegar la traducción) |
 | **Ctrl+Mayús+J** | Insertar fragmentos de texto o respuestas guardadas (snippets) |
 | **Ctrl+Espacio** | Autocompletar una `@mención` con un miembro del grupo/supergrupo |
 | **Ctrl+M** | Abrir el menú contextual del mensaje enfocado sin salir del editor |
 | **Tab / Mayús+Tab** | Avanzar hacia los botones (Enviar, Mejorar redacción, Adjuntar...) o volver a la lista de mensajes |
-| **Escape** | Devolver el foco al listado de mensajes |
+| **Ctrl+V** | Pegar archivos o imágenes/capturas del portapapeles abriendo la ventana previa de comentario (si es texto en el editor, lo pega normalmente) |
+| **Escape** | Devolver el foco al listado de mensajes; desde la conversación filtrada de un tema, vuelve a la lista de temas enfocando ese tema |
+| **Alt+Intro** | Abrir Propiedades del chat actual |
 | **Alt+A** | Abrir **Temas del foro...** para filtrar, publicar o gestionar temas (en supergrupos foro) |
 
 ### En la lista de mensajes
@@ -58,6 +61,7 @@
 | **Ctrl+T** | Traducir el texto del mensaje |
 | **Ctrl+I** | Describir con Inteligencia Artificial la imagen del mensaje |
 | **Ctrl+Mayús+D** | Leer y mostrar la descripción o pie del mensaje multimedia |
+| **Escribir cualquier carácter** | Llevar automáticamente el foco al cuadro de redacción insertando esa letra para seguir escribiendo |
 | **Ctrl+C** | Copiar el texto del mensaje al portapapeles |
 | **Flecha Izquierda / Derecha** | Navegar columna a columna por la fila del mensaje |
 | **Ctrl+1 .. Ctrl+9** | Leer directamente la columna 1..9 del mensaje enfocado |

@@ -317,9 +317,114 @@ class _ChatsMixin:
         return self.quitar_chat_de_carpeta(account_id, folder_id, chat_id)
 
     # --- TEMAS (FOROS) ---
+    @staticmethod
+    def _autor_raw_tema(msg, users_map: dict, chats_map: dict) -> str:
+        from_id = getattr(msg, "from_id", None)
+        if from_id is None:
+            return ""
+        uid = getattr(from_id, "user_id", None)
+        if uid is not None:
+            u = users_map.get(uid)
+            if u is not None:
+                nom = " ".join(filter(None, [getattr(u, "first_name", None), getattr(u, "last_name", None)]))
+                return nom or getattr(u, "username", None) or ""
+        cid = getattr(from_id, "channel_id", None) or getattr(from_id, "chat_id", None)
+        if cid is not None:
+            c = chats_map.get(cid)
+            if c is not None:
+                return getattr(c, "title", None) or ""
+        return ""
+
+    @staticmethod
+    def _etiqueta_media_raw_tema(media) -> str:
+        if media is None:
+            return ""
+        nombre_cls = media.__class__.__name__
+        if nombre_cls == "MessageMediaEmpty":
+            return ""
+        if nombre_cls == "MessageMediaPhoto":
+            return _("[Foto]")
+        if nombre_cls == "MessageMediaDocument":
+            doc = getattr(media, "document", None)
+            attrs = getattr(doc, "attributes", None) or []
+            nombre_arch = ""
+            es_voz = False
+            es_audio = False
+            es_video = False
+            es_videomsg = False
+            es_sticker = False
+            es_gif = False
+            for a in attrs:
+                acls = a.__class__.__name__
+                if acls == "DocumentAttributeSticker":
+                    es_sticker = True
+                elif acls == "DocumentAttributeAnimated":
+                    es_gif = True
+                elif acls == "DocumentAttributeAudio":
+                    if getattr(a, "voice", False):
+                        es_voz = True
+                    else:
+                        es_audio = True
+                elif acls == "DocumentAttributeVideo":
+                    if getattr(a, "round_message", False):
+                        es_videomsg = True
+                    else:
+                        es_video = True
+                elif acls == "DocumentAttributeFilename":
+                    nombre_arch = (getattr(a, "file_name", None) or "").strip()
+            if es_sticker:
+                return _("[Sticker]")
+            if es_gif:
+                return _("[GIF]")
+            if es_voz:
+                return _("[Nota de voz]")
+            if es_audio:
+                return f"[{_('Audio')}: {nombre_arch}]" if nombre_arch else _("[Audio]")
+            if es_videomsg:
+                return _("[Videomensaje]")
+            if es_video:
+                return f"[{_('Vídeo')}: {nombre_arch}]" if nombre_arch else _("[Vídeo]")
+            return f"[{_('Documento')}: {nombre_arch}]" if nombre_arch else _("[Documento]")
+        if nombre_cls == "MessageMediaPoll":
+            return _("[Encuesta]")
+        if nombre_cls in ("MessageMediaGeo", "MessageMediaGeoLive", "MessageMediaVenue"):
+            return _("[Ubicación]")
+        if nombre_cls == "MessageMediaContact":
+            return _("[Contacto]")
+        return ""
+
+    def _resumen_msg_tema(self, msg, fallback_ts: int, users_map: dict, chats_map: dict) -> tuple:
+        from datetime import datetime
+        ts = int(getattr(msg, "date", 0) or 0) if msg is not None else 0
+        if ts <= 0:
+            ts = int(fallback_ts or 0)
+        fecha_iso = ""
+        if ts > 0:
+            try:
+                fecha_iso = datetime.fromtimestamp(ts).isoformat()
+            except (OverflowError, OSError, ValueError):
+                fecha_iso = ""
+        if msg is None:
+            return "", fecha_iso, ts
+        texto = (getattr(msg, "message", None) or "").strip().replace("\n", " ")
+        media_etq = self._etiqueta_media_raw_tema(getattr(msg, "media", None))
+        contenido = " ".join(p for p in (media_etq, texto) if p).strip()
+        if not contenido:
+            act = getattr(msg, "action", None)
+            if act is not None and act.__class__.__name__ == "MessageActionTopicCreate":
+                contenido = _("Tema creado")
+        if contenido:
+            autor = self._autor_raw_tema(msg, users_map, chats_map)
+            resumen = f"{autor}: {contenido}" if autor else contenido
+        else:
+            resumen = ""
+        if len(resumen) > 220:
+            resumen = resumen[:219].rstrip() + "…"
+        return resumen, fecha_iso, ts
+
     def obtener_temas(self, account_id: int, chat_id: int, limit: int = 100) -> list:
-        """Devuelve los temas (topics) de un supergrupo tipo foro con estado, no leídos y
-        `read_inbox_max_id` (para posicionar el cursor en el primer mensaje sin leer del tema)."""
+        """Devuelve los temas (topics) de un supergrupo tipo foro con estado, no leídos,
+        último mensaje, fecha y `read_inbox_max_id`."""
         async def _coro():
             from pyrogram import raw
             client = await self._cliente(account_id)
@@ -330,6 +435,17 @@ class _ChatsMixin:
             offset_date = 0
             offset_id = 0
             offset_topic = 0
+
+            chat_read_id = 0
+            try:
+                _row_cr = db.query_one(
+                    "SELECT COALESCE(last_read_message_id, 0) FROM telegram_chats WHERE id = ?",
+                    (f"{account_id}:{chat_id}",),
+                )
+                if _row_cr and _row_cr[0]:
+                    chat_read_id = int(_row_cr[0] or 0)
+            except Exception:
+                chat_read_id = 0
 
             while len(temas) < total:
                 r = await client.invoke(
@@ -344,10 +460,24 @@ class _ChatsMixin:
                 raw_topics = getattr(r, "topics", None) or []
                 if not raw_topics:
                     break
-                msg_dates = {
-                    getattr(m, "id", 0): int(getattr(m, "date", 0) or 0)
+                msgs_map = {
+                    getattr(m, "id", 0): m
                     for m in (getattr(r, "messages", None) or [])
                     if getattr(m, "id", 0)
+                }
+                msg_dates = {
+                    mid: int(getattr(m, "date", 0) or 0)
+                    for mid, m in msgs_map.items()
+                }
+                users_map = {
+                    getattr(u, "id", None): u
+                    for u in (getattr(r, "users", None) or [])
+                    if getattr(u, "id", None) is not None
+                }
+                chats_map = {
+                    getattr(c, "id", None): c
+                    for c in (getattr(r, "chats", None) or [])
+                    if getattr(c, "id", None) is not None
                 }
                 for t in raw_topics:
                     if isinstance(t, raw.types.ForumTopicDeleted) or getattr(t, "deleted", False):
@@ -356,15 +486,47 @@ class _ChatsMixin:
                     is_hidden = bool(getattr(t, "hidden", False))
                     if tid == 1 and is_hidden:
                         continue
+                    top_mid = int(getattr(t, "top_message", 0) or 0)
+                    topic_ts = int(getattr(t, "date", 0) or 0)
+                    top_msg_obj = msgs_map.get(top_mid)
+                    last_msg, last_date, last_ts = self._resumen_msg_tema(
+                        top_msg_obj, topic_ts, users_map, chats_map
+                    )
+                    muted_eval = None
+                    if hasattr(self, "_evaluar_peer_notify"):
+                        muted_eval = self._evaluar_peer_notify(getattr(t, "notify_settings", None))
+                    srv_unread = int(getattr(t, "unread_count", 0) or 0)
+                    srv_read = int(getattr(t, "read_inbox_max_id", 0) or 0)
+                    # Si Telegram devuelve unread_count=0 aunque top_message supera la frontera leída
+                    # (p. ej. temas nunca abiertos o desincronizados), calcular desde caché o al menos 1.
+                    if srv_unread <= 0 and top_mid > 0 and not getattr(top_msg_obj, "out", False):
+                        borde_leido = srv_read if srv_read > 0 else chat_read_id
+                        if borde_leido > 0 and top_mid > borde_leido:
+                            cached_unread = 0
+                            try:
+                                _r_u = db.query_one(
+                                    "SELECT COUNT(*) FROM telegram_messages "
+                                    "WHERE account_id = ? AND chat_id = ? AND thread_id = ? "
+                                    "AND message_id > ? AND COALESCE(outgoing, 0) = 0",
+                                    (account_id, chat_id, tid, borde_leido),
+                                )
+                                cached_unread = int(_r_u[0] or 0) if _r_u else 0
+                            except Exception:
+                                cached_unread = 0
+                            srv_unread = max(1, cached_unread)
                     temas.append({
                         "id": tid,
                         "title": getattr(t, "title", None) or getattr(t, "name", None) or "",
                         "is_closed": bool(getattr(t, "closed", False) or getattr(t, "is_closed", False)),
                         "is_pinned": bool(getattr(t, "pinned", False) or getattr(t, "is_pinned", False)),
+                        "is_muted": bool(muted_eval) if muted_eval is not None else False,
                         "is_general": bool(tid == 1),
-                        "unread_count": int(getattr(t, "unread_count", 0) or 0),
-                        "read_inbox_max_id": int(getattr(t, "read_inbox_max_id", 0) or 0),
-                        "top_message": int(getattr(t, "top_message", 0) or 0),
+                        "unread_count": srv_unread,
+                        "read_inbox_max_id": srv_read,
+                        "top_message": top_mid,
+                        "last_message": last_msg,
+                        "last_date": last_date,
+                        "last_date_ts": last_ts,
                     })
                 ultimo = raw_topics[-1]
                 ult_tid = int(getattr(ultimo, "id", 0) or 0)

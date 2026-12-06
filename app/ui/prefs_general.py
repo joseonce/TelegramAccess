@@ -147,7 +147,11 @@ class _PrefGeneralMixin:
         sizer = wx.BoxSizer(wx.VERTICAL)
 
         # Marcas de tiempo relativas
-        self.cb_relative_times = wx.CheckBox(panel, label=_("Mostrar marcas de tiempo relativas («hace 5 minutos») en lugar de la fecha exacta"), name=_("Marcas de tiempo relativas"))
+        self.cb_relative_times = wx.CheckBox(
+            panel,
+            label=_("Mostrar marcas de tiempo relativas («hace 2 horas») en lugar de la hora/fecha exacta («12:15»)"),
+            name=_("Marcas de tiempo relativas"),
+        )
         self.cb_relative_times.SetValue(config.get("general", "relative_times", True))
         sizer.Add(self.cb_relative_times, 0, wx.ALL, 10)
 

@@ -115,6 +115,7 @@ DEFAULTS: Dict[str, Any] = {
         "show_unread_divider": True,
         "max_messages_per_chat": 0,
         "show_action_buttons": False,
+        "send_key_mode": "ctrl_enter",
         "hidden_buffers": [],
         "buffer_order": ["all", "unread", "private", "bot", "group", "supergroup", "channel", "contacts"]
     },

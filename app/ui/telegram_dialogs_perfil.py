@@ -707,12 +707,17 @@ class TelegramHistoriasDialog(wx.Dialog):
             self.historias = res or []
             self.lista.DeleteAllItems()
             self.lista.limpiar_lecturas()
+            from .ui_helpers import formatear_tiempo_relativo
             for idx, h in enumerate(self.historias):
+                f_txt = formatear_tiempo_relativo(h.get("fecha", ""))
                 pos = self.lista.InsertItem(idx, h.get("autor", ""))
                 self.lista.SetItem(pos, 1, h.get("tipo", ""))
                 self.lista.SetItem(pos, 2, h.get("caption", ""))
-                self.lista.SetItem(pos, 3, h.get("fecha", ""))
-                self.lista.establecer_lectura(pos, f"{h.get('autor','')}. {h.get('tipo','')}. {h.get('caption','')}")
+                self.lista.SetItem(pos, 3, f_txt)
+                self.lista.establecer_lectura(
+                    pos,
+                    ". ".join(p for p in (h.get("autor", ""), h.get("tipo", ""), h.get("caption", ""), f_txt) if p),
+                )
             speak(_("{0} historias.").format(len(self.historias)) if self.historias else _("No hay historias."), interrupt=True)
         speak(_("Cargando historias..."), interrupt=True)
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
@@ -867,11 +872,16 @@ class TelegramMisHistoriasDialog(wx.Dialog):
                 return
             self.historias = res or []
             self.lista.DeleteAllItems()
+            from .ui_helpers import formatear_tiempo_relativo
             for i, h in enumerate(self.historias):
+                f_txt = formatear_tiempo_relativo(h.get("fecha", ""))
                 pos = self.lista.InsertItem(i, h.get("tipo", ""))
                 self.lista.SetItem(pos, 1, h.get("caption", ""))
-                self.lista.SetItem(pos, 2, h.get("fecha", ""))
-                self.lista.establecer_lectura(pos, f"{h.get('tipo','')}. {h.get('caption','')}")
+                self.lista.SetItem(pos, 2, f_txt)
+                self.lista.establecer_lectura(
+                    pos,
+                    ". ".join(p for p in (h.get("tipo", ""), h.get("caption", ""), f_txt) if p),
+                )
             if self.historias:
                 self.lista.Focus(0); self.lista.Select(0)
             speak(_("{0} historias.").format(len(self.historias)) if self.historias
@@ -1488,11 +1498,13 @@ class TelegramMediosChatDialog(wx.Dialog):
                 return
             self.filas = res or []
             self.lista.DeleteAllItems()
+            from .ui_helpers import formatear_tiempo_relativo
             for i, m in enumerate(self.filas):
                 desc = m.get("file_name") or m.get("texto") or _("(sin descripción)")
+                f_txt = formatear_tiempo_relativo(m.get("fecha", ""))
                 pos = self.lista.InsertItem(i, desc)
-                self.lista.SetItem(pos, 1, m.get("fecha", ""))
-                self.lista.establecer_lectura(pos, f"{desc}. {m.get('fecha','')}")
+                self.lista.SetItem(pos, 1, f_txt)
+                self.lista.establecer_lectura(pos, f"{desc}. {f_txt}" if f_txt else desc)
             if self.filas:
                 self.lista.Focus(0); self.lista.Select(0)
             speak(_("{0} elementos.").format(len(self.filas)) if self.filas

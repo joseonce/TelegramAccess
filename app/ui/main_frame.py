@@ -93,6 +93,10 @@ class MainFrame(wx.Frame):
         if code == wx.WXK_F1 and mods == wx.MOD_CONTROL:
             self._on_ver_teclas(None)
             return
+        if code in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and mods == wx.MOD_ALT:
+            if wx.Window.FindFocus() is self.lista_items:
+                self._abrir_propiedades_seleccionado()
+                return
         if code in (wx.WXK_LEFT, wx.WXK_RIGHT) and (mods & wx.MOD_ALT) == 0:
             foco = wx.Window.FindFocus()
             if not isinstance(foco, wx.TextCtrl):
@@ -153,7 +157,7 @@ class MainFrame(wx.Frame):
             style=wx.LC_REPORT | wx.LC_SINGLE_SEL,
             name=_("Lista de chats"),
             ayuda_texto=_(
-                "Lista de chats. Escribe una letra para saltar a un chat por su nombre, pulsa Intro para abrir la conversación, F5 para actualizar desde Telegram, Ctrl+M para marcar leído/no leído, Ctrl+B para fijar, Supr para salir o borrar, y Aplicaciones o Mayús+F10 para ver todas las acciones."
+                "Lista de chats. Escribe una letra para saltar a un chat por su nombre, pulsa Intro para abrir la conversación, Alt+Intro para ver sus propiedades, F5 para actualizar desde Telegram, Ctrl+M para marcar leído/no leído, Ctrl+B para fijar, Supr para salir o borrar, y Aplicaciones o Mayús+F10 para ver todas las acciones."
             )
         )
         sizer_lista.Add(self.lbl_lista, 0, wx.ALL, 4)
@@ -198,10 +202,6 @@ class MainFrame(wx.Frame):
         self.Bind(wx.EVT_MENU, self._on_logout, item_logout)
 
         menu_archivo.AppendSeparator()
-        item_drive = menu_archivo.Append(wx.ID_ANY, _("Telegram Drive (tu nube personal)...\tCtrl+Shift+U"), _("Abrir el explorador de archivos en la nube"))
-        self.Bind(wx.EVT_MENU, self._on_tg_drive, item_drive)
-
-        menu_archivo.AppendSeparator()
         item_exportar_cfg = menu_archivo.Append(wx.ID_ANY, _("Exportar copia de seguridad (migración)..."), _("Exportar configuración, api_id, api_hash y sesiones a otro ordenador"))
         self.Bind(wx.EVT_MENU, self._on_exportar_copia, item_exportar_cfg)
         item_importar_cfg = menu_archivo.Append(wx.ID_ANY, _("Importar copia de seguridad..."), _("Restaurar configuración y credenciales desde una copia"))
@@ -217,9 +217,6 @@ class MainFrame(wx.Frame):
         menu_edicion = wx.Menu()
         item_prefs = menu_edicion.Append(wx.ID_PREFERENCES, _("Preferencias...\tCtrl+P"), _("Configurar TelegramAccess"))
         self.Bind(wx.EVT_MENU, self._on_preferencias, item_prefs)
-
-        item_teclas = menu_edicion.Append(wx.ID_ANY, _("Personalizar teclas..."), _("Editar atajos de teclado"))
-        self.Bind(wx.EVT_MENU, self._on_personalizar_teclas, item_teclas)
 
         menubar.Append(menu_edicion, _("&Edición"))
 
@@ -301,7 +298,11 @@ class MainFrame(wx.Frame):
 
         menu_tg.AppendSeparator()
 
-        item_unir = menu_tg.Append(wx.ID_ANY, _("Unirse a grupo/canal por enlace..."), _("Unirse por enlace o @usuario"))
+        item_unir = menu_tg.Append(
+            wx.ID_ANY,
+            _("Abrir chat o unirse por enlace..."),
+            _("Abrir una conversación o unirse a un grupo, canal o carpeta mediante enlace o @usuario"),
+        )
         self.Bind(wx.EVT_MENU, self._on_tg_unirse, item_unir)
 
         item_crear_grupo = menu_tg.Append(wx.ID_ANY, _("Crear grupo..."), _("Crear un nuevo grupo"))
@@ -314,7 +315,7 @@ class MainFrame(wx.Frame):
         self.Bind(wx.EVT_MENU, self._on_tg_crear_canal, item_crear_canal)
 
         menu_tg.AppendSeparator()
-        item_drive_m = menu_tg.Append(wx.ID_ANY, _("Telegram Drive (tu nube personal)..."), _("Abrir la nube privada"))
+        item_drive_m = menu_tg.Append(wx.ID_ANY, _("Telegram Drive (tu nube personal)...\tCtrl+Shift+U"), _("Abrir el explorador de archivos en la nube"))
         self.Bind(wx.EVT_MENU, self._on_tg_drive, item_drive_m)
 
         menubar.Append(menu_tg, _("&Telegram"))
@@ -942,7 +943,7 @@ class MainFrame(wx.Frame):
         self._poblar_submenu_modelos(sub_modelos_chats, "telegram_chat", self._aplicar_preset_chat)
         menu.AppendSubMenu(sub_modelos_chats, _("Modelo de lectura de chats"))
 
-        it_prop = menu.Append(wx.ID_ANY, _("Propiedades del chat..."))
+        it_prop = menu.Append(wx.ID_ANY, _("Propiedades del chat...\tAlt+Intro"))
         self.Bind(wx.EVT_MENU, lambda e, c=chat_id, t=title: self._on_chat_propiedades(c, t), it_prop)
 
         self.PopupMenu(menu)
@@ -1006,13 +1007,28 @@ class MainFrame(wx.Frame):
         import threading
         threading.Thread(target=_bg, daemon=True).start()
 
+    def _abrir_propiedades_seleccionado(self):
+        """Abre el diálogo de propiedades del chat seleccionado en la lista principal."""
+        idx = self.lista_items.GetFirstSelected()
+        if idx == -1:
+            idx = self.lista_items.GetFocusedItem()
+        if idx < 0 or idx >= len(self.lista_items_db_ids) or not self.active_account_id:
+            return
+        parts = self.lista_items_db_ids[idx].split("|", 2)
+        if len(parts) < 3:
+            return
+        self._on_chat_propiedades(int(parts[1]), parts[2])
+
     def _on_list_key_down(self, event):
         kc = event.GetKeyCode()
-        if kc == wx.WXK_RETURN:
+        mods = event.GetModifiers()
+        if kc in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and mods == wx.MOD_ALT:
+            self._abrir_propiedades_seleccionado()
+        elif kc in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and mods == wx.MOD_NONE:
             idx = self.lista_items.GetFirstSelected()
             if idx != -1:
                 self._abrir_conversacion(idx)
-        elif kc in (wx.WXK_DELETE, wx.WXK_NUMPAD_DELETE):
+        elif kc in (wx.WXK_DELETE, wx.WXK_NUMPAD_DELETE) and mods == wx.MOD_NONE:
             idx = self.lista_items.GetFirstSelected()
             if idx != -1 and confirmar(self, _("¿Desea eliminar o salir de este chat?")):
                 parts = self.lista_items_db_ids[idx].split("|", 2)
@@ -1232,7 +1248,8 @@ class MainFrame(wx.Frame):
     def _on_tg_buscar_chats(self, event):
         if not self.active_account_id:
             return
-        dlg = CustomTextEntryDialog(self, _("Nombre o @usuario de la persona, grupo o canal a buscar:"), _("Buscar en Telegram"))
+        dlg = CustomTextEntryDialog(self, _("Nombre o @usuario de la persona, grupo o canal a buscar:"),
+                                    _("Buscar en Telegram"), ok_label=_("&Buscar"))
         if dlg.ShowModal() != wx.ID_OK:
             dlg.Destroy()
             return
@@ -1273,7 +1290,8 @@ class MainFrame(wx.Frame):
     def _on_tg_buscar_global(self, event):
         if not self.active_account_id:
             return
-        dlg = CustomTextEntryDialog(self, _("Texto a buscar en todos los chats:"), _("Búsqueda global en Telegram"))
+        dlg = CustomTextEntryDialog(self, _("Texto a buscar en todos los chats:"),
+                                    _("Búsqueda global en Telegram"), ok_label=_("&Buscar"))
         if dlg.ShowModal() != wx.ID_OK:
             dlg.Destroy()
             return
@@ -1309,7 +1327,8 @@ class MainFrame(wx.Frame):
     def _on_tg_buscar_canales(self, event):
         if not self.active_account_id:
             return
-        dlg = CustomTextEntryDialog(self, _("Hashtag a buscar en canales públicos (con o sin #):"), _("Buscar publicaciones de canales"))
+        dlg = CustomTextEntryDialog(self, _("Hashtag a buscar en canales públicos (con o sin #):"),
+                                    _("Buscar publicaciones de canales"), ok_label=_("&Buscar"))
         if dlg.ShowModal() != wx.ID_OK:
             dlg.Destroy()
             return
@@ -1439,17 +1458,40 @@ class MainFrame(wx.Frame):
     def _on_tg_unirse(self, event):
         if not self.active_account_id:
             return
-        dlg = CustomTextEntryDialog(self, _("Enlace de invitación o @usuario:"), _("Unirse a Grupo o Canal"))
+        dlg = CustomTextEntryDialog(
+            self,
+            _("Enlace de chat, grupo, canal, carpeta o @usuario:"),
+            _("Abrir chat o unirse por enlace"),
+            ok_label=_("&Abrir / Unirse"),
+        )
         if dlg.ShowModal() == wx.ID_OK:
             link = dlg.GetValue().strip()
             if link:
+                acc = self.active_account_id
+
                 def _bg():
                     try:
-                        telegram_service.unirse_por_enlace(self.active_account_id, link)
-                        wx.CallAfter(lambda: notificar(_("Se ha unido correctamente.")))
-                        wx.CallAfter(self._cargar_listado_chats)
+                        res = telegram_service.unirse_por_enlace(acc, link)
+
+                        def _done():
+                            self._cargar_listado_chats()
+                            kind = (res or {}).get("kind")
+                            if kind == "request_sent":
+                                notificar(_("Solicitud de unión enviada. Un administrador deberá aceptarla."))
+                            elif kind == "folder":
+                                notificar(_("Te has unido a la carpeta compartida."))
+                            elif kind == "chat":
+                                from .telegram_link_helper import abrir_chat_resuelto
+                                notificar(_("Conectado con «{0}».").format(res.get("title") or ""))
+                                abrir_chat_resuelto(self, acc, res)
+                            else:
+                                notificar(_("Se ha unido correctamente."))
+
+                        wx.CallAfter(_done)
                     except Exception as e:
-                        wx.CallAfter(lambda: mostrar_error(self, str(e), _("Error al unirse")))
+                        err_txt = str(e)
+                        wx.CallAfter(lambda msg=err_txt: mostrar_error(self, msg, _("Error al unirse")))
+
                 import threading
                 threading.Thread(target=_bg, daemon=True).start()
         dlg.Destroy()

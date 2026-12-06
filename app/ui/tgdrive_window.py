@@ -129,12 +129,13 @@ class TelegramDriveFrame(wx.Frame):
             col_estado = f"{marca_txt}, {estado_txt}" if marca_txt else estado_txt
         else:
             col_estado = marca_txt
+        from app.ui.ui_helpers import formatear_fecha_local
         return {
             "marcado": col_estado,
             "nombre": it.name,
             "tipo": _("Carpeta") if it.es_carpeta else _("Archivo"),
             "tam": "" if it.es_carpeta else self._tam(it.size),
-            "modificado": (it.modified_at or "")[:16].replace("T", " "),
+            "modificado": formatear_fecha_local(it.modified_at) if it.modified_at else "",
             "descripcion": it.descripcion or "",
             "estado": estado_txt,
         }
@@ -195,8 +196,8 @@ class TelegramDriveFrame(wx.Frame):
         self._add(m_ver, _("Ir atrás (Alt+Izquierda)"), self._atras, "atras")
         self._add(m_ver, _("Ir adelante (Alt+Derecha)"), self._adelante, "adelante")
         m_ver.AppendSeparator()
-        self._add(m_ver, _("Papelera"), self._ver_papelera)
-        self._add(m_ver, _("Ver la carpeta normal"), self._ver_normal)
+        self._it_ver_papelera = self._add(
+            m_ver, _("Papelera"), self._on_toggle_papelera, kind=wx.ITEM_CHECK)
         self._add(m_ver, _("Transferencias..."), self._abrir_transferencias)
         m_ver.AppendSeparator()
         self._add(m_ver, _("Leer la barra de estado (Ctrl+Mayús+B)"), self._leer_barra_estado, "leer_estado")
@@ -217,8 +218,9 @@ class TelegramDriveFrame(wx.Frame):
         self._add(m_nube, _("Eliminar Telegram Drive por completo..."), self._eliminar_drive)
         barra.Append(m_nube, _("&Nube"))
         self.SetMenuBar(barra)
+        self._sincronizar_menu_ver()
 
-    def _add(self, menu, etiqueta, handler, clave=None):
+    def _add(self, menu, etiqueta, handler, clave=None, kind=wx.ITEM_NORMAL):
         """Añade un ítem de menú y lo enlaza. Si `clave` está en _ATAJOS, reutiliza su id para
         que la tabla de aceleradores dispare el mismo handler. Todos los handlers aceptan un
         argumento de evento (métodos con `event=None` o lambdas `lambda e: ...`)."""
@@ -227,7 +229,7 @@ class TelegramDriveFrame(wx.Frame):
             ref = wx.NewIdRef()
             self._ids[clave] = int(ref)
             item_id = ref
-        it = menu.Append(item_id, etiqueta)
+        it = menu.Append(item_id, etiqueta, kind=kind)
         self.Bind(wx.EVT_MENU, lambda e: handler(e), it)
         return it
 
@@ -248,6 +250,9 @@ class TelegramDriveFrame(wx.Frame):
         code = event.GetKeyCode()
         mod = event.GetModifiers()
         if code == wx.WXK_ESCAPE:
+            if self._modo == "trash":
+                self._ver_normal(anunciar=True)
+                return
             self.Close()
         elif code == wx.WXK_SPACE and mod == wx.MOD_NONE and self.FindFocus() is self.lista:
             # El AccessibleListCtrl se come el Espacio; lo interceptamos aquí para marcar.
@@ -334,11 +339,12 @@ class TelegramDriveFrame(wx.Frame):
         task_manager.start_task(_bg, callback=_fin, pass_context=True)
 
     # ------------------------------------------------------------- listado
-    def _refrescar(self, event=None, silencioso=False):
+    def _refrescar(self, event=None, silencioso=False, foco_id=None):
         """Recarga la vista actual (normal, papelera o búsqueda) sin mover el foco al azar. Si
         `silencioso`, la recolocación del foco no la anuncia el lector (para los refrescos de
         FONDO cuando termina una transferencia: la novedad entra sin releerte el elemento)."""
-        foco_id = self._id_enfocado()
+        if foco_id is None:
+            foco_id = self._id_enfocado()
         # Si el usuario cambió la plantilla, rehacer las columnas.
         if self._plantilla_str() != self._plantilla_actual:
             self._cols = self._crear_columnas()
@@ -356,6 +362,7 @@ class TelegramDriveFrame(wx.Frame):
         self.lbl_ruta.SetLabel(_("Ubicación: {0}").format(self._ubicacion))
         # El título o la barra de estado muestran la ruta según la preferencia elegida.
         self._aplicar_titulo_ruta()
+        self._sincronizar_menu_ver()
         nuevo_foco = 0
         for i, it in enumerate(self._items):
             self._pintar_fila(i, it)
@@ -373,12 +380,14 @@ class TelegramDriveFrame(wx.Frame):
         if not silencioso:
             self.lista.Focus(idx)
             self.lista.Select(idx)
+            self.lista.EnsureVisible(idx)
             return
         try:
             self.lista._silencioso = True
             self.lista._marcar_movimiento_silencioso(True)
             self.lista.Focus(idx)
             self.lista.Select(idx)
+            self.lista.EnsureVisible(idx)
             wx.CallAfter(lambda: setattr(self.lista, "_silencioso", False))
             wx.CallLater(150, lambda: self.lista._marcar_movimiento_silencioso(False))
         except Exception:
@@ -566,13 +575,33 @@ class TelegramDriveFrame(wx.Frame):
             self._modo = "normal"
             self._refrescar()
 
+    def _sincronizar_menu_ver(self):
+        """Mantiene sincronizada la marca de Papelera en el menú Ver según el modo activo."""
+        it = getattr(self, "_it_ver_papelera", None)
+        if it is not None:
+            try:
+                it.Check(self._modo == "trash")
+            except Exception:
+                pass
+
+    def _on_toggle_papelera(self, event=None):
+        """Alterna entre la Papelera y la vista de archivos desde el menú Ver."""
+        if self._modo == "trash":
+            self._ver_normal(anunciar=True)
+        else:
+            self._ver_papelera()
+
     def _ver_papelera(self, event=None):
         self._modo = "trash"
         self._refrescar()
+        if not self._items:
+            speak(_("La papelera está vacía."), interrupt=True)
 
-    def _ver_normal(self, event=None):
+    def _ver_normal(self, event=None, anunciar=False):
         self._modo = "normal"
         self._refrescar()
+        if anunciar and not self._items:
+            speak(_("Carpeta vacía: {0}").format(self._ubicacion), interrupt=True)
 
     # ------------------------------------------------------------- selección
     def _sel(self):
@@ -620,10 +649,12 @@ class TelegramDriveFrame(wx.Frame):
                     if self.repo.existe_nombre(self.account_id, self._carpeta_actual, nombre):
                         notificar(_("Ya existe algo con ese nombre."))
                     else:
-                        self.repo.crear_carpeta(self.account_id, self._carpeta_actual, nombre,
-                                                self.svc.obtener_channel_id(self.account_id), desc)
+                        nueva = self.repo.crear_carpeta(
+                            self.account_id, self._carpeta_actual, nombre,
+                            self.svc.obtener_channel_id(self.account_id), desc)
                         notificar(_("Carpeta creada."))
-                        self._refrescar()
+                        self._refrescar(foco_id=getattr(nueva, "id", None))
+                        self.lista.SetFocus()
                 except Exception as e:
                     log.exception("Error al crear carpeta en Telegram Drive: %s", e)
                     notificar(_("Error al crear la carpeta: {0}").format(e))
@@ -824,7 +855,8 @@ class TelegramDriveFrame(wx.Frame):
         dlg.Destroy()
 
     def _buscar(self, event=None):
-        dlg = CustomTextEntryDialog(self, _("Buscar por nombre:"), _("Buscar"))
+        dlg = CustomTextEntryDialog(self, _("Buscar por nombre:"), _("Buscar"),
+                                    ok_label=_("&Buscar"))
         if dlg.ShowModal() == wx.ID_OK:
             texto = dlg.GetValue().strip()
             if texto:

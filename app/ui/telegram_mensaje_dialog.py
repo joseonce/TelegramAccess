@@ -12,7 +12,7 @@ from app.core.speech import speak, notificar
 from app.core.task_manager import task_manager
 from app.services.telegram.telegram_service import telegram_service
 from .accessible_controls import AccessibleListCtrl, AccessibleTextCtrl, AccessibleCheckListBox
-from .ui_helpers import formatear_tiempo_relativo
+from .ui_helpers import formatear_fecha_local, formatear_tiempo_relativo
 
 
 class TelegramMensajeDialog(wx.Dialog):
@@ -159,13 +159,20 @@ class TelegramMensajeDialog(wx.Dialog):
         añade(_("Tipo de chat"), d.get("tipo_chat"))
         fecha = d.get("fecha")
         if fecha:
-            añade(_("Fecha"), "{0} ({1})".format(fecha, formatear_tiempo_relativo(fecha)))
+            f_loc = formatear_fecha_local(fecha)
+            f_rel = formatear_tiempo_relativo(fecha)
+            val_f = f"{f_loc} ({f_rel})" if f_rel and f_rel != f_loc else f_loc
+            añade(_("Fecha"), val_f)
         añade(_("Identificador del mensaje"), d.get("message_id"))
         if d.get("editado"):
-            añade(_("Editado"), "{0} ({1})".format(d["editado"], formatear_tiempo_relativo(d["editado"])))
+            e_loc = formatear_fecha_local(d["editado"])
+            e_rel = formatear_tiempo_relativo(d["editado"])
+            val_e = f"{e_loc} ({e_rel})" if e_rel and e_rel != e_loc else e_loc
+            añade(_("Editado"), val_e)
         if d.get("reenviado"):
             añade(_("Reenviado de"), d["reenviado"])
-            añade(_("Fecha del original"), d.get("fecha_reenvio"))
+            f_orig = d.get("fecha_reenvio")
+            añade(_("Fecha del original"), formatear_fecha_local(f_orig) if f_orig else "")
         añade(_("Vía bot"), d.get("via_bot"))
         añade(_("Firma del autor"), d.get("firma"))
         añade(_("Vistas"), d.get("vistas"))

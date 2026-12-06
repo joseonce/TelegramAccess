@@ -194,6 +194,49 @@ class _ConvMensajesMixin:
                 return True
         return False
 
+    def _on_txt_focus(self, event):
+        """Anuncia el atajo de envío una sola vez al enfocar por primera vez el cuadro en el chat."""
+        event.Skip()
+        if getattr(self, "_aviso_envio_dicho", False):
+            return
+        if not getattr(self, "_puedo_publicar", True):
+            return
+        self._aviso_envio_dicho = True
+        modo = config.get("telegram", "send_key_mode", "ctrl_enter")
+        aviso = (
+            _("Intro para enviar, Ctrl+Intro para nueva línea.")
+            if modo == "enter"
+            else _("Ctrl+Intro para enviar, Intro para nueva línea.")
+        )
+        wx.CallLater(
+            200,
+            lambda a=aviso: speak(a, interrupt=False)
+            if self and getattr(self, "txt_mensaje", None) and wx.Window.FindFocus() is self.txt_mensaje
+            else None,
+        )
+
+    def _on_msg_char(self, event):
+        """Si el usuario escribe letras desde la lista de mensajes, enfoca el cuadro con esa letra."""
+        mods = event.GetModifiers()
+        if mods & (wx.MOD_CONTROL | wx.MOD_ALT):
+            event.Skip()
+            return
+        txt = getattr(self, "txt_mensaje", None)
+        if not txt or not txt.IsShown() or not txt.IsEnabled():
+            event.Skip()
+            return
+        uch = event.GetUnicodeKey()
+        if uch == wx.WXK_NONE or uch <= 32:
+            event.Skip()
+            return
+        ch = chr(uch)
+        if not ch.isprintable() or ch.isspace():
+            event.Skip()
+            return
+        txt.SetFocus()
+        txt.SetInsertionPointEnd()
+        txt.WriteText(ch)
+
     def _on_key_down(self, event):
         code = event.GetKeyCode()
         mods = event.GetModifiers()
@@ -207,8 +250,26 @@ class _ConvMensajesMixin:
             self._on_context_menu(None)
             return
 
-        if code in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and mods == wx.MOD_CONTROL:
-            self._on_enviar(None)
+        modo_envio = config.get("telegram", "send_key_mode", "ctrl_enter")
+        if code in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            if modo_envio == "enter":
+                if mods == wx.MOD_NONE:
+                    self._on_enviar(None)
+                    return
+                if mods == wx.MOD_CONTROL:
+                    self.txt_mensaje.WriteText("\n")
+                    return
+                if mods == wx.MOD_SHIFT:
+                    event.Skip()
+                    return
+            else:
+                if mods == wx.MOD_CONTROL:
+                    self._on_enviar(None)
+                    return
+                if mods == wx.MOD_NONE:
+                    event.Skip()
+                    return
+            event.Skip()
         elif code == wx.WXK_SPACE and mods == wx.MOD_CONTROL and self.chat_type in ("group", "supergroup"):
             # Ctrl+Espacio: completar una @mención con un miembro del grupo.
             self._autocompletar_mencion()
@@ -548,20 +609,19 @@ class _ConvMensajesMixin:
 
     def _abrir_enlaces_de(self, meta):
         """Abre el/los enlace(s) de un mensaje. Uno solo: lo abre; varios: los ofrece en una lista."""
+        from .telegram_link_helper import abrir_enlace_o_chat
         urls = meta.get("urls") or []
         if not urls:
             notificar(_("Este mensaje no contiene enlaces."))
             return
         if len(urls) == 1:
-            abrir_url(urls[0])
-            speak(_("Abriendo enlace: {0}").format(urls[0]), interrupt=True)
+            abrir_enlace_o_chat(self, self.account_id, urls[0])
             return
         dlg = wx.SingleChoiceDialog(self, _("Este mensaje tiene varios enlaces. Elige cuál abrir:"),
                                     _("Abrir enlace"), list(urls))
         if dlg.ShowModal() == wx.ID_OK:
             url = urls[dlg.GetSelection()]
-            abrir_url(url)
-            speak(_("Abriendo enlace: {0}").format(url), interrupt=True)
+            abrir_enlace_o_chat(self, self.account_id, url)
         dlg.Destroy()
 
     def _on_msg_selected(self, event):
@@ -1742,7 +1802,14 @@ class _ConvMensajesMixin:
             if not comentarios:
                 speak(_("Esta publicación no tiene comentarios."), interrupt=True)
             else:
-                lineas = [_("{0} ({1}):\n{2}").format(c["autor"], c["fecha"], c["texto"]) for c in comentarios]
+                lineas = [
+                    _("{0} ({1}):\n{2}").format(
+                        c["autor"],
+                        formatear_tiempo_relativo(c.get("fecha") or "") or (c.get("fecha") or ""),
+                        c["texto"],
+                    )
+                    for c in comentarios
+                ]
                 self._mostrar_texto(_("Comentarios ({0})").format(len(comentarios)), "\n\n".join(lineas))
             # Ofrecer responder si hay grupo de discusión
             if destino and destino.get("chat_id"):

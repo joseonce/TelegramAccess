@@ -536,7 +536,11 @@ class TelegramAdminDialog(wx.Dialog):
             if not res:
                 speak(_("No hay solicitudes de unión pendientes."), interrupt=True)
                 return
-            etiquetas = [f"{s['nombre']} — {s['fecha']}" for s in res]
+            from .ui_helpers import formatear_fecha_local
+            etiquetas = [
+                f"{s['nombre']} — {formatear_fecha_local(s.get('fecha'))}" if s.get("fecha") else s["nombre"]
+                for s in res
+            ]
             etiquetas += [_("» Aprobar TODAS"), _("» Rechazar TODAS")]
             dlg = wx.SingleChoiceDialog(self, _("Solicitudes de unión:"), _("Solicitudes"), etiquetas)
             if dlg.ShowModal() == wx.ID_OK:
@@ -614,7 +618,11 @@ class TelegramAdminDialog(wx.Dialog):
             if not personas:
                 speak(_("Nadie se ha unido todavía por este enlace."), interrupt=True)
                 return
-            texto = "\n".join(f"{n} {u}".strip() + (f" — {f}" if f else "") for n, u, f in personas)
+            from .ui_helpers import formatear_fecha_local
+            texto = "\n".join(
+                f"{n} {u}".strip() + (f" — {formatear_fecha_local(f)}" if f else "")
+                for n, u, f in personas
+            )
             d = wx.MessageDialog(self, _("Se unieron {0} personas por este enlace:\n\n{1}").format(len(personas), texto),
                                  _("Quién se unió"), wx.OK | wx.ICON_INFORMATION)
             d.ShowModal()
@@ -631,7 +639,11 @@ class TelegramAdminDialog(wx.Dialog):
             if not res:
                 notificar(_("El registro está vacío."))
                 return
-            texto = "\n\n".join(_("{0}:\n{1}").format(e["fecha"], e["accion"]) for e in res)
+            from .ui_helpers import formatear_fecha_local
+            texto = "\n\n".join(
+                _("{0}:\n{1}").format(formatear_fecha_local(e["fecha"]) if e.get("fecha") else "", e["accion"])
+                for e in res
+            )
             vd = wx.Dialog(self, title=_("Registro de administración"), size=(640, 460),
                            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
             s = wx.BoxSizer(wx.VERTICAL)
@@ -885,23 +897,30 @@ class TelegramPropiedadesDialog(wx.Dialog):
             lista.Bind(wx.EVT_CONTEXT_MENU, lambda e, c=cat: self._on_menu_media(c))
             lista.Bind(wx.EVT_KEY_DOWN, lambda e, c=cat: self._on_media_key(e, c))
             lista.Bind(wx.EVT_LIST_ITEM_SELECTED, lambda e, c=cat: self._on_media_selected(c))
+            lista.Bind(wx.EVT_SET_FOCUS, lambda e, c=cat: self._on_media_focus(e, c))
             s.Add(lista, 1, wx.EXPAND | wx.ALL, 5)
             panel.SetSizer(s)
             self.notebook.AddPage(panel, _(etiqueta))
-            self._listas[cat] = {"lista": lista, "cargado": False, "items": []}
+            self._listas[cat] = {"lista": lista, "cargado": False, "cargando": False, "items": []}
 
         self.notebook.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, self._on_page)
         sizer.Add(self.notebook, 1, wx.EXPAND | wx.ALL, 5)
 
         # Buscador de la PESTAÑA activa: filtra solo lo de esa pestaña; al vaciarlo, vuelve a mostrar
-        # todo. No aplica a la pestaña Información (es texto).
+        # todo. No aplica a la pestaña Información (es texto), así que empieza deshabilitado hasta
+        # entrar en una pestaña de multimedia o enlaces.
         fila_b = wx.BoxSizer(wx.HORIZONTAL)
         fila_b.Add(wx.StaticText(self, label=_("&Buscar en esta pestaña:")), 0,
                    wx.ALIGN_CENTER_VERTICAL | wx.ALL, 6)
         self.txt_buscar_media = AccessibleTextCtrl(
-            self, name=_("Buscar en la pestaña actual"),
-            ayuda_texto=_("Filtra lo que se ve en la pestaña elegida. Vacíalo para ver todo de nuevo."))
+            self, style=wx.TE_PROCESS_ENTER,
+            name=_("Filtrar multimedia o enlaces en esta pestaña"),
+            ayuda_texto=_(
+                "Filtra por nombre o texto los elementos de la pestaña activa (Fotos, Vídeos, Audios, Notas de voz, Documentos o Enlaces). No aplica a Información. Escribe para filtrar al instante, pulsa Intro para saltar al primer resultado y bórralo para ver todo de nuevo."
+            ))
         self.txt_buscar_media.Bind(wx.EVT_TEXT, self._on_buscar_pestana)
+        self.txt_buscar_media.Bind(wx.EVT_TEXT_ENTER, self._on_enter_buscar_pestana)
+        self.txt_buscar_media.Disable()
         fila_b.Add(self.txt_buscar_media, 1, wx.EXPAND | wx.ALL, 4)
         self.lbl_buscar = wx.StaticText(self, label="")
         fila_b.Add(self.lbl_buscar, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 6)
@@ -916,11 +935,15 @@ class TelegramPropiedadesDialog(wx.Dialog):
         btns_abajo.Add(wx.Button(self, wx.ID_CANCEL, _("Cerrar")), 0, wx.ALL, 8)
         sizer.Add(btns_abajo, 0, wx.EXPAND)
         self.SetSizer(sizer)
+        self.notebook.SetFocus()
 
     def _cargar_info(self):
+        self.txt_info.SetValue(_("Cargando información..."))
         def _bg(ctx):
             return telegram_service.obtener_info_chat(self.account_id, self.chat_id)
         def _finish(res, err):
+            if not self:
+                return
             if err:
                 self.txt_info.SetValue(_("Error al cargar la información: {0}").format(err))
                 return
@@ -958,8 +981,6 @@ class TelegramPropiedadesDialog(wx.Dialog):
                 lineas.append("")
                 lineas.append(res["bio"])
             self.txt_info.SetValue("\n".join(lineas))
-            speak(_("Información cargada."), interrupt=True)
-        speak(_("Cargando información..."), interrupt=True)
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
 
     def _on_copiar_enlace(self, event=None):
@@ -1003,7 +1024,7 @@ class TelegramPropiedadesDialog(wx.Dialog):
     def _cargar_categoria(self, cat):
         info = self._listas[cat]
         info["cargado"] = True
-        speak(_("Cargando..."), interrupt=True)
+        info["cargando"] = True
 
         def _bg(ctx):
             # limit=0 = TODO (antes se quedaba en 100 y se veía parcial).
@@ -1013,12 +1034,24 @@ class TelegramPropiedadesDialog(wx.Dialog):
         def _finish(res, err):
             if not self:
                 return
+            info["cargando"] = False
             if err:
-                notificar(_("Error: {0}").format(err))
+                if wx.Window.FindFocus() is info["lista"]:
+                    notificar(_("Error: {0}").format(err))
                 return
             info["items"] = res or []
-            self._pintar_categoria(cat, info["items"], anunciar=True)
+            # No interrumpir con anuncios mientras el usuario recorre las pestañas con flechas;
+            # solo anunciar el conteo si el foco ya está dentro de la lista de esa pestaña.
+            anunciar = wx.Window.FindFocus() is info["lista"]
+            self._pintar_categoria(cat, info["items"], anunciar=anunciar)
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
+
+    def _on_media_focus(self, event, cat):
+        """Si el usuario tabula dentro de una pestaña cuya lista aún está descargándose, lo avisa."""
+        info = self._listas.get(cat)
+        if info and info.get("cargando"):
+            speak(_("Cargando..."), interrupt=False)
+        event.Skip()
 
     def _pintar_categoria(self, cat, items, anunciar=False):
         """Vuelca 'items' a la lista de la pestaña 'cat' (Freeze para que sea rápido con muchos)."""
@@ -1079,6 +1112,29 @@ class TelegramPropiedadesDialog(wx.Dialog):
                      or q in (it.get("caption") or "").lower()]
         self._pintar_categoria(cat, filtrados)
         self.lbl_buscar.SetLabel(_("{0} de {1}").format(len(filtrados), len(items)))
+
+    def _on_enter_buscar_pestana(self, event=None):
+        """Al pulsar Intro en el filtro de propiedades, anuncia coincidencias y enfoca la lista."""
+        cat = self._cat_activa()
+        if not cat:
+            return
+        self._on_buscar_pestana()
+        lista = self._listas[cat]["lista"]
+        total = len(self._listas[cat].get("items", []))
+        visibles = lista.GetItemCount()
+        q = (self.txt_buscar_media.GetValue() or "").strip()
+        if visibles > 0:
+            lista.Focus(0)
+            lista.Select(0)
+            lista.EnsureVisible(0)
+            lista.SetFocus()
+            if q:
+                speak(_("{0} de {1} elementos.").format(visibles, total), interrupt=True)
+            else:
+                speak(_("{0} elementos.").format(visibles), interrupt=True)
+        else:
+            speak(_("No hay coincidencias en esta pestaña.") if q else _("No hay elementos."),
+                  interrupt=True)
 
     def _on_media_selected(self, cat):
         """Reproduce el sonido identificativo del tipo de la pestaña al navegar."""
@@ -1307,14 +1363,14 @@ class TelegramPropiedadesDialog(wx.Dialog):
         info = self._listas.get(cat)
         if not info or index < 0 or index >= len(info["items"]):
             return
-        # Pestaña Enlaces: Intro abre la URL en el navegador (no se descarga nada).
+        # Pestaña Enlaces: si apunta a Telegram permite abrir/unirse dentro de la app; si no, navegador.
         if cat == "url":
             import re
             texto = info["items"][index].get("texto") or ""
-            urls = re.findall(r'https?://[^\s\)\]]+', texto)
+            urls = re.findall(r'(?:https?://|tg://)[^\s\)\]]+', texto)
             if urls:
-                abrir_url(urls[0])
-                speak(_("Abriendo enlace: {0}").format(urls[0]), interrupt=True)
+                from .telegram_link_helper import abrir_enlace_o_chat
+                abrir_enlace_o_chat(self, self.account_id, urls[0])
             else:
                 notificar(_("Este elemento no contiene un enlace."))
             return

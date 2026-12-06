@@ -204,13 +204,8 @@ class BotonesMensajeDialog(wx.Dialog):
     def _abrir_enlace(self, url, login=False):
         if not url:
             return
-        if login:
-            from .accessible_controls import confirmar
-            if confirmar(self, _("Este enlace inicia sesión en un servicio externo con tu cuenta de "
-                                 "Telegram. ¿Abrirlo en el navegador?"), _("Abrir enlace de inicio de sesión")) != wx.ID_YES:
-                return
-        abrir_url(url)
-        speak(_("Abriendo enlace."), interrupt=True)
+        from .telegram_link_helper import abrir_enlace_o_chat
+        abrir_enlace_o_chat(self, self.account_id, url, login=login)
 
     def _copiar(self, texto):
         if texto and wx.TheClipboard.Open():
@@ -261,14 +256,19 @@ class InlineQueryDialog(wx.Dialog):
     def _init_ui(self, bot_predef, consulta_predef):
         s = wx.BoxSizer(wx.VERTICAL)
         s.Add(wx.StaticText(self, label=_("Bot (sin @, p. ej. gif):")), 0, wx.LEFT | wx.TOP, 6)
-        self.txt_bot = AccessibleTextCtrl(self, value=str(bot_predef or ""), name=_("Nombre del bot"))
+        self.txt_bot = AccessibleTextCtrl(self, value=str(bot_predef or ""),
+                                          style=wx.TE_PROCESS_ENTER, name=_("Nombre del bot"))
+        self.txt_bot.Bind(wx.EVT_TEXT_ENTER, self._buscar)
         s.Add(self.txt_bot, 0, wx.EXPAND | wx.ALL, 6)
         s.Add(wx.StaticText(self, label=_("Consulta:")), 0, wx.LEFT, 6)
-        self.txt_q = AccessibleTextCtrl(self, value=str(consulta_predef or ""), name=_("Texto de la consulta"))
+        self.txt_q = AccessibleTextCtrl(self, value=str(consulta_predef or ""),
+                                        style=wx.TE_PROCESS_ENTER, name=_("Texto de la consulta"))
+        self.txt_q.Bind(wx.EVT_TEXT_ENTER, self._buscar)
         s.Add(self.txt_q, 0, wx.EXPAND | wx.ALL, 6)
 
         self.btn_buscar = wx.Button(self, label=_("&Buscar"), name=_("Buscar resultados inline"))
         self.btn_buscar.Bind(wx.EVT_BUTTON, self._buscar)
+        self.btn_buscar.SetDefault()
         s.Add(self.btn_buscar, 0, wx.ALL, 6)
 
         s.Add(wx.StaticText(self, label=_("Resultados (Intro para enviar):")), 0, wx.LEFT, 6)
@@ -319,6 +319,8 @@ class InlineQueryDialog(wx.Dialog):
                 self.lista.establecer_lectura(pos, "{0}. {1}".format(titulo, desc))
             self.lista.Focus(0)
             self.lista.Select(0)
+            self.lista.EnsureVisible(0)
+            self.lista.SetFocus()
             speak(_("{0} resultados.").format(len(self._resultados)), interrupt=True)
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
 

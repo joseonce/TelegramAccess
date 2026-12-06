@@ -85,14 +85,100 @@ def _parchear_bad_msg_notification():
         return result
 
     Session.send = _send_reintentando
+    # Kurigram usa Session.SLEEP_THRESHOLD (10 s por defecto) y además lo deja congelado en los
+    # valores por defecto de Session.invoke() al definirse la clase. Subir solo el atributo no
+    # bastaba: save_file() llama a session.invoke(data) sin pasar sleep_threshold y seguía usando 10 s,
+    # abortando subidas >10 s de cuentas gratuitas (FLOOD_PREMIUM_WAIT_11..15) en cada bloque.
+    try:
+        if float(getattr(Session, "SLEEP_THRESHOLD", 10) or 10) < 60.0:
+            Session.SLEEP_THRESHOLD = 60.0
+    except Exception:
+        pass
+
+    _orig_invoke = getattr(Session, "invoke", None)
+    if _orig_invoke is not None and not getattr(_orig_invoke, "_tg_flood_patched", False):
+        from pyrogram.errors import FloodWait, FloodPremiumWait
+
+        async def _invoke_con_espera_flood(
+            self,
+            query,
+            retries=None,
+            timeout=None,
+            sleep_threshold=None,
+            retry_delay=None,
+        ):
+            r_retries = Session.MAX_RETRIES if retries is None else retries
+            r_timeout = Session.WAIT_TIMEOUT if timeout is None else timeout
+            eff_threshold = Session.SLEEP_THRESHOLD if sleep_threshold is None else sleep_threshold
+            r_delay = Session.RETRY_DELAY if retry_delay is None else retry_delay
+
+            max_flood_waits = 60
+            flood_waits = 0
+            while True:
+                # Si otro worker de esta misma sesión está esperando un FloodWait/FloodPremiumWait,
+                # respetar esa ventana antes de lanzar otro bloque condenado a fallar.
+                cooldown = float(getattr(self, "_tg_flood_until", 0.0) or 0.0) - time.monotonic()
+                if cooldown > 0:
+                    try:
+                        jitter = (hash(asyncio.current_task()) % 4) * 0.15
+                    except Exception:
+                        jitter = 0.0
+                    await asyncio.sleep(cooldown + jitter)
+                try:
+                    return await _orig_invoke(
+                        self,
+                        query,
+                        retries=r_retries,
+                        timeout=r_timeout,
+                        # Forzar 0 solo dentro de _orig_invoke para capturar aquí FloodWait >= 1 s
+                        # sin consumir los reintentos de red de Kurigram ni perder partes.
+                        sleep_threshold=0 if eff_threshold >= 0 else -1,
+                        retry_delay=r_delay,
+                    )
+                except (FloodWait, FloodPremiumWait) as e:
+                    amount = next(
+                        (
+                            v
+                            for v in (
+                                getattr(e, "seconds", None),
+                                getattr(e, "value", None),
+                                getattr(e, "x", None),
+                            )
+                            if v is not None
+                        ),
+                        None,
+                    )
+                    if amount is None or eff_threshold < 0 or float(amount) > float(eff_threshold):
+                        raise
+                    flood_waits += 1
+                    if flood_waits > max_flood_waits:
+                        raise
+                    espera = float(amount) + 0.5
+                    ahora = time.monotonic()
+                    nuevo_hasta = ahora + espera
+                    prev_hasta = float(getattr(self, "_tg_flood_until", 0.0) or 0.0)
+                    if nuevo_hasta > prev_hasta:
+                        self._tg_flood_until = nuevo_hasta
+                        log.warning(
+                            "[%s] Esperando %.1f s por límite de Telegram (%s).",
+                            getattr(getattr(self, "client", None), "name", "tg"),
+                            espera,
+                            e.__class__.__name__,
+                        )
+                    await asyncio.sleep(espera)
+
+        _invoke_con_espera_flood._tg_flood_patched = True
+        Session.invoke = _invoke_con_espera_flood
+
     _parche_bad_msg_aplicado = True
-    log.info("Parche MTProto aplicado: reintento automático ante BadMsgNotification.")
+    log.info("Parche MTProto aplicado: reintento automático ante BadMsgNotification y FloodWait en sesiones.")
 
 
 def Client(*args, **kwargs):  # type: ignore
     """Fábrica que crea un `pyrogram.Client` importándolo de forma diferida (ver HAS_KURIGRAM)."""
     from pyrogram import Client as _Client
     _parchear_bad_msg_notification()
+    kwargs.setdefault("sleep_threshold", 60)
     return _Client(*args, **kwargs)
 
 

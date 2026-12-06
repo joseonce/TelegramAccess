@@ -152,6 +152,7 @@ class TelegramBusquedaChatDialog(wx.Dialog):
         self.btn_buscar = wx.Button(self, label=_("&Buscar"), name=_("Buscar"))
         self.btn_buscar.SetHelpText(_("Ejecuta la búsqueda en el servidor de Telegram con el texto y las fechas elegidas."))
         self.btn_buscar.Bind(wx.EVT_BUTTON, lambda e: self._buscar())
+        self.btn_buscar.SetDefault()
         botb.Add(self.btn_buscar, 0, wx.ALL, 5)
         self.lbl = wx.StaticText(self, label="")
         botb.Add(self.lbl, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 8)

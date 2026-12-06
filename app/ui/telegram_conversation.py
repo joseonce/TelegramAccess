@@ -70,6 +70,7 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         # Estado de presencia mostrado en el título (En línea / Última conexión…) y
         # acción transitoria (escribiendo… / grabando un audio…).
         self._conv_cerrada = False
+        self._aviso_envio_dicho = False
         self._historial_sincronizado = False
         self._lectura_inicializada = False
         self._voces_precargadas_ids = set()
@@ -292,6 +293,7 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         self.lista_msgs.Bind(wx.EVT_CONTEXT_MENU, self._on_context_menu)
         self.lista_msgs.Bind(wx.EVT_LIST_ITEM_RIGHT_CLICK, self._on_context_menu)
         self.lista_msgs.Bind(wx.EVT_KEY_DOWN, self._on_msg_key)
+        self.lista_msgs.Bind(wx.EVT_CHAR, self._on_msg_char)
         self.lista_msgs.Bind(wx.EVT_LIST_ITEM_SELECTED, self._on_msg_selected)
         self.lista_msgs.Bind(wx.EVT_LIST_ITEM_ACTIVATED, self._on_msg_activado)
         sizer.Add(self.lista_msgs, 1, wx.EXPAND | wx.ALL, 5)
@@ -301,13 +303,20 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         # Estado de reproducción de audio dentro de la conversación
         self._audio_msg_actual = None
 
-        self.lbl_escribir = wx.StaticText(self, label=_("Escribir mensaje (Ctrl+Enter para enviar):"))
+        self.lbl_escribir = wx.StaticText(self, label=_("Escribir mensaje:"))
         sizer.Add(self.lbl_escribir, 0, wx.ALL, 5)
+        modo_envio = config.get("telegram", "send_key_mode", "ctrl_enter")
+        ayuda_envio = (
+            _("Escriba su mensaje. Intro para enviar, Ctrl+Intro para nueva línea, Ctrl+Shift+R para mejorar redacción con IA, Ctrl+Shift+T para traducir.")
+            if modo_envio == "enter" else
+            _("Escriba su mensaje. Ctrl+Intro para enviar, Intro para nueva línea, Ctrl+Shift+R para mejorar redacción con IA, Ctrl+Shift+T para traducir.")
+        )
         self.txt_mensaje = AccessibleTextCtrl(
             self, style=wx.TE_MULTILINE, name=_("Campo de redacción de mensaje"),
-            ayuda_texto=_("Escriba su mensaje. Ctrl+Enter para enviar, Ctrl+Shift+R para mejorar redacción con IA, Ctrl+Shift+T para traducir.")
+            ayuda_texto=ayuda_envio,
         )
         self.txt_mensaje.Bind(wx.EVT_KEY_DOWN, self._on_key_down)
+        self.txt_mensaje.Bind(wx.EVT_SET_FOCUS, self._on_txt_focus)
         self.txt_mensaje.Bind(wx.EVT_TEXT, self._on_escribiendo)
         self._ultima_accion_typing = 0.0
         from .traductor_redaccion import instalar_traductor_redaccion
@@ -321,7 +330,11 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         # Botonera con aceleradores (&) únicos: Alt+letra ejecuta cada acción.
         btn_sizer = wx.BoxSizer(wx.HORIZONTAL)
         self.btn_enviar = wx.Button(self, label=_("&Enviar"), name=_("Enviar mensaje"))
-        self.btn_enviar.SetHelpText(_("Envía el texto escrito en el cuadro de mensaje (atajo: Intro en el cuadro de texto)."))
+        self.btn_enviar.SetHelpText(
+            _("Envía el texto escrito en el cuadro de mensaje (atajo: Intro en el cuadro de texto).")
+            if modo_envio == "enter" else
+            _("Envía el texto escrito en el cuadro de mensaje (atajo: Ctrl+Intro en el cuadro de texto).")
+        )
         self.btn_enviar.Bind(wx.EVT_BUTTON, self._on_enviar)
         btn_sizer.Add(self.btn_enviar, 0, wx.ALL, 5)
 
@@ -425,6 +438,10 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         """Atajos de ayuda y multimedia directos dentro de la ventana de conversación."""
         code = event.GetKeyCode()
         mods = event.GetModifiers()
+        if code == wx.WXK_ESCAPE and mods == wx.MOD_NONE:
+            if getattr(self, "_es_foro", False) and getattr(self, "_tema_filtro", None) is not None:
+                self._on_temas_foro(desde_escape=True)
+                return
         if code == wx.WXK_F1 and mods == wx.MOD_NONE:
             from app.core.html_utils import abrir_ayuda_html
             abrir_ayuda_html("manual_es", "TelegramAccess — Manual de Usuario", self)
@@ -436,9 +453,15 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         if code == wx.WXK_F5 and mods == wx.MOD_NONE:
             self._descargar_historial()
             return
+        if code in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and mods == wx.MOD_ALT:
+            self._on_propiedades(None)
+            return
         if mods == wx.MOD_CONTROL and code in (ord('M'), ord('m')):
             self._on_context_menu(None)
             return
+        if mods == wx.MOD_CONTROL and code in (ord('V'), ord('v')):
+            if self._intentar_pegar_archivo_o_imagen():
+                return
         if code in (wx.WXK_LEFT, wx.WXK_RIGHT) and (mods & wx.MOD_ALT) == 0:
             foco = wx.Window.FindFocus()
             if not isinstance(foco, wx.TextCtrl):

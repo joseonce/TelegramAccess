@@ -814,7 +814,7 @@ class _ClienteMixin:
         if wp is not None:
             add(getattr(wp, "url", None) or getattr(wp, "display_url", None))
         base = str(getattr(msg, "text", None) or getattr(msg, "caption", None) or "")
-        for u in re.findall(r'https?://[^\s\)\]\}<>"]+', base):
+        for u in re.findall(r'(?:https?://|tg://)[^\s\)\]\}<>"]+', base):
             add(u)
         return urls
 

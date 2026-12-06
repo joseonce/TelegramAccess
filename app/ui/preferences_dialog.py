@@ -288,6 +288,10 @@ class PreferencesDialog(_PrefGeneralMixin, _PrefAccMixin, _PrefTelegramMixin, _P
             config.set("telegram", "max_messages_per_chat", int(self.spin_max_tg_msgs.GetValue()))
         if hasattr(self, "cb_tg_buttons"):
             config.set("telegram", "show_action_buttons", self.cb_tg_buttons.GetValue())
+        if hasattr(self, "choice_tg_send_key") and hasattr(self, "_tg_send_key_valores"):
+            sel = self.choice_tg_send_key.GetSelection()
+            if 0 <= sel < len(self._tg_send_key_valores):
+                config.set("telegram", "send_key_mode", self._tg_send_key_valores[sel])
 
         # Telegram Drive
         if hasattr(self, "txt_tgdrive_downloads"):

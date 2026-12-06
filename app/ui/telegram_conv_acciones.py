@@ -56,6 +56,97 @@ class _ConvAccionesMixin:
                 speak(_("Este mensaje no tiene archivo descargable."), interrupt=True)
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
 
+    @staticmethod
+    def _limpiar_temporales_subida(rutas_temp):
+        import os
+        for rt in (rutas_temp or ()):
+            try:
+                if rt and os.path.exists(rt):
+                    os.remove(rt)
+            except Exception:
+                pass
+
+    def _intentar_pegar_archivo_o_imagen(self) -> bool:
+        """Gestiona Ctrl+V dentro de la conversación: si el portapapeles contiene archivos o una
+        imagen/captura, abre la ventana previa para añadir comentario y enviarlos. Si contiene solo
+        texto y el foco está en el cuadro de redacción, deja pasar el pegado normal de texto."""
+        import os
+        from datetime import datetime
+        from app.core.paths import get_data_path
+
+        rutas = []
+        rutas_temp = []
+        tenia_bitmap = False
+        tenia_carpetas_solo = False
+
+        if wx.TheClipboard.Open():
+            try:
+                if wx.TheClipboard.IsSupported(wx.DataFormat(wx.DF_FILENAME)):
+                    fdo = wx.FileDataObject()
+                    if wx.TheClipboard.GetData(fdo):
+                        candidatas = list(fdo.GetFilenames() or [])
+                        rutas = [r for r in candidatas if r and os.path.isfile(r)]
+                        if candidatas and not rutas:
+                            tenia_carpetas_solo = True
+                if not rutas and not tenia_carpetas_solo and wx.TheClipboard.IsSupported(wx.DataFormat(wx.DF_BITMAP)):
+                    bdo = wx.BitmapDataObject()
+                    if wx.TheClipboard.GetData(bdo):
+                        bmp = bdo.GetBitmap()
+                        if bmp and bmp.IsOk():
+                            tenia_bitmap = True
+                            temp_dir = get_data_path("temp")
+                            temp_dir.mkdir(parents=True, exist_ok=True)
+                            stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:19]
+                            ruta_tmp = str(temp_dir / f"imagen_{stamp}.png")
+                            if bmp.SaveFile(ruta_tmp, wx.BITMAP_TYPE_PNG) and os.path.isfile(ruta_tmp):
+                                rutas = [ruta_tmp]
+                                rutas_temp = [ruta_tmp]
+            finally:
+                wx.TheClipboard.Close()
+
+        if not getattr(self, "_puedo_publicar", True):
+            if rutas or tenia_bitmap or tenia_carpetas_solo:
+                self._limpiar_temporales_subida(rutas_temp)
+                notificar(_("No tienes permiso para enviar archivos en este chat."))
+                return True
+            foco = wx.Window.FindFocus()
+            if not isinstance(foco, wx.TextCtrl):
+                notificar(_("Este chat es de solo lectura."))
+                return True
+            return False
+
+        if tenia_carpetas_solo:
+            speak(_("Solo se pueden adjuntar archivos sueltos, no carpetas."), interrupt=True)
+            return True
+
+        if not rutas:
+            if tenia_bitmap:
+                self._limpiar_temporales_subida(rutas_temp)
+                notificar(_("No se pudo preparar la imagen del portapapeles."))
+                return True
+            foco = wx.Window.FindFocus()
+            if isinstance(foco, wx.TextCtrl):
+                return False   # pegado normal de texto en txt_mensaje
+            speak(_("No hay archivos ni imágenes en el portapapeles."), interrupt=True)
+            return True
+
+        from .telegram_envio import TelegramEnviarArchivosDialog
+        caption_inicial = self.txt_mensaje.GetValue().strip() if hasattr(self, "txt_mensaje") else ""
+        dlg = TelegramEnviarArchivosDialog(self, rutas_iniciales=rutas, caption_inicial=caption_inicial)
+        enviado = False
+        try:
+            if dlg.ShowModal() == wx.ID_OK and dlg.items:
+                items = list(dlg.items)
+                if caption_inicial and hasattr(self, "txt_mensaje"):
+                    self.txt_mensaje.Clear()
+                enviado = True
+                self._enviar_archivos_con_progreso(items, rutas_temporales=rutas_temp)
+        finally:
+            dlg.Destroy()
+            if not enviado:
+                self._limpiar_temporales_subida(rutas_temp)
+        return True
+
     def _on_adjuntar(self, event):
         """Abre el diálogo para elegir UNO O VARIOS archivos, ponerle a cada uno su comentario, y los
         envía mostrando el progreso de subida en la propia lista de mensajes."""
@@ -68,7 +159,7 @@ class _ConvAccionesMixin:
             self._enviar_archivos_con_progreso(items)
         dlg.Destroy()
 
-    def _enviar_archivos_con_progreso(self, items):
+    def _enviar_archivos_con_progreso(self, items, rutas_temporales=None):
         """Envía los archivos de uno en uno insertando en la lista una fila provisional por archivo
         ("Subiendo X — N %") que se va actualizando con el porcentaje real de subida. Al terminar,
         recarga el caché para consolidar los mensajes reales y deja el foco en el último enviado."""
@@ -94,12 +185,15 @@ class _ConvAccionesMixin:
 
         tema_id = getattr(self, "_tema_filtro", None)
         def _bg(ctx):
-            for it, idx in zip(items, filas):
-                nombre = os.path.basename(it["ruta"])
-                telegram_service.enviar_archivo(
-                    self.account_id, self.chat_id, it["ruta"], caption=it.get("caption", ""),
-                    tipo=it.get("tipo", "auto"), thread_id=tema_id, progress_cb=_hacer_cb(idx, nombre))
-            return n
+            try:
+                for it, idx in zip(items, filas):
+                    nombre = os.path.basename(it["ruta"])
+                    telegram_service.enviar_archivo(
+                        self.account_id, self.chat_id, it["ruta"], caption=it.get("caption", ""),
+                        tipo=it.get("tipo", "auto"), thread_id=tema_id, progress_cb=_hacer_cb(idx, nombre))
+                return n
+            finally:
+                self._limpiar_temporales_subida(rutas_temporales)
 
         def _finish(res, err):
             if not self:
@@ -585,7 +679,12 @@ class _ConvAccionesMixin:
             acciones.append((_("Chats en común"), self._on_chats_comun))
         if self.chat_type in ("group", "supergroup", "channel"):
             acciones.append((_("Enviar como (elegir perfil/canal)..."), self._on_enviar_como))
-        if self.chat_type == "supergroup" or getattr(self, "_es_foro", False):
+        if getattr(self, "_es_foro", False) and (
+            not getattr(self, "_foro_verificado", False)
+            or bool(getattr(self, "_temas_map", None))
+            or getattr(self, "_es_admin", False)
+            or getattr(self, "_tema_filtro", None) is not None
+        ):
             acciones.append((_("Temas del foro (ver por tema)..."), self._on_temas_foro))
         if self.chat_type == "channel":
             acciones.append((_("Potenciar canal (boost)"), self._on_potenciar))
@@ -612,6 +711,7 @@ class _ConvAccionesMixin:
             if not self or err or not res:
                 return
             es_foro, tipo_real, temas = res
+            self._foro_verificado = True
             self._es_foro = bool(es_foro)
             cambio_tipo = bool(tipo_real and tipo_real != self.chat_type)
             if tipo_real in ("group", "supergroup", "channel"):
@@ -631,11 +731,16 @@ class _ConvAccionesMixin:
             if temas:
                 self._temas_map = {t["id"]: (t.get("title") or "") for t in temas if t.get("id")}
             if getattr(self, "btn_temas", None):
-                self.btn_temas.Show(self._es_foro)
+                mostrar_temas = self._es_foro and (
+                    bool(temas)
+                    or getattr(self, "_es_admin", False)
+                    or getattr(self, "_tema_filtro", None) is not None
+                )
+                self.btn_temas.Show(mostrar_temas)
                 self.Layout()
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
 
-    def _on_temas_foro(self, event=None):
+    def _on_temas_foro(self, event=None, desde_escape=False):
         """Abre el diálogo accesible de temas del foro para elegir un tema (leer/responder dentro
         de él) o volver a la vista general de todos los temas."""
         from .telegram_temas_dialog import TelegramTemasDialog
@@ -644,7 +749,8 @@ class _ConvAccionesMixin:
             tema_actual=getattr(self, "_tema_filtro", None),
             es_admin=getattr(self, "_es_admin", False),
         )
-        if dlg.ShowModal() == wx.ID_OK and dlg.elegido:
+        elegido = (dlg.ShowModal() == wx.ID_OK and dlg.elegido)
+        if elegido:
             if dlg.temas:
                 self._es_foro = True
                 self._temas_map = {t["id"]: (t.get("title") or "") for t in dlg.temas if t.get("id")}
@@ -662,6 +768,8 @@ class _ConvAccionesMixin:
             else:
                 speak(_("Tema {0}. Los mensajes que envíes se publicarán aquí.").format(self._tema_titulo), interrupt=True)
         dlg.Destroy()
+        if not elegido and desde_escape:
+            self.Close()
 
     def _on_enviar_como(self):
         """Elegir con qué perfil o canal publicar en este chat (Enviar como…)."""
