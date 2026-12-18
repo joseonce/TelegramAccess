@@ -44,6 +44,20 @@ class ParteNube:
 
 
 @dataclass
+class NubeDrive:
+    """Una nube independiente dentro de Telegram Drive (respaldada por su canal privado)."""
+    id: str
+    account_id: int
+    name: str
+    channel_id: Optional[int] = None
+    manifest_msg_id: Optional[int] = None
+    is_default: bool = False
+    created_at: str = ""
+    enc_mode: str = "global"         # global | none | custom
+    role_status: str = "owner"       # owner | write | read
+
+
+@dataclass
 class ItemNube:
     """Un elemento de la nube: una carpeta o un archivo dentro de la jerarquía virtual."""
     id: str                          # UUID interno
@@ -54,6 +68,7 @@ class ItemNube:
     path: str = ""                   # ruta virtual denormalizada ("/Fotos/2026")
     descripcion: str = ""            # descripción opcional que pone el usuario
     channel_id: Optional[int] = None
+    drive_id: Optional[str] = None
     size: int = 0
     mime: Optional[str] = None
     sha256: Optional[str] = None     # hash del contenido completo
@@ -84,6 +99,7 @@ class Transferencia:
     id: str                          # UUID
     operacion: str                   # 'upload' | 'download'
     account_id: Optional[int] = None
+    drive_id: Optional[str] = None
     item_id: Optional[str] = None
     nombre: str = ""
     local_path: str = ""             # origen (subida) o destino (descarga)
@@ -106,6 +122,7 @@ class Transferencia:
 TR_PENDIENTE = "pendiente"
 TR_PREPARANDO = "preparando"
 TR_HASH = "calculando_hash"
+TR_DIVIDIENDO = "dividiendo"
 TR_SUBIENDO = "subiendo"
 TR_DESCARGANDO = "descargando"
 TR_RECONSTRUYENDO = "reconstruyendo"
@@ -117,5 +134,5 @@ TR_COMPLETADA = "completada"
 TR_FALLIDA = "fallida"
 
 # Etiquetas legibles (traducibles en la interfaz; aquí solo la clave canónica).
-ESTADOS_ACTIVOS = {TR_PENDIENTE, TR_PREPARANDO, TR_HASH, TR_SUBIENDO,
+ESTADOS_ACTIVOS = {TR_PENDIENTE, TR_PREPARANDO, TR_HASH, TR_DIVIDIENDO, TR_SUBIENDO,
                    TR_DESCARGANDO, TR_RECONSTRUYENDO, TR_VERIFICANDO, TR_PAUSADA}

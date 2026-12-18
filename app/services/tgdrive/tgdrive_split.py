@@ -10,7 +10,7 @@ import hashlib
 import os
 from typing import List, Dict, Optional, Callable
 
-BLOQUE = 1024 * 1024  # 1 MiB por lectura
+BLOQUE = 8 * 1024 * 1024  # 8 MiB por lectura para mayor velocidad en archivos grandes
 
 
 def hace_falta_dividir(size: int, limite: int) -> bool:
@@ -61,7 +61,8 @@ def dividir(ruta: str, tam_parte: int, carpeta_temp: str,
 
 
 def extraer_parte(ruta: str, orden: int, tam_parte: int, carpeta_temp: str,
-                  cancelado: Optional[Callable[[], bool]] = None) -> Optional[Dict]:
+                  cancelado: Optional[Callable[[], bool]] = None,
+                  progreso: Optional[Callable[[int, int], None]] = None) -> Optional[Dict]:
     """Extrae UNA sola parte (la de índice `orden`) de `ruta`, sin reescribir el archivo entero.
     Sirve para REANUDAR una subida por partes: solo se materializa la parte que falta. Devuelve
     {orden, ruta, size, sha256} o None si se cancela. Lee por bloques (streaming)."""
@@ -69,6 +70,8 @@ def extraer_parte(ruta: str, orden: int, tam_parte: int, carpeta_temp: str,
     inicio = orden * tam_parte
     base = os.path.basename(ruta)
     ruta_parte = os.path.join(carpeta_temp, f"{base}.part{orden:04d}")
+    total_origen = os.path.getsize(ruta) if os.path.isfile(ruta) else 0
+    tam_esperado = max(1, min(tam_parte, max(0, total_origen - inicio)))
     h = hashlib.sha256()
     escrito = 0
     with open(ruta, "rb") as fh:
@@ -86,6 +89,8 @@ def extraer_parte(ruta: str, orden: int, tam_parte: int, carpeta_temp: str,
                 pf.write(datos)
                 h.update(datos)
                 escrito += len(datos)
+                if progreso is not None:
+                    progreso(escrito, tam_esperado)
     if escrito == 0:
         _borrar_si_existe(ruta_parte)
         return None

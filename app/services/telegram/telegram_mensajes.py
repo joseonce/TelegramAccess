@@ -76,17 +76,100 @@ class _MensajesMixin:
         return msg
 
     def borrar_mensaje(self, account_id: int, chat_id: int, message_ids, revoke: bool = True):
-        """Borra uno o varios mensajes. revoke=True borra para todos cuando es posible."""
+        """Borra uno o varios mensajes en bloques de 100. revoke=True borra para todos cuando es posible."""
         if isinstance(message_ids, int):
             message_ids = [message_ids]
+        ids_limpios = [int(mid) for mid in message_ids if mid is not None]
+        if not ids_limpios:
+            return 0
 
         async def _coro():
             client = await self._cliente(account_id)
-            return await client.delete_messages(chat_id, message_ids, revoke=revoke)
+            total = 0
+            for i in range(0, len(ids_limpios), 100):
+                lote = ids_limpios[i:i + 100]
+                res_lote = await client.delete_messages(chat_id, lote, revoke=revoke)
+                if isinstance(res_lote, int):
+                    total += res_lote
+            return total
         res = self._run(_coro())
-        for mid in message_ids:
+        for mid in ids_limpios:
             db.execute("DELETE FROM telegram_messages WHERE id = ?", (f"{account_id}:{chat_id}:{mid}",))
+        # Recalcular la vista previa del último mensaje del chat en caso de haberse borrado el más reciente.
+        try:
+            ult = db.query_one(
+                "SELECT text, date, media_type FROM telegram_messages "
+                "WHERE account_id = ? AND chat_id = ? ORDER BY message_id DESC LIMIT 1",
+                (account_id, chat_id),
+            )
+            if ult:
+                txt_ult = (ult[0] or "").strip() or (f"[{ult[2]}]" if ult[2] else "")
+                db.execute(
+                    "UPDATE telegram_chats SET last_message = ?, last_message_date = ? WHERE id = ?",
+                    (txt_ult[:200], ult[1], f"{account_id}:{chat_id}"),
+                )
+            from app.core.event_bus import event_bus
+            event_bus.emit("telegram_chat_updated", account_id, chat_id)
+        except Exception:
+            pass
         return res
+
+    _REACCIONES_ESTANDAR_RESPALDO = ["👍", "❤", "🔥", "😁", "😱", "😢", "👏", "🎉", "🤣", "🙏"]
+    _REACCIONES_POPULARES = (
+        "👍", "❤", "🔥", "😁", "👏", "🎉", "😢", "😱", "🤣", "🥰", "🙏", "👌", "🤔", "💯", "😍"
+    )
+
+    def obtener_reacciones_disponibles(self, account_id: int, chat_id: int) -> list:
+        """Devuelve la lista de emojis de reacción realmente permitidos en este chat.
+        - Si el grupo/canal tiene las reacciones desactivadas (ChatReactionsNone), devuelve [].
+        - Si limita a un subconjunto (ChatReactionsSome), devuelve ese subconjunto exacto.
+        - Si permite todas (o es chat privado/bot), devuelve las reacciones estándar de Telegram
+          (vía messages.GetAvailableReactions, filtrando inactivas y exclusivas de Premium si aplica)."""
+        async def _coro():
+            from pyrogram import raw
+            client = await self._cliente(account_id)
+            chat = await client.get_chat(chat_id)
+            raw_obj = getattr(chat, "raw", None)
+            raw_avail = getattr(raw_obj, "available_reactions", None) if raw_obj is not None else None
+            if isinstance(raw_avail, raw.types.ChatReactionsNone):
+                return []
+            avail = getattr(chat, "available_reactions", None)
+            if avail is not None and not getattr(avail, "all_are_enabled", False):
+                reacs = getattr(avail, "reactions", None) or []
+                permitidas = [getattr(r, "emoji", None) for r in reacs if getattr(r, "emoji", None)]
+                return permitidas
+
+            cache = getattr(self, "_reacciones_std_cache", None)
+            if cache is None:
+                cache = self._reacciones_std_cache = {}
+            if account_id in cache:
+                return list(cache[account_id])
+
+            estandar = []
+            try:
+                me = getattr(client, "me", None) or await client.get_me()
+                es_premium = bool(getattr(me, "is_premium", False))
+                res = await client.invoke(raw.functions.messages.GetAvailableReactions(hash=0))
+                for r in (getattr(res, "reactions", None) or []):
+                    if getattr(r, "inactive", False):
+                        continue
+                    if getattr(r, "premium", False) and not es_premium:
+                        continue
+                    em = getattr(r, "reaction", None)
+                    if em and em not in estandar:
+                        estandar.append(em)
+            except Exception as e:
+                log.debug(f"GetAvailableReactions falló; usando respaldo estándar: {e}")
+
+            if not estandar:
+                return list(self._REACCIONES_ESTANDAR_RESPALDO)
+
+            orden_pop = {em: idx for idx, em in enumerate(self._REACCIONES_POPULARES)}
+            estandar.sort(key=lambda em: (0, orden_pop[em]) if em in orden_pop else (1, 0))
+            cache[account_id] = list(estandar)
+            return estandar
+
+        return self._run(_coro(), timeout=30)
 
     def enviar_reaccion(self, account_id: int, chat_id: int, message_id: int, emoji: str):
         """Añade (o cambia) una reacción a un mensaje. emoji vacío la quita."""
@@ -884,7 +967,7 @@ class _MensajesMixin:
                 "autor": autor, "autor_usuario": autor_usuario, "autor_id": autor_id,
                 "outgoing": bool(getattr(m, "outgoing", False)),
                 "tipo_chat": tipo_chat,
-                "texto": str(m.text or m.caption or ""),
+                "texto": self._extraer_texto_mensaje(m),
                 "reenviado": reenviado,
                 "fecha_reenvio": self._fecha_iso(getattr(m, "forward_date", None)),
                 "vistas": getattr(m, "views", 0) or 0,

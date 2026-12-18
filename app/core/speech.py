@@ -171,6 +171,32 @@ def notificar(text: str, titulo: str = None):
         _mostrar_toast(text, titulo)
 
 
+def notificar_inclusivo(text: str, titulo: str = None, sonido: str = "tgdrive_share_promoted"):
+    """Aviso inclusivo (visual, sonoro y accesible por lector de pantalla) para hitos críticos.
+
+    Emite un sonido dedicado si se indica, muestra siempre un cuadro de diálogo informativo
+    accesible cuando hay interfaz gráfica (para que usuarios videntes y lectores de pantalla
+    reciban el aviso por igual, independientemente del modo de avisos), o usa voz si no hay
+    interfaz activa. También envía toast de Windows si el usuario lo tiene habilitado."""
+    text = (text or "").strip()
+    if not text:
+        return
+    if sonido:
+        try:
+            from .event_bus import event_bus
+            event_bus.emit("sound_trigger", sonido)
+        except Exception:
+            pass
+    from .plataforma import hay_interfaz
+    tit = titulo or "Telegram Drive"
+    if hay_interfaz():
+        _mostrar_aviso_dialogo(text, tit)
+    else:
+        speak(text, interrupt=True)
+    if config.get("accessibility", "toast_windows", False):
+        _mostrar_toast(text, tit)
+
+
 def _mostrar_toast(text: str, titulo: str = None):
     """Notificación nativa del sistema (Centro de actividades de Windows, notificaciones del
     escritorio en Linux). Segura desde cualquier hilo; la entrega la hace la interfaz activa."""

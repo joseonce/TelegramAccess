@@ -36,6 +36,9 @@ class BackendAlmacen:
     def canal_existe(self, account_id: int, channel_id: int) -> bool:
         raise NotImplementedError
 
+    def unirse_por_enlace(self, account_id: int, enlace: str) -> int:
+        raise NotImplementedError
+
     def borrar_canal(self, account_id: int, channel_id: int) -> bool:
         raise NotImplementedError
 
@@ -78,6 +81,9 @@ class BackendTelegram(BackendAlmacen):
 
     def canal_existe(self, account_id, channel_id):
         return self.tg.drive_canal_existe(account_id, channel_id)
+
+    def unirse_por_enlace(self, account_id, enlace):
+        return self.tg.drive_unirse_canal_por_enlace(account_id, enlace)
 
     def borrar_canal(self, account_id, channel_id):
         return self.tg.drive_borrar_canal(account_id, channel_id)

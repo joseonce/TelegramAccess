@@ -17,39 +17,36 @@ class _PrefAccMixin:
         dlg.Destroy()
 
     def _panel_acc_root(self, parent) -> wx.Panel:
-        panel = wx.Panel(parent)
+        panel = wx.ScrolledWindow(parent)
+        panel.SetScrollRate(0, 10)
         sizer = wx.BoxSizer(wx.VERTICAL)
 
         # Modo lector de pantalla
         self.cb_screen_reader = wx.CheckBox(panel, label=_("Habilitar modo optimizado para lector de pantalla"), name=_("Modo lector de pantalla"))
         self.cb_screen_reader.SetValue(config.get("accessibility", "screen_reader_mode", True))
         self.cb_screen_reader.SetHelpText(_("Activa mejoras específicas de accesibilidad para lectores de pantalla como NVDA o JAWS."))
-        sizer.Add(self.cb_screen_reader, 0, wx.ALL, 10)
-
-        # Activar sonidos
-        self.cb_sounds = wx.CheckBox(panel, label=_("Activar efectos de sonido de navegación"), name=_("Efectos de sonido"))
-        self.cb_sounds.SetValue(config.get("accessibility", "enable_sounds", True))
-        self.cb_sounds.SetHelpText(_("Reproduce tonos breves al moverte por listas, recibir mensajes, abrir el reproductor o completar acciones."))
-        sizer.Add(self.cb_sounds, 0, wx.ALL, 10)
+        sizer.Add(self.cb_screen_reader, 0, wx.ALL, 8)
 
         # Anuncios verbales
         self.cb_speech = wx.CheckBox(panel, label=_("Habilitar anuncios de voz en eventos del sistema"), name=_("Anuncios de voz"))
         self.cb_speech.SetValue(config.get("accessibility", "speech_announcements", True))
         self.cb_speech.SetHelpText(_("Permite que la aplicación hable automáticamente mediante el lector de pantalla al ocurrir eventos o avisos."))
-        sizer.Add(self.cb_speech, 0, wx.ALL, 10)
+        sizer.Add(self.cb_speech, 0, wx.ALL, 8)
 
-        # Contador de caracteres EN VIVO al redactar (mensajes nuevos y respuestas). Si el usuario
-        # nota tirones al escribir, puede desactivarlo y consultar los caracteres con Ctrl+Mayús+Espacio.
-        self.cb_contador_vivo = wx.CheckBox(panel, label=_("Actualizar el contador de caracteres mientras escribes"), name=_("Contador de caracteres en vivo"))
-        self.cb_contador_vivo.SetValue(config.get("accessibility", "contador_en_vivo", True))
-        self.cb_contador_vivo.SetToolTip(_(
-            "Al redactar un mensaje o respuesta se actualiza el número de caracteres restantes "
-            "tras una breve pausa. Si notas tirones al escribir, desactívalo: dejará de actualizarse "
-            "solo y podrás consultarlo cuando quieras con Ctrl+Mayús+Espacio."))
-        sizer.Add(self.cb_contador_vivo, 0, wx.ALL, 10)
+        # Feedback braille automático
+        self.cb_braille = wx.CheckBox(panel, label=_("Enviar también los anuncios a la pantalla braille"), name=_("Anuncios en braille"))
+        self.cb_braille.SetValue(config.get("accessibility", "braille_announcements", True))
+        self.cb_braille.SetHelpText(_("Envía los avisos verbales de la aplicación también a la línea braille conectada a tu lector de pantalla."))
+        sizer.Add(self.cb_braille, 0, wx.ALL, 8)
 
-        # Cómo entregar los mensajes importantes (resultados, errores, confirmaciones)
-        sizer.Add(wx.StaticText(panel, label=_("Avisos importantes (resultados de operaciones, errores y confirmaciones):")), 0, wx.LEFT | wx.TOP, 10)
+        # Activar sonidos
+        self.cb_sounds = wx.CheckBox(panel, label=_("Activar efectos de sonido de navegación"), name=_("Efectos de sonido"))
+        self.cb_sounds.SetValue(config.get("accessibility", "enable_sounds", True))
+        self.cb_sounds.SetHelpText(_("Reproduce tonos breves al moverte por listas, recibir mensajes, abrir el reproductor o completar acciones."))
+        sizer.Add(self.cb_sounds, 0, wx.ALL, 8)
+
+        # Cómo entregar los mensajes importantes
+        sizer.Add(wx.StaticText(panel, label=_("Avisos importantes (resultados de operaciones, errores y confirmaciones):")), 0, wx.LEFT | wx.TOP, 8)
         self._modos_avisos = ["voz", "mensaje", "ambos"]
         self.choice_modo_avisos = wx.Choice(
             panel,
@@ -60,64 +57,26 @@ class _PrefAccMixin:
         modo_actual = config.get("accessibility", "modo_avisos", "voz")
         self.choice_modo_avisos.SetSelection(self._modos_avisos.index(modo_actual) if modo_actual in self._modos_avisos else 0)
         self.choice_modo_avisos.SetToolTip(_("Elige 'cuadro de mensaje' si no quieres perderte avisos importantes aunque tengas la voz desactivada. No afecta a la lectura de las listas."))
-        sizer.Add(self.choice_modo_avisos, 0, wx.EXPAND | wx.LEFT | wx.BOTTOM, 10)
+        sizer.Add(self.choice_modo_avisos, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
 
-        # Toast nativo de Windows (Centro de actividades) para los avisos importantes.
+        # Toast nativo de Windows
         self.cb_toast = wx.CheckBox(panel, label=_("Mostrar también los avisos como notificación de Windows (Centro de actividades)"), name=_("Notificaciones de Windows"))
         self.cb_toast.SetValue(config.get("accessibility", "toast_windows", False))
         self.cb_toast.SetToolTip(_("Útil cuando la aplicación está en segundo plano: el aviso queda en el historial de notificaciones de Windows."))
-        sizer.Add(self.cb_toast, 0, wx.ALL, 10)
+        sizer.Add(self.cb_toast, 0, wx.ALL, 8)
 
-        # Interfaz invisible: teclas globales del sistema para manejar toda la app sin ventana.
-        self.cb_invisible = wx.CheckBox(panel, label=_("Interfaz invisible: teclas globales para manejar la app aunque esté en segundo plano"), name=_("Interfaz invisible"))
-        self.cb_invisible.SetValue(config.get("accessibility", "interfaz_invisible", False))
-        self.cb_invisible.SetToolTip(_("Maneja TelegramAccess sin ventana: navegar por elementos, chats y cuentas, actuar sobre los mensajes y más. Personaliza las teclas con el botón de abajo."))
-        sizer.Add(self.cb_invisible, 0, wx.ALL, 10)
-        # Comandos invisibles SOLO con la ventana oculta (petición de usuarios): así, con la
-        # ventana delante, las teclas globales no interfieren; alternas con Mostrar/Ocultar.
-        self.cb_invisible_solo_oculta = wx.CheckBox(
-            panel, label=_("Los comandos invisibles solo funcionan con la ventana oculta (modo invisible puro)"),
-            name=_("Comandos invisibles solo con la ventana oculta"))
-        self.cb_invisible_solo_oculta.SetValue(config.get("accessibility", "invisible_solo_oculta", False))
-        self.cb_invisible_solo_oculta.SetToolTip(_(
-            "Con esta casilla, las teclas de la interfaz invisible solo actúan cuando la ventana está "
-            "oculta (modo invisible); con la ventana visible no hacen nada. La tecla de Mostrar u "
-            "ocultar la ventana funciona siempre, para poder alternar entre los dos modos."))
-        sizer.Add(self.cb_invisible_solo_oculta, 0, wx.LEFT | wx.BOTTOM, 15)
-        # Posición al cambiar de buffer (como TWBlue): "Inicio, 3 de 120".
-        self.cb_invisible_posicion = wx.CheckBox(
-            panel, label=_("Al cambiar de buffer en la interfaz invisible, decir el elemento actual y el total (como TWBlue)"),
-            name=_("Posición al cambiar de buffer"))
-        self.cb_invisible_posicion.SetValue(config.get("accessibility", "invisible_anunciar_posicion", True))
-        self.cb_invisible_posicion.SetToolTip(_(
-            "Al pasar a otro buffer, cuenta o servicio con las teclas de la interfaz invisible se "
-            "anuncia el nombre del buffer seguido de la posición, por ejemplo «Inicio, 3 de 120». "
-            "Sin la casilla solo se dice el nombre; la posición sigue disponible con su tecla."))
-        sizer.Add(self.cb_invisible_posicion, 0, wx.LEFT | wx.BOTTOM, 15)
-        self.btn_editor_invisible = wx.Button(panel, label=_("Personalizar las teclas de la interfaz &invisible..."), name=_("Editor de teclas invisibles"))
-        self.btn_editor_invisible.SetHelpText(_("Abre la ventana para configurar las combinaciones de teclas globales de la interfaz invisible."))
-        self.btn_editor_invisible.Bind(wx.EVT_BUTTON, self._on_abrir_editor_invisible)
-        sizer.Add(self.btn_editor_invisible, 0, wx.LEFT | wx.BOTTOM, 15)
-
-        # Feedback braille automático (como TWBlue)
-        self.cb_braille = wx.CheckBox(panel, label=_("Enviar también los anuncios a la pantalla braille"), name=_("Anuncios en braille"))
-        self.cb_braille.SetValue(config.get("accessibility", "braille_announcements", True))
-        self.cb_braille.SetHelpText(_("Envía los avisos verbales de la aplicación también a la línea braille conectada a tu lector de pantalla."))
-        sizer.Add(self.cb_braille, 0, wx.ALL, 10)
-
-        # Retardo de voz para no perder mensajes al cambiar el foco
-        sizer.Add(wx.StaticText(panel, label=_("Retardo de los mensajes de voz (milisegundos):")), 0, wx.LEFT | wx.TOP, 10)
+        # Retardo de voz
+        sizer.Add(wx.StaticText(panel, label=_("Retardo de los mensajes de voz (milisegundos):")), 0, wx.LEFT | wx.TOP, 8)
         self.spin_speech_delay = wx.SpinCtrl(panel, min=0, max=600, initial=int(config.get("accessibility", "speech_delay_ms", 120)), name=_("Retardo de los mensajes de voz"))
         self.spin_speech_delay.SetToolTip(_(
             "Tiempo de espera antes de emitir nuestros avisos. Súbalo si se pierden mensajes "
             "al cambiar el foco; bájelo si la voz responde con retraso. 120 recomendado."))
-        sizer.Add(self.spin_speech_delay, 0, wx.LEFT | wx.BOTTOM, 10)
+        sizer.Add(self.spin_speech_delay, 0, wx.LEFT | wx.BOTTOM, 8)
 
-        # Complemento de NVDA: lectura completa de listas (parchea el límite de 511 caracteres de
-        # NVDA, para que las publicaciones largas se lean enteras al navegar con las flechas).
+        # Complemento de NVDA
         sizer.Add(wx.StaticText(panel, label=_(
             "Lectura completa de listas en NVDA (las publicaciones largas se leen enteras al "
-            "navegar, no solo los primeros 511 caracteres):")), 0, wx.LEFT | wx.TOP, 10)
+            "navegar, no solo los primeros 511 caracteres):")), 0, wx.LEFT | wx.TOP, 8)
         self.btn_instalar_addon_nvda = wx.Button(
             panel, label=_("Instalar complemento para leer listas completas en &NVDA..."),
             name=_("Instalar el complemento de lectura completa de listas en NVDA"))
@@ -126,7 +85,44 @@ class _PrefAccMixin:
             "listas. NVDA pedirá confirmación y se reiniciará. Puedes desactivarlo cuando quieras "
             "desde el administrador de complementos de NVDA."))
         self.btn_instalar_addon_nvda.Bind(wx.EVT_BUTTON, self._on_instalar_addon_nvda)
-        sizer.Add(self.btn_instalar_addon_nvda, 0, wx.LEFT | wx.BOTTOM, 10)
+        sizer.Add(self.btn_instalar_addon_nvda, 0, wx.LEFT | wx.BOTTOM, 8)
+
+        panel.SetSizer(sizer)
+        return panel
+
+    def _panel_acc_invisible(self, parent) -> wx.Panel:
+        panel = wx.Panel(parent)
+        sizer = wx.BoxSizer(wx.VERTICAL)
+
+        self.cb_invisible = wx.CheckBox(panel, label=_("Interfaz invisible: teclas globales para manejar la app aunque esté en segundo plano"), name=_("Interfaz invisible"))
+        self.cb_invisible.SetValue(config.get("accessibility", "interfaz_invisible", False))
+        self.cb_invisible.SetToolTip(_("Maneja TelegramAccess sin ventana: navegar por elementos, chats y cuentas, actuar sobre los mensajes y más. Personaliza las teclas con el botón de abajo."))
+        sizer.Add(self.cb_invisible, 0, wx.ALL, 10)
+
+        self.cb_invisible_solo_oculta = wx.CheckBox(
+            panel, label=_("Los comandos invisibles solo funcionan con la ventana oculta (modo invisible puro)"),
+            name=_("Comandos invisibles solo con la ventana oculta"))
+        self.cb_invisible_solo_oculta.SetValue(config.get("accessibility", "invisible_solo_oculta", False))
+        self.cb_invisible_solo_oculta.SetToolTip(_(
+            "Con esta casilla, las teclas de la interfaz invisible solo actúan cuando la ventana está "
+            "oculta (modo invisible); con la ventana visible no hacen nada. La tecla de Mostrar u "
+            "ocultar la ventana funciona siempre, para poder alternar entre los dos modos."))
+        sizer.Add(self.cb_invisible_solo_oculta, 0, wx.ALL, 10)
+
+        self.cb_invisible_posicion = wx.CheckBox(
+            panel, label=_("Al cambiar de buffer en la interfaz invisible, decir el elemento actual y el total (como TWBlue)"),
+            name=_("Posición al cambiar de buffer"))
+        self.cb_invisible_posicion.SetValue(config.get("accessibility", "invisible_anunciar_posicion", True))
+        self.cb_invisible_posicion.SetToolTip(_(
+            "Al pasar a otro buffer, cuenta o servicio con las teclas de la interfaz invisible se "
+            "anuncia el nombre del buffer seguido de la posición, por ejemplo «Inicio, 3 de 120». "
+            "Sin la casilla solo se dice el nombre; la posición sigue disponible con su tecla."))
+        sizer.Add(self.cb_invisible_posicion, 0, wx.ALL, 10)
+
+        self.btn_editor_invisible = wx.Button(panel, label=_("Personalizar las teclas de la interfaz &invisible..."), name=_("Editor de teclas invisibles"))
+        self.btn_editor_invisible.SetHelpText(_("Abre la ventana para configurar las combinaciones de teclas globales de la interfaz invisible."))
+        self.btn_editor_invisible.Bind(wx.EVT_BUTTON, self._on_abrir_editor_invisible)
+        sizer.Add(self.btn_editor_invisible, 0, wx.ALL, 10)
 
         panel.SetSizer(sizer)
         return panel
@@ -206,6 +202,14 @@ class _PrefAccMixin:
         self.cb_auto_read.SetValue(config.get("accessibility", "auto_read_new", False))
         sizer.Add(self.cb_auto_read, 0, wx.ALL, 10)
 
+        self.cb_contador_vivo = wx.CheckBox(panel, label=_("Actualizar el contador de caracteres mientras escribes"), name=_("Contador de caracteres en vivo"))
+        self.cb_contador_vivo.SetValue(config.get("accessibility", "contador_en_vivo", True))
+        self.cb_contador_vivo.SetToolTip(_(
+            "Al redactar un mensaje o respuesta se actualiza el número de caracteres restantes "
+            "tras una breve pausa. Si notas tirones al escribir, desactívalo: dejará de actualizarse "
+            "solo y podrás consultarlo cuando quieras con Ctrl+Mayús+Espacio."))
+        sizer.Add(self.cb_contador_vivo, 0, wx.ALL, 10)
+
         panel.SetSizer(sizer)
         return panel
 
@@ -238,7 +242,7 @@ class _PrefAccMixin:
 
         sizer.Add(wx.StaticText(panel, label=_(
             "Al moverte por las columnas de las listas (flechas izquierda y derecha, o Ctrl+1 a 9),\n"
-            "elige qué quieres que se diga de cada celda:")), 0, wx.ALL, 8)
+            "el contenido de la celda se lee siempre. Elige qué datos adicionales quieres oír:")), 0, wx.ALL, 8)
 
         self.cb_colnav_row = wx.CheckBox(panel, label=_("Decir el número de fila (\"Fila 1\")"),
                                          name=_("Decir el número de fila"))
@@ -249,14 +253,6 @@ class _PrefAccMixin:
                                             name=_("Decir el nombre de la columna"))
         self.cb_colnav_header.SetValue(config.get("accessibility", "colnav_col_header", True))
         sizer.Add(self.cb_colnav_header, 0, wx.ALL, 8)
-
-        self.cb_colnav_value = wx.CheckBox(panel, label=_("Decir el contenido de la celda"),
-                                           name=_("Decir el contenido de la celda"))
-        self.cb_colnav_value.SetValue(config.get("accessibility", "colnav_cell_value", True))
-        sizer.Add(self.cb_colnav_value, 0, wx.ALL, 8)
-
-        sizer.Add(wx.StaticText(panel, label=_(
-            "Si desactivas las tres, se dirá igualmente el contenido de la celda.")), 0, wx.ALL, 8)
 
         panel.SetSizer(sizer)
         return panel

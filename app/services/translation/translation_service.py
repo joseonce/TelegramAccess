@@ -55,12 +55,13 @@ class TranslationService:
         """Calcula el hash MD5 del texto original para búsquedas rápidas."""
         return hashlib.md5(text.encode("utf-8")).hexdigest()
 
-    def traducir(self, texto: str, idioma_origen: Optional[str] = None, idioma_destino: Optional[str] = None) -> str:
+    def traducir(self, texto: str, idioma_origen: Optional[str] = None, idioma_destino: Optional[str] = None, _prov_clave: Optional[str] = None) -> str:
         """Traduce texto de origen a destino e inserta en el historial."""
         if not texto or not texto.strip():
             return ""
-            
-        prov = self.obtener_proveedor_activo()
+
+        prov_clave = _prov_clave or config.get("translation", "provider", "google_api_free")
+        prov = self._instancia(prov_clave) or self.obtener_proveedor_activo()
         if not prov:
             raise TranslationError("No hay ningún motor de traducción activo en la configuración.")
             
@@ -105,7 +106,7 @@ class TranslationService:
                     translated,
                     sl,
                     tl,
-                    config.get("translation", "provider", "google_api_free"),
+                    prov_clave,
                     now_str
                 ))
 
@@ -122,6 +123,24 @@ class TranslationService:
                 log.error(f"Error al guardar traducción en historial: {e}")
                 
         return translated
+
+    def traducir_con_respaldo(self, texto: str, idioma_origen: Optional[str] = None, idioma_destino: Optional[str] = None) -> str:
+        """Traduce probando primero el motor activo y alternando a los motores web de respaldo si hay error/límite."""
+        activo = config.get("translation", "provider", "google_api_free")
+        orden = [activo] + [k for k in PROVEEDORES_GRATIS if k != activo]
+        ultimo_err = None
+        for idx, clave in enumerate(orden):
+            try:
+                return self.traducir(texto, idioma_origen=idioma_origen, idioma_destino=idioma_destino, _prov_clave=clave)
+            except Exception as e:
+                ultimo_err = e
+                log.warning(f"Fallo traductor '{clave}': {e}")
+                if idx + 1 < len(orden):
+                    import time
+                    time.sleep(0.25)
+        if ultimo_err:
+            raise ultimo_err
+        return ""
 
     def detectar_idioma(self, texto: str) -> str:
         """Detecta el idioma del texto."""

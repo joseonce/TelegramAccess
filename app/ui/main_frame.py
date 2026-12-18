@@ -16,12 +16,12 @@ from datetime import datetime
 from app.core.version import APP_VERSION, APP_NAME
 from app.core.config_manager import config, limite_render
 from app.core.database import db
-from app.core.speech import speak, notificar
+from app.core.speech import speak, notificar, notificar_inclusivo
 from app.core.event_bus import event_bus
 from app.core.task_manager import task_manager
 from app.core.privacy import abrir_url
 from app.core.plantillas import definicion, pulir_lectura
-from .ui_helpers import formatear_tiempo_relativo, evento_sonido_media
+from .ui_helpers import formatear_tiempo_relativo, evento_sonido_media, normalizar_para_letra, navegar_por_letra_lista
 from app.services.telegram.telegram_service import telegram_service
 from app.services.media_player.player_service import player_service
 
@@ -57,6 +57,13 @@ class MainFrame(wx.Frame):
         self._chats_cache = {}
         self._carpetas_cache = []
         self._tb_icon = None
+        self._convs_abiertas = {}
+        self._drive_frames = {}
+        self._pendiente_refresco_arbol = False
+        self._pendiente_refresco_lista = False
+        self._pendiente_chat_objetivo = None
+        self._tree_estructura = None
+        self._tree_nodes = {}
 
         self._init_ui()
         self._crear_menus()
@@ -82,7 +89,74 @@ class MainFrame(wx.Frame):
         wx.CallLater(500, self.poner_foco_inicial)
 
         self.Bind(wx.EVT_CLOSE, self._on_close)
+        self.Bind(wx.EVT_ACTIVATE, self._on_activar_main)
         self.Bind(wx.EVT_CHAR_HOOK, self._on_main_char_hook)
+
+    def _puede_refrescar_ui_ahora(self) -> bool:
+        """Indica si la ventana principal está activa al frente y puede repintar árbol/lista sin
+        perturbar al lector de pantalla en una conversación abierta, Drive u otra ventana."""
+        if not self:
+            return False
+        try:
+            if not self.IsShownOnScreen() or not self.IsEnabled() or not self.IsActive():
+                return False
+            win_fg = wx.GetActiveWindow()
+            if win_fg is not None and win_fg is not self:
+                return False
+        except Exception:
+            return False
+        return True
+
+    def _solicitar_refresco_ui(self, arbol: bool = True, lista: bool = True, chat_id_objetivo=None):
+        """Refresca árbol y lista si MainFrame está al frente; si no, pospone hasta que vuelva el foco."""
+        if not self:
+            return
+        if chat_id_objetivo is not None:
+            self._pendiente_chat_objetivo = chat_id_objetivo
+        if not self._puede_refrescar_ui_ahora():
+            if arbol:
+                self._pendiente_refresco_arbol = True
+            if lista:
+                self._pendiente_refresco_lista = True
+            return
+        obj = self._pendiente_chat_objetivo if chat_id_objetivo is None else chat_id_objetivo
+        self._pendiente_refresco_arbol = False
+        self._pendiente_refresco_lista = False
+        self._pendiente_chat_objetivo = None
+        if arbol:
+            self._construir_arbol(preservar_seleccion=True)
+        if lista:
+            self._cargar_listado_chats(preservar_foco=True, chat_id_objetivo=obj, silencioso=True)
+
+    def _aplicar_refresco_pendiente(self):
+        if not self or not self._puede_refrescar_ui_ahora():
+            return
+        arbol = getattr(self, "_pendiente_refresco_arbol", False)
+        lista = getattr(self, "_pendiente_refresco_lista", False)
+        obj = getattr(self, "_pendiente_chat_objetivo", None)
+        if not arbol and not lista:
+            return
+        self._pendiente_refresco_arbol = False
+        self._pendiente_refresco_lista = False
+        self._pendiente_chat_objetivo = None
+        if arbol:
+            self._construir_arbol(preservar_seleccion=True)
+        if lista:
+            self._cargar_listado_chats(preservar_foco=True, chat_id_objetivo=obj, silencioso=True)
+
+    def _on_activar_main(self, event):
+        event.Skip()
+        if event.GetActive():
+            wx.CallAfter(self._restaurar_foco_main)
+            wx.CallAfter(self._aplicar_refresco_pendiente)
+
+    def _restaurar_foco_main(self):
+        if not self or not self.IsEnabled() or not self.IsActive():
+            return
+        foco = wx.Window.FindFocus()
+        if foco is None or foco is self:
+            if getattr(self, "lista_items", None):
+                self.lista_items.SetFocus()
 
     def _on_main_char_hook(self, event):
         code = event.GetKeyCode()
@@ -110,6 +184,14 @@ class MainFrame(wx.Frame):
 
     def poner_foco_inicial(self):
         """Asigna el foco y pasa la aplicación al primer plano."""
+        if not self:
+            return
+        if (any(bool(c) for c in getattr(self, "_convs_abiertas", {}).values())
+                or any(bool(d) for d in getattr(self, "_drive_frames", {}).values())):
+            return
+        win_fg = wx.GetActiveWindow()
+        if win_fg is not None and win_fg is not self:
+            return
         try:
             from app.ui.wx_plataforma import forzar_primer_plano
             forzar_primer_plano(self)
@@ -412,6 +494,7 @@ class MainFrame(wx.Frame):
         event_bus.subscribe("telegram_chat_updated", self._on_tg_evt_chat_actualizado)
         event_bus.subscribe("telegram_typing", self._on_tg_evt_typing)
         event_bus.subscribe("telegram_user_status", self._on_tg_evt_user_status)
+        event_bus.subscribe("tgdrive_share_promoted", self._on_tg_evt_share_promoted)
 
     def _iniciar_servicios(self):
         # Cargar cuentas de Telegram desde la base de datos
@@ -421,6 +504,11 @@ class MainFrame(wx.Frame):
             wx.CallLater(600, lambda: notificar(_("No hay cuentas de Telegram conectadas. Vaya al menú Archivo para Iniciar sesión.")))
         else:
             self._sincronizar_en_segundo_plano(self.active_account_id, manual=False)
+            try:
+                from app.services.tgdrive.tgdrive_sync import tgdrive_sync
+                tgdrive_sync.iniciar_planificador()
+            except Exception:
+                pass
 
     def _sincronizar_en_segundo_plano(self, account_id: int, manual: bool = False):
         if not account_id:
@@ -433,17 +521,50 @@ class MainFrame(wx.Frame):
                 telegram_service.obtener_cliente(account_id)
                 n = telegram_service.cargar_chats(account_id, limit=0)
                 log.info(f"Sincronizados {n} chats para la cuenta {account_id}.")
+                try:
+                    if db.query_one("SELECT 1 FROM tgdrive_share_pending WHERE account_id = ? LIMIT 1", (account_id,)):
+                        from app.services.tgdrive.tgdrive_service import tgdrive_service
+                        promos = tgdrive_service.procesar_promociones_pendientes(account_id, tg_svc=telegram_service)
+                        if promos:
+                            noms = ", ".join(x.get("nombre") or str(x.get("user_id")) for x in promos)
+                            wx.CallAfter(
+                                notificar_inclusivo,
+                                _("Permisos de escritura en nube concedidos automáticamente a: {0}.").format(noms),
+                                titulo=_("Permisos de nube compartida"),
+                                sonido="tgdrive_share_promoted",
+                            )
+                except Exception:
+                    pass
+                try:
+                    if db.query_one("SELECT 1 FROM tgdrive_drives WHERE account_id = ? AND role_status = 'read' LIMIT 1", (account_id,)):
+                        from app.services.tgdrive.tgdrive_service import tgdrive_service
+                        concedidas = tgdrive_service.verificar_permisos_nubes_compartidas(account_id, tg_svc=telegram_service)
+                        if concedidas:
+                            noms_n = ", ".join(f"«{x.get('drive_name') or ''}»" for x in concedidas)
+                            wx.CallAfter(
+                                notificar_inclusivo,
+                                _("Ya tienes permisos de lectura y escritura (subir y eliminar archivos) en {0}.").format(noms_n),
+                                titulo=_("Permisos de nube compartida"),
+                                sonido="tgdrive_write_granted",
+                            )
+                except Exception:
+                    pass
 
                 def _ui():
-                    self._construir_arbol()
-                    self._cargar_listado_chats()
-                    self.status_bar.SetStatusText(_("Listo. {0} chats sincronizados.").format(n), 0)
+                    if not self:
+                        return
+                    self._solicitar_refresco_ui(arbol=True, lista=True)
+                    if self._puede_refrescar_ui_ahora():
+                        self.status_bar.SetStatusText(_("Listo. {0} chats sincronizados.").format(n), 0)
                     if manual:
                         speak(_("{0} chats actualizados.").format(n), interrupt=False)
                 wx.CallAfter(_ui)
             except Exception as e:
                 log.error(f"Error sincronizando chats: {e}")
-                wx.CallAfter(lambda: self.status_bar.SetStatusText(_("Error al sincronizar chats."), 0))
+                wx.CallAfter(
+                    lambda: self.status_bar.SetStatusText(_("Error al sincronizar chats."), 0)
+                    if self and self._puede_refrescar_ui_ahora() else None
+                )
 
         import threading
         threading.Thread(target=_worker, daemon=True, name=f"SyncChats-{account_id}").start()
@@ -457,13 +578,11 @@ class MainFrame(wx.Frame):
             speak(_("Sin cuentas conectadas."), interrupt=True)
 
     # --- NAVEGACIÓN Y ÁRBOL ---
-    def _construir_arbol(self):
-        self.tree_nav.Freeze()
-        self.tree_nav.DeleteAllItems()
-        root = self.tree_nav.AddRoot("Root")
+    def _construir_arbol(self, preservar_seleccion: bool = False):
+        acc_prev = self.active_account_id if preservar_seleccion else None
+        buf_prev = self.active_timeline_type if preservar_seleccion else None
 
         cuentas = db.query("SELECT id, name FROM accounts WHERE service_id = 'telegram' AND active = 1 ORDER BY position, id")
-        primer_item = None
 
         buffer_labels = [
             ("all", _("Todos los chats")),
@@ -477,6 +596,8 @@ class MainFrame(wx.Frame):
             ("contacts", _("Contactos")),
         ]
 
+        modelo_cuentas = []
+        estructura = []
         for acc_id, acc_name in cuentas:
             fila = db.query_one(
                 "SELECT COALESCE(SUM(unread_count), 0) FROM telegram_chats WHERE account_id = ? AND COALESCE(archived, 0) = 0",
@@ -484,10 +605,10 @@ class MainFrame(wx.Frame):
             )
             no_leidos = fila[0] if fila else 0
             badge = _(" ({0} sin leer)").format(no_leidos) if no_leidos > 0 else ""
-            acc_node = self.tree_nav.AppendItem(root, f"{acc_name}{badge}", data={"type": "account", "account_id": acc_id})
+            acc_txt = f"{acc_name}{badge}"
 
+            buffers_acc = []
             for b_id, b_label in buffer_labels:
-                # Contar no leídos por categoría
                 extra_cond = " AND COALESCE(archived, 0) = 0"
                 params = [acc_id]
                 if b_id == "unread":
@@ -526,46 +647,110 @@ class MainFrame(wx.Frame):
                         b_txt = f"{b_label} ({tot_chats})"
                     else:
                         b_txt = b_label
+                buffers_acc.append((b_id, b_txt))
 
+            carpetas = db.query("SELECT folder_id, title FROM telegram_folders WHERE account_id = ? ORDER BY folder_id", (acc_id,))
+            carpetas_acc = [(f"folder:{f_id}", _("Carpeta: {0}").format(f_title)) for f_id, f_title in carpetas]
+            estructura.append((acc_id, tuple(f_id for f_id, _ft in carpetas)))
+            modelo_cuentas.append((acc_id, acc_txt, buffers_acc, carpetas_acc))
+
+        estructura_actual = tuple(estructura)
+        # Si solo cambiaron contadores/etiquetas manteniendo cuentas y carpetas intactas,
+        # actualizar textos en el sitio evita DeleteAllItems() + SelectItem() y los saltos de foco.
+        if (preservar_seleccion
+                and estructura_actual == getattr(self, "_tree_estructura", None)
+                and getattr(self, "_tree_nodes", None)
+                and (not cuentas or ("buffer", acc_prev, buf_prev) in self._tree_nodes)):
+            nodos = self._tree_nodes
+            if all(it.IsOk() for it in nodos.values()):
+                for acc_id, acc_txt, buffers_acc, carpetas_acc in modelo_cuentas:
+                    it_acc = nodos.get(("account", acc_id))
+                    if it_acc and self.tree_nav.GetItemText(it_acc) != acc_txt:
+                        self.tree_nav.SetItemText(it_acc, acc_txt)
+                    for b_id, b_txt in buffers_acc + carpetas_acc:
+                        it_b = nodos.get(("buffer", acc_id, b_id))
+                        if it_b and self.tree_nav.GetItemText(it_b) != b_txt:
+                            self.tree_nav.SetItemText(it_b, b_txt)
+                return
+
+        self._construyendo_arbol = True
+        self.tree_nav.Freeze()
+        self.tree_nav.DeleteAllItems()
+        root = self.tree_nav.AddRoot("Root")
+
+        primer_item = None
+        item_objetivo = None
+        nuevos_nodos = {}
+
+        for acc_id, acc_txt, buffers_acc, carpetas_acc in modelo_cuentas:
+            acc_node = self.tree_nav.AppendItem(root, acc_txt, data={"type": "account", "account_id": acc_id})
+            nuevos_nodos[("account", acc_id)] = acc_node
+
+            for b_id, b_txt in buffers_acc:
                 item = self.tree_nav.AppendItem(acc_node, b_txt, data={"type": "buffer", "account_id": acc_id, "buffer": b_id})
+                nuevos_nodos[("buffer", acc_id, b_id)] = item
                 if primer_item is None:
                     primer_item = item
+                if preservar_seleccion and acc_id == acc_prev and b_id == buf_prev:
+                    item_objetivo = item
 
-            # Carpetas de Telegram de esta cuenta
-            carpetas = db.query("SELECT folder_id, title FROM telegram_folders WHERE account_id = ? ORDER BY folder_id", (acc_id,))
-            for f_id, f_title in carpetas:
-                self.tree_nav.AppendItem(acc_node, _("Carpeta: {0}").format(f_title), data={"type": "buffer", "account_id": acc_id, "buffer": f"folder:{f_id}"})
+            for buf_folder, f_label in carpetas_acc:
+                it_f = self.tree_nav.AppendItem(acc_node, f_label, data={"type": "buffer", "account_id": acc_id, "buffer": buf_folder})
+                nuevos_nodos[("buffer", acc_id, buf_folder)] = it_f
+                if preservar_seleccion and acc_id == acc_prev and buf_folder == buf_prev:
+                    item_objetivo = it_f
 
             self.tree_nav.Expand(acc_node)
 
+        self._tree_estructura = estructura_actual
+        self._tree_nodes = nuevos_nodos
         self.tree_nav.Thaw()
 
-        if primer_item:
-            self.tree_nav.SelectItem(primer_item)
-        elif not cuentas:
-            self.lista_items.DeleteAllItems()
-            self.status_bar.SetStatusText(_("Sin cuentas configuradas."), 0)
+        try:
+            elegido = item_objetivo or primer_item
+            if elegido:
+                self.tree_nav.SelectItem(elegido)
+            elif not cuentas:
+                self.active_account_id = None
+                self.lista_items.DeleteAllItems()
+                self.status_bar.SetStatusText(_("Sin cuentas configuradas."), 0)
+        finally:
+            self._construyendo_arbol = False
+
+        # En Windows wx.TreeCtrl.SelectItem dispara EVT_TREE_SEL_CHANGED de forma síncrona
+        # mientras _construyendo_arbol es True; sincronizamos el estado al terminar la carga.
+        if elegido:
+            self._aplicar_datos_nodo_arbol(
+                self.tree_nav.GetItemData(elegido),
+                cargar_si_sin_cambio=not preservar_seleccion,
+            )
+
+    def _aplicar_datos_nodo_arbol(self, data, cargar_si_sin_cambio: bool = True):
+        """Aplica los datos del nodo seleccionado en el árbol y recarga el listado si procede."""
+        if not data:
+            return
+        acc_id = data.get("account_id")
+        tipo = data.get("type")
+        if tipo == "buffer":
+            nuevo_buf = data.get("buffer", "all")
+        elif tipo == "account":
+            nuevo_buf = "all"
+        else:
+            return
+
+        cambio = (acc_id != self.active_account_id) or (nuevo_buf != self.active_timeline_type)
+        self.active_account_id = acc_id
+        self.active_timeline_type = nuevo_buf
+        if cambio or cargar_si_sin_cambio:
+            self._cargar_listado_chats(preservar_foco=not cambio)
 
     def _on_tree_selection(self, event):
+        if getattr(self, "_construyendo_arbol", False):
+            return
         item = event.GetItem()
         if not item.IsOk():
             return
-        data = self.tree_nav.GetItemData(item)
-        if not data:
-            return
-
-        acc_id = data.get("account_id")
-        if data.get("type") == "buffer":
-            nuevo_buf = data.get("buffer", "all")
-            cambio = (acc_id != self.active_account_id) or (nuevo_buf != self.active_timeline_type)
-            self.active_account_id = acc_id
-            self.active_timeline_type = nuevo_buf
-            self._cargar_listado_chats(preservar_foco=not cambio)
-        elif data.get("type") == "account":
-            cambio = (acc_id != self.active_account_id) or (self.active_timeline_type != "all")
-            self.active_account_id = acc_id
-            self.active_timeline_type = "all"
-            self._cargar_listado_chats(preservar_foco=not cambio)
+        self._aplicar_datos_nodo_arbol(self.tree_nav.GetItemData(item), cargar_si_sin_cambio=True)
 
     # --- LISTADO DE CHATS ---
     def _refrescar_carpetas_cache(self):
@@ -585,7 +770,22 @@ class MainFrame(wx.Frame):
                 c_ids = set()
             self._carpetas_cache.append((f_id, f_title, c_ids))
 
-    def _cargar_listado_chats(self, preservar_foco: bool = True, chat_id_objetivo=None):
+    def _enfocar_fila_lista_silencioso(self, idx: int):
+        """Enfoca y selecciona `idx` en `lista_items` silenciando el anuncio automático de NVDA."""
+        try:
+            self.lista_items._silencioso = True
+            self.lista_items._marcar_movimiento_silencioso(True)
+            self.lista_items.Select(idx)
+            self.lista_items.Focus(idx)
+            self.lista_items.EnsureVisible(idx)
+            wx.CallAfter(lambda: setattr(self.lista_items, "_silencioso", False) if getattr(self, "lista_items", None) else None)
+            wx.CallLater(150, lambda: self.lista_items._marcar_movimiento_silencioso(False) if getattr(self, "lista_items", None) else None)
+        except Exception:
+            self.lista_items.Select(idx)
+            self.lista_items.Focus(idx)
+            self.lista_items.EnsureVisible(idx)
+
+    def _cargar_listado_chats(self, preservar_foco: bool = True, chat_id_objetivo=None, silencioso: bool = False):
         idx_prev = self.lista_items.GetFocusedItem()
         if idx_prev == -1:
             idx_prev = self.lista_items.GetFirstSelected()
@@ -596,20 +796,29 @@ class MainFrame(wx.Frame):
             except Exception:
                 chat_prev = None
 
-        self.lista_items.Freeze()
-        try:
+        if not self.active_account_id:
             self.lista_items.DeleteAllItems()
             self.lista_items.ClearAll()
             self.lista_items_db_ids.clear()
             self._chats_cache.clear()
+            self._chats_cols_firma = None
+            self._chats_plantilla_firma = None
+            self._chats_render_cache = []
+            return
 
-            if not self.active_account_id:
-                return
+        self._refrescar_carpetas_cache()
 
-            self._refrescar_carpetas_cache()
-
-            # Si el buffer es contactos
-            if self.active_timeline_type == "contacts":
+        # Si el buffer es contactos
+        if self.active_timeline_type == "contacts":
+            self.lista_items.Freeze()
+            try:
+                self.lista_items.DeleteAllItems()
+                self.lista_items.ClearAll()
+                self.lista_items_db_ids.clear()
+                self._chats_cache.clear()
+                self._chats_cols_firma = None
+                self._chats_plantilla_firma = None
+                self._chats_render_cache = []
                 while self.lista_items.GetColumnCount() > 0:
                     self.lista_items.DeleteColumn(0)
                 self.lista_items.InsertColumn(0, _("Contacto"), width=220)
@@ -619,110 +828,166 @@ class MainFrame(wx.Frame):
                 self.lista_items.InsertColumn(4, _("Teléfono"), width=150)
                 self.lista_items.InsertColumn(5, "", width=50)
                 self._cargar_contactos()
-                return
+            finally:
+                self.lista_items.Thaw()
+            return
 
-            # Columnas según la plantilla configurada para telegram_chat
-            from app.core.plantillas import columnas_de_plantilla, definicion, pulir_lectura
-            from collections import defaultdict
+        # Columnas según la plantilla configurada para telegram_chat
+        from app.core.plantillas import columnas_de_plantilla, definicion, pulir_lectura
+        from collections import defaultdict
 
-            _ANCHOS_CHAT = {
-                "chat": 220, "type": 100, "unread": 90, "content": 300,
-                "date": 120, "silenciado": 90, "fijado": 80, "verificado": 90, "protegido": 90
+        _ANCHOS_CHAT = {
+            "chat": 220, "type": 100, "unread": 90, "content": 300,
+            "date": 120, "silenciado": 90, "fijado": 80, "verificado": 90, "protegido": 90
+        }
+
+        plantilla_chat = config.get("accessibility", "telegram_chat", "") or definicion("telegram_chat")["default"]
+        cols_chat = columnas_de_plantilla(plantilla_chat)
+        if not cols_chat:
+            cols_chat = columnas_de_plantilla(definicion("telegram_chat")["default"])
+
+        sql = """
+        SELECT id, chat_id, title, chat_type, unread_count, last_message, last_message_date,
+               COALESCE(muted,0), COALESCE(pinned,0), COALESCE(verified,0), COALESCE(protected,0), COALESCE(blocked,0), COALESCE(archived,0)
+        FROM telegram_chats WHERE account_id = ?
+        """
+        params = [self.active_account_id]
+
+        if self.active_timeline_type == "archived":
+            sql += " AND COALESCE(archived, 0) = 1"
+        elif self.active_timeline_type == "unread":
+            sql += " AND COALESCE(archived, 0) = 0 AND unread_count > 0"
+        elif self.active_timeline_type in ("private", "bot", "group", "supergroup", "channel"):
+            sql += " AND COALESCE(archived, 0) = 0 AND chat_type = ?"
+            params.append(self.active_timeline_type)
+        elif str(self.active_timeline_type).startswith("folder:"):
+            folder_id = self.active_timeline_type.split(":", 1)[1]
+            ids = []
+            for f_id, _f_title, c_ids in self._carpetas_cache:
+                if str(f_id) == str(folder_id):
+                    ids = list(c_ids)
+                    break
+            if ids:
+                placeholders = ",".join("?" for _ in ids)
+                sql += f" AND chat_id IN ({placeholders})"
+                params.extend(ids)
+            else:
+                sql += " AND 0"
+        else:
+            sql += " AND COALESCE(archived, 0) = 0"
+
+        sql += " ORDER BY pinned DESC, last_message_date DESC LIMIT 500"
+        rows = db.query(sql, tuple(params))
+
+        tipo_labels = {
+            "private": _("Privado"), "bot": _("Bot"), "group": _("Grupo"),
+            "supergroup": _("Supergrupo"), "channel": _("Canal")
+        }
+
+        filas_preparadas = []
+        nuevos_db_ids = []
+        nuevo_cache = {}
+        nuevos_render = []
+        for r in rows:
+            db_id, chat_id, title, chat_type, unread, last_msg, last_date, muted, pinned, verified, protected, blocked, archived = r
+            tipo_txt = tipo_labels.get(chat_type, chat_type or _("Chat"))
+            fecha_rel = formatear_tiempo_relativo(str(last_date)) if last_date else ""
+
+            valores = {
+                "chat": title or _("Sin título"),
+                "type": tipo_txt,
+                "unread": _("{0} sin leer").format(unread) if unread > 0 else "",
+                "content": (last_msg or "").replace("\n", " "),
+                "date": fecha_rel,
+                "silenciado": _("Silenciado") if muted else "",
+                "fijado": _("Fijado") if pinned else "",
+                "verificado": _("Verificado") if verified else "",
+                "protegido": _("Protegido") if protected else "",
+            }
+            col_vals = tuple(valores.get(campo, "") for campo, _enc in cols_chat)
+            try:
+                lectura = pulir_lectura(plantilla_chat.format_map(defaultdict(str, valores)))
+            except Exception:
+                lectura = f"{title}. {tipo_txt}."
+
+            filas_preparadas.append((chat_id, col_vals, lectura))
+            nuevos_db_ids.append(f"{self.active_account_id}|{chat_id}|{title or ''}")
+            nuevos_render.append((col_vals, lectura))
+            nuevo_cache[chat_id] = {
+                "unread": unread or 0,
+                "muted": bool(muted),
+                "pinned": bool(pinned),
+                "tipo": chat_type or "private",
+                "blocked": bool(blocked),
+                "title": title or "",
+                "verified": bool(verified),
+                "protected": bool(protected),
+                "archived": bool(archived),
             }
 
-            plantilla_chat = config.get("accessibility", "telegram_chat", "") or definicion("telegram_chat")["default"]
-            cols_chat = columnas_de_plantilla(plantilla_chat)
-            if not cols_chat:
-                cols_chat = columnas_de_plantilla(definicion("telegram_chat")["default"])
+        cols_firma = [(c, str(enc)) for c, enc in cols_chat]
+        prev_ids = []
+        for entry in self.lista_items_db_ids:
+            partes_id = entry.split("|", 2)
+            prev_ids.append((partes_id[0], partes_id[1]) if len(partes_id) >= 2 else ("", ""))
+        nuevos_ids = [(str(self.active_account_id), str(r[1])) for r in rows]
+
+        misma_estructura = (
+            getattr(self, "_chats_cols_firma", None) == cols_firma
+            and getattr(self, "_chats_plantilla_firma", None) == plantilla_chat
+            and prev_ids == nuevos_ids
+            and self.lista_items.GetItemCount() == len(rows)
+        )
+
+        if misma_estructura:
+            prev_render = getattr(self, "_chats_render_cache", [])
+            for idx, (_cid, col_vals, lectura) in enumerate(filas_preparadas):
+                prev_row = prev_render[idx] if idx < len(prev_render) else None
+                if prev_row != (col_vals, lectura):
+                    prev_cols = prev_row[0] if prev_row else None
+                    for col_idx, val in enumerate(col_vals):
+                        if prev_cols is None or col_idx >= len(prev_cols) or prev_cols[col_idx] != val:
+                            self.lista_items.SetItem(idx, col_idx, val)
+                    self.lista_items.establecer_lectura(idx, lectura)
+            self.lista_items_db_ids = nuevos_db_ids
+            self._chats_cache = nuevo_cache
+            self._chats_render_cache = nuevos_render
+            if not silencioso:
+                self.status_bar.SetStatusText(_("Mostrando {0} chats.").format(len(rows)), 0)
+                self.status_bar.SetStatusText(_("Cuenta ID: {0}").format(self.active_account_id), 1)
+            if rows and chat_id_objetivo is not None:
+                for i, (cid, _cv, _lec) in enumerate(filas_preparadas):
+                    if str(cid) == str(chat_id_objetivo):
+                        if i != idx_prev:
+                            self._enfocar_fila_lista_silencioso(i) if silencioso else (
+                                self.lista_items.Select(i), self.lista_items.Focus(i), self.lista_items.EnsureVisible(i)
+                            )
+                        break
+            return
+
+        self.lista_items.Freeze()
+        try:
+            self.lista_items.DeleteAllItems()
+            self.lista_items.ClearAll()
+            self.lista_items_db_ids = nuevos_db_ids
+            self._chats_cache = nuevo_cache
 
             while self.lista_items.GetColumnCount() > 0:
                 self.lista_items.DeleteColumn(0)
             for i, (campo, enc) in enumerate(cols_chat):
                 self.lista_items.InsertColumn(i, enc, width=_ANCHOS_CHAT.get(campo, 120))
 
-            sql = """
-            SELECT id, chat_id, title, chat_type, unread_count, last_message, last_message_date,
-                   COALESCE(muted,0), COALESCE(pinned,0), COALESCE(verified,0), COALESCE(protected,0), COALESCE(blocked,0), COALESCE(archived,0)
-            FROM telegram_chats WHERE account_id = ?
-            """
-            params = [self.active_account_id]
-
-            if self.active_timeline_type == "archived":
-                sql += " AND COALESCE(archived, 0) = 1"
-            elif self.active_timeline_type == "unread":
-                sql += " AND COALESCE(archived, 0) = 0 AND unread_count > 0"
-            elif self.active_timeline_type in ("private", "bot", "group", "supergroup", "channel"):
-                sql += " AND COALESCE(archived, 0) = 0 AND chat_type = ?"
-                params.append(self.active_timeline_type)
-            elif str(self.active_timeline_type).startswith("folder:"):
-                folder_id = self.active_timeline_type.split(":", 1)[1]
-                ids = []
-                for f_id, _f_title, c_ids in self._carpetas_cache:
-                    if str(f_id) == str(folder_id):
-                        ids = list(c_ids)
-                        break
-                if ids:
-                    placeholders = ",".join("?" for _ in ids)
-                    sql += f" AND chat_id IN ({placeholders})"
-                    params.extend(ids)
-                else:
-                    sql += " AND 0"
-            else:
-                sql += " AND COALESCE(archived, 0) = 0"
-
-            sql += " ORDER BY pinned DESC, last_message_date DESC LIMIT 500"
-            rows = db.query(sql, tuple(params))
-
-            tipo_labels = {
-                "private": _("Privado"), "bot": _("Bot"), "group": _("Grupo"),
-                "supergroup": _("Supergrupo"), "channel": _("Canal")
-            }
-
-            for idx, r in enumerate(rows):
-                db_id, chat_id, title, chat_type, unread, last_msg, last_date, muted, pinned, verified, protected, blocked, archived = r
-                tipo_txt = tipo_labels.get(chat_type, chat_type or _("Chat"))
-                fecha_rel = formatear_tiempo_relativo(str(last_date)) if last_date else ""
-
-                valores = {
-                    "chat": title or _("Sin título"),
-                    "type": tipo_txt,
-                    "unread": _("{0} sin leer").format(unread) if unread > 0 else "",
-                    "content": (last_msg or "").replace("\n", " "),
-                    "date": fecha_rel,
-                    "silenciado": _("Silenciado") if muted else "",
-                    "fijado": _("Fijado") if pinned else "",
-                    "verificado": _("Verificado") if verified else "",
-                    "protegido": _("Protegido") if protected else "",
-                }
-
-                for col_idx, (campo, _enc) in enumerate(cols_chat):
-                    val = valores.get(campo, "")
+            for idx, (_cid, col_vals, lectura) in enumerate(filas_preparadas):
+                for col_idx, val in enumerate(col_vals):
                     if col_idx == 0:
                         self.lista_items.InsertItem(idx, val)
                     else:
                         self.lista_items.SetItem(idx, col_idx, val)
-
-                # Lectura accesible completa para el lector de pantalla según la plantilla
-                try:
-                    lectura = pulir_lectura(plantilla_chat.format_map(defaultdict(str, valores)))
-                except Exception:
-                    lectura = f"{title}. {tipo_txt}."
                 self.lista_items.establecer_lectura(idx, lectura)
 
-                self.lista_items_db_ids.append(f"{self.active_account_id}|{chat_id}|{title or ''}")
-
-                # Guardar en caché de memoria para que el menú contextual sea instantáneo
-                self._chats_cache[chat_id] = {
-                    "unread": unread or 0,
-                    "muted": bool(muted),
-                    "pinned": bool(pinned),
-                    "tipo": chat_type or "private",
-                    "blocked": bool(blocked),
-                    "title": title or "",
-                    "verified": bool(verified),
-                    "protected": bool(protected),
-                    "archived": bool(archived),
-                }
+            self._chats_cols_firma = cols_firma
+            self._chats_plantilla_firma = plantilla_chat
+            self._chats_render_cache = nuevos_render
 
             total_chats = len(rows)
             self.status_bar.SetStatusText(_("Mostrando {0} chats.").format(total_chats), 0)
@@ -744,9 +1009,12 @@ class MainFrame(wx.Frame):
                         nuevo_idx = encontrado
                     elif idx_prev >= 0:
                         nuevo_idx = min(idx_prev, total_chats - 1)
-                self.lista_items.Select(nuevo_idx)
-                self.lista_items.Focus(nuevo_idx)
-                self.lista_items.EnsureVisible(nuevo_idx)
+                if silencioso and chat_id_objetivo is None:
+                    self._enfocar_fila_lista_silencioso(nuevo_idx)
+                else:
+                    self.lista_items.Select(nuevo_idx)
+                    self.lista_items.Focus(nuevo_idx)
+                    self.lista_items.EnsureVisible(nuevo_idx)
         finally:
             self.lista_items.Thaw()
 
@@ -808,18 +1076,111 @@ class MainFrame(wx.Frame):
             if not ok:
                 return
 
-        dlg = TelegramConversationDialog(
-            self, acc_id, chat_id_str, title, chat_type=chat_type,
-            tema_inicial=tema_inicial, tema_titulo_inicial=tema_titulo, temas_iniciales=temas_lista,
+        self._abrir_conversacion_ventana(
+            acc_id,
+            chat_id_str,
+            title,
+            chat_type=chat_type,
+            tema_inicial=tema_inicial,
+            tema_titulo=tema_titulo,
+            temas_lista=temas_lista,
         )
-        dlg.ShowModal()
-        dlg.Destroy()
 
-        # Refrescar listado manteniendo el foco sobre el chat que acabamos de cerrar
-        wx.CallLater(
-            300,
-            lambda cid=chat_id_str: self._cargar_listado_chats(preservar_foco=True, chat_id_objetivo=cid) if self else None,
+    def _clave_conv_abierta(self, acc_id, chat_id):
+        try:
+            return (int(acc_id), int(chat_id))
+        except Exception:
+            return (acc_id, str(chat_id))
+
+    def _abrir_conversacion_ventana(self, acc_id, chat_id, title, chat_type="private",
+                                    tema_inicial=None, tema_titulo="", temas_lista=None):
+        """Abre la conversación de forma independiente (no modal) para no bloquear Telegram Drive."""
+        clave = self._clave_conv_abierta(acc_id, chat_id)
+        existente = self._convs_abiertas.get(clave)
+        if existente is not None:
+            try:
+                if bool(existente):
+                    if tema_inicial is not None and getattr(existente, "_tema_filtro", None) != tema_inicial:
+                        if hasattr(existente, "_guardar_borrador"):
+                            existente._guardar_borrador(sincronizar_servidor=False)
+                        existente._tema_filtro = tema_inicial
+                        existente._tema_titulo = tema_titulo or ""
+                        if getattr(existente, "txt_mensaje", None):
+                            existente.txt_mensaje.ChangeValue("")
+                        if hasattr(existente, "_restaurar_borrador"):
+                            existente._restaurar_borrador(anunciar=False)
+                        existente._lectura_inicializada = False
+                        existente._refrescar_titulo()
+                        existente._cargar_mensajes_cache()
+                        existente._descargar_historial()
+                    existente.Raise()
+                    if existente.IsEnabled():
+                        txt_ex = getattr(existente, "txt_mensaje", None)
+                        if (getattr(existente, "_foco_inicial_borrador", False)
+                                and txt_ex and txt_ex.IsShown() and txt_ex.IsEnabled()):
+                            txt_ex.SetFocus()
+                            txt_ex.SetInsertionPointEnd()
+                        elif getattr(existente, "lista_msgs", None):
+                            existente.lista_msgs.SetFocus()
+                    return
+            except Exception:
+                pass
+            self._convs_abiertas.pop(clave, None)
+
+        dlg = None
+
+        def _refrescar_tras_cerrar(cid=None):
+            if not self:
+                return
+            self._solicitar_refresco_ui(arbol=True, lista=True, chat_id_objetivo=cid)
+
+        def _sinc_silenciosa_tras_cerrar(acc=acc_id, cid=str(chat_id)):
+            def _worker():
+                try:
+                    telegram_service.cargar_chats(acc, limit=40)
+                except Exception:
+                    return
+                if self:
+                    wx.CallAfter(
+                        lambda: (_construir_y_cargar() if self else None)
+                    )
+            def _construir_y_cargar():
+                if not self or self.active_account_id != acc:
+                    return
+                self._solicitar_refresco_ui(arbol=True, lista=True, chat_id_objetivo=cid)
+            import threading
+            threading.Thread(target=_worker, daemon=True, name=f"SyncExit-{acc}-{cid}").start()
+
+        def _al_cerrar(estaba_activa=False):
+            if self._convs_abiertas.get(clave) is dlg:
+                self._convs_abiertas.pop(clave, None)
+            if not self:
+                return
+            cid_obj = str(chat_id)
+            wx.CallLater(150, lambda cid=cid_obj: _refrescar_tras_cerrar(cid))
+            wx.CallLater(450, lambda acc=acc_id, cid=cid_obj: _sinc_silenciosa_tras_cerrar(acc, cid) if self else None)
+            if estaba_activa and self.IsEnabled():
+                try:
+                    self.Raise()
+                    if getattr(self, "lista_items", None):
+                        self.lista_items.SetFocus()
+                except Exception:
+                    pass
+
+        dlg = TelegramConversationDialog(
+            None,
+            acc_id,
+            chat_id,
+            title,
+            chat_type=chat_type,
+            tema_inicial=tema_inicial,
+            tema_titulo_inicial=tema_titulo,
+            temas_iniciales=temas_lista,
+            on_cerrar_cb=_al_cerrar,
         )
+        self._convs_abiertas[clave] = dlg
+        dlg.Show()
+        dlg.Raise()
 
     def _on_context_menu(self, event):
         idx = self.lista_items.GetFirstSelected()
@@ -1038,98 +1399,30 @@ class MainFrame(wx.Frame):
 
     @staticmethod
     def _normalizar_para_letra(texto: str) -> str:
-        """Normaliza un título para navegación por inicial: quita tildes, emojis/símbolos
-        iniciales y pasa a minúsculas."""
-        import unicodedata
-        if not texto:
-            return ""
-        sin_tildes = "".join(
-            c for c in unicodedata.normalize("NFD", str(texto))
-            if unicodedata.category(c) != "Mn"
-        ).lower().strip()
-        # Saltar emojis o signos iniciales (p. ej. '🟢 José' o '@jose') para que la 'j' encuentre a José.
-        for i, ch in enumerate(sin_tildes):
-            if ch.isalnum():
-                return sin_tildes[i:]
-        return sin_tildes
+        """Normaliza un título para navegación por inicial."""
+        return normalizar_para_letra(texto)
 
     def _on_list_char(self, event):
         """Navegación rápida por letra inicial o prefijo (p. ej. pulsar J para José o L para Luis)."""
-        import time
-        mods = event.GetModifiers()
-        if mods & (wx.MOD_CONTROL | wx.MOD_ALT):
-            event.Skip()
-            return
-        uc = event.GetUnicodeKey()
-        if not uc or uc == wx.WXK_NONE:
-            kc = event.GetKeyCode()
-            uc = kc if 32 < kc < 127 else 0
-        if uc <= 32 or not chr(uc).isprintable():
-            event.Skip()
-            return
-        ch_raw = chr(uc)
-        ch = self._normalizar_para_letra(ch_raw)
-        if not ch:
-            event.Skip()
-            return
-        ch = ch[0]
         total = min(self.lista_items.GetItemCount(), len(self.lista_items_db_ids))
-        if total <= 0:
-            return
-
-        ahora = time.monotonic()
-        if ahora - getattr(self, "_busqueda_ts", 0.0) > 0.85:
-            self._busqueda_letras = ""
-        prefijo = getattr(self, "_busqueda_letras", "") + ch
-        self._busqueda_letras = prefijo
-        self._busqueda_ts = ahora
-
-        actual = self.lista_items.GetFocusedItem()
-        if actual == wx.NOT_FOUND or actual < 0:
-            actual = self.lista_items.GetFirstSelected()
+        if not hasattr(self, "_busqueda_estado"):
+            self._busqueda_estado = {"prefijo": "", "ts": 0.0}
 
         def _nombre_fila(idx: int) -> str:
             parts = self.lista_items_db_ids[idx].split("|", 2)
             titulo = parts[2] if len(parts) >= 3 else ""
             if not titulo:
                 titulo = self.lista_items.GetItemText(idx)
-            return self._normalizar_para_letra(titulo)
+            return titulo
 
-        def _buscar_desde(inicio: int, pref: str):
-            for offset in range(total):
-                i = (inicio + offset) % total
-                if _nombre_fila(i).startswith(pref):
-                    return i
-            return None
-
-        destino = None
-        if len(prefijo) == 1:
-            inicio = (actual + 1) % total if actual >= 0 else 0
-            destino = _buscar_desde(inicio, prefijo)
-        else:
-            inicio_actual = actual if actual >= 0 else 0
-            destino = _buscar_desde(inicio_actual, prefijo)
-            if destino is None and all(c == prefijo[0] for c in prefijo):
-                inicio = (actual + 1) % total if actual >= 0 else 0
-                destino = _buscar_desde(inicio, prefijo[0])
-            elif destino is None:
-                # Si la segunda letra no formó prefijo válido, probar solo la nueva letra
-                self._busqueda_letras = ch
-                inicio = (actual + 1) % total if actual >= 0 else 0
-                destino = _buscar_desde(inicio, ch)
-                prefijo = ch
-
-        if destino is not None:
-            self.lista_items.Focus(destino)
-            self.lista_items.Select(destino)
-            self.lista_items.EnsureVisible(destino)
-            if destino == actual:
-                lectura = self.lista_items.obtener_lectura(destino)
-                if lectura:
-                    speak(lectura, interrupt=True)
-        else:
-            self._busqueda_letras = ""
-            speak(_("No hay ningún chat que empiece por «{0}».").format(ch_raw), interrupt=True)
+        navegar_por_letra_lista(
+            self.lista_items,
+            event,
+            total,
+            _nombre_fila,
+            self._busqueda_estado,
+            msg_no_encontrado=_("No hay ningún chat que empiece por «{0}»."),
+        )
 
     def _on_toggle_leido(self, event):
         idx = self.lista_items.GetFirstSelected()
@@ -1157,7 +1450,7 @@ class MainFrame(wx.Frame):
         except Exception:
             sig = ids[0]
         self.active_account_id = sig
-        self._construir_arbol()
+        self._construir_arbol(preservar_seleccion=True)
 
     def _on_cuenta_anterior(self, event):
         cuentas = db.query("SELECT id FROM accounts WHERE service_id = 'telegram' AND active = 1 ORDER BY position, id")
@@ -1170,7 +1463,7 @@ class MainFrame(wx.Frame):
         except Exception:
             ant = ids[0]
         self.active_account_id = ant
-        self._construir_arbol()
+        self._construir_arbol(preservar_seleccion=True)
 
     # --- DIÁLOGOS Y GESTIÓN DE TELEGRAM ---
     def _on_login(self, event):
@@ -1208,8 +1501,36 @@ class MainFrame(wx.Frame):
         if not self.active_account_id:
             mostrar_error(self, _("Inicie sesión en Telegram para usar Telegram Drive."))
             return
-        frame = TelegramDriveFrame(self, self.active_account_id)
+        acc_id = self.active_account_id
+        existente = self._drive_frames.get(acc_id)
+        if existente is not None:
+            try:
+                if bool(existente):
+                    existente.Raise()
+                    if existente.IsEnabled() and getattr(existente, "lista", None):
+                        existente.lista.SetFocus()
+                    return
+            except Exception:
+                pass
+            self._drive_frames.pop(acc_id, None)
+
+        frame = None
+
+        def _al_cerrar_drive(estaba_activa=False):
+            if self._drive_frames.get(acc_id) is frame:
+                self._drive_frames.pop(acc_id, None)
+            if estaba_activa and self and self.IsEnabled():
+                try:
+                    self.Raise()
+                    if getattr(self, "lista_items", None):
+                        self.lista_items.SetFocus()
+                except Exception:
+                    pass
+
+        frame = TelegramDriveFrame(None, acc_id, on_cerrar_cb=_al_cerrar_drive)
+        self._drive_frames[acc_id] = frame
         frame.Show()
+        frame.Raise()
 
     def _on_marcar_todos_leidos(self, event):
         if not self.active_account_id:
@@ -1275,10 +1596,10 @@ class MainFrame(wx.Frame):
                     sel = wx.SingleChoiceDialog(self, _("Resultados (Aceptar abre la conversación):"), _("Buscar en Telegram"), opciones)
                     if sel.ShowModal() == wx.ID_OK:
                         r = res[sel.GetSelection()]
-                        d = TelegramConversationDialog(self, self.active_account_id, r["id"], r["nombre"], chat_type=r.get("tipo", "private"))
-                        d.ShowModal()
-                        d.Destroy()
-                    sel.Destroy()
+                        sel.Destroy()
+                        self._abrir_conversacion_ventana(self.active_account_id, r["id"], r["nombre"], chat_type=r.get("tipo", "private"))
+                    else:
+                        sel.Destroy()
                 wx.CallAfter(_mostrar_res)
             except Exception as e:
                 wx.CallAfter(lambda: mostrar_error(self, str(e), _("Error")))
@@ -1312,10 +1633,10 @@ class MainFrame(wx.Frame):
                     sel = wx.SingleChoiceDialog(self, _("Resultados (Aceptar abre la conversación):"), _("Resultados"), opciones)
                     if sel.ShowModal() == wx.ID_OK:
                         r = res[sel.GetSelection()]
-                        d = TelegramConversationDialog(self, self.active_account_id, r["chat_id"], r["chat_title"])
-                        d.ShowModal()
-                        d.Destroy()
-                    sel.Destroy()
+                        sel.Destroy()
+                        self._abrir_conversacion_ventana(self.active_account_id, r["chat_id"], r["chat_title"])
+                    else:
+                        sel.Destroy()
                 wx.CallAfter(_mostrar_res)
             except Exception as e:
                 wx.CallAfter(lambda: mostrar_error(self, str(e), _("Error")))
@@ -1349,10 +1670,10 @@ class MainFrame(wx.Frame):
                     sel = wx.SingleChoiceDialog(self, _("Publicaciones de canales (Aceptar abre el canal):"), _("Resultados"), opciones)
                     if sel.ShowModal() == wx.ID_OK:
                         r = res[sel.GetSelection()]
-                        d = TelegramConversationDialog(self, self.active_account_id, r["chat_id"], r.get("chat_title", ""))
-                        d.ShowModal()
-                        d.Destroy()
-                    sel.Destroy()
+                        sel.Destroy()
+                        self._abrir_conversacion_ventana(self.active_account_id, r["chat_id"], r.get("chat_title", ""))
+                    else:
+                        sel.Destroy()
                 wx.CallAfter(_mostrar_res)
             except Exception as e:
                 wx.CallAfter(lambda: mostrar_error(self, str(e), _("Error")))
@@ -1375,10 +1696,7 @@ class MainFrame(wx.Frame):
             if err or not res:
                 notificar(_("No se pudo abrir Mensajes guardados: {0}").format(err or ""))
                 return
-            dlg = TelegramConversationDialog(self, cuenta, res, _("Mensajes guardados"), chat_type="private")
-            dlg.ShowModal()
-            dlg.Destroy()
-            self._cargar_listado_chats()
+            self._abrir_conversacion_ventana(cuenta, res, _("Mensajes guardados"), chat_type="private")
 
         speak(_("Abriendo Mensajes guardados..."), interrupt=True)
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
@@ -1589,24 +1907,59 @@ class MainFrame(wx.Frame):
     # --- EVENTOS EN TIEMPO REAL ---
     def _on_tg_evt_nuevo_mensaje(self, *args, **kwargs):
         acc_id = args[0] if len(args) > 0 and isinstance(args[0], int) else kwargs.get("account_id")
+        chat_id = args[1] if len(args) > 1 and isinstance(args[1], int) else kwargs.get("chat_id")
         if not acc_id and args and isinstance(args[0], dict):
             acc_id = args[0].get("account_id")
+            chat_id = args[0].get("chat_id", chat_id)
         if acc_id is None or acc_id == self.active_account_id:
-            def _refresh():
-                self._construir_arbol()
-                self._cargar_listado_chats()
-            wx.CallAfter(_refresh)
+            wx.CallAfter(lambda: self._solicitar_refresco_ui(arbol=True, lista=True) if self else None)
+        if acc_id and chat_id and config.get("telegram", "announce_new", True):
+            wx.CallAfter(self._anunciar_mensaje_privado_si_procede, acc_id, chat_id)
+
+    def _anunciar_mensaje_privado_si_procede(self, account_id: int, chat_id: int):
+        """Anuncia por voz mensajes nuevos de chats privados cuando no se anuncian ya dentro de esa conversación."""
+        try:
+            conv = getattr(self, "_convs_abiertas", {}).get(self._clave_conv_abierta(account_id, chat_id))
+            if conv and bool(conv) and conv.IsShown() and config.get("telegram", "announce_new_in_chat", True):
+                return
+            fila_c = db.query_one(
+                "SELECT chat_type, COALESCE(muted, 0), title FROM telegram_chats WHERE id = ?",
+                (f"{account_id}:{chat_id}",),
+            )
+            if not fila_c:
+                return
+            chat_type, muted, title = fila_c
+            if chat_type != "private" or muted:
+                return
+            fila_m = db.query_one(
+                "SELECT message_id, text, media_type, COALESCE(outgoing, 0) FROM telegram_messages "
+                "WHERE account_id = ? AND chat_id = ? ORDER BY message_id DESC LIMIT 1",
+                (account_id, chat_id),
+            )
+            if not fila_m or fila_m[3]:
+                return
+            mid, txt, mtype, _out = fila_m
+            clave_an = (account_id, chat_id, mid)
+            if getattr(self, "_ultimo_msg_anunciado", None) == clave_an:
+                return
+            self._ultimo_msg_anunciado = clave_an
+            cuerpo = (txt or "").replace("\n", " ").strip() or (f"[{mtype}]" if mtype else "")
+            if cuerpo:
+                nom = (title or str(chat_id)).strip()
+                speak(f"{nom}: {cuerpo}", interrupt=False)
+        except Exception:
+            pass
 
     def _on_tg_evt_mensaje_editado(self, *args, **kwargs):
-        wx.CallAfter(self._cargar_listado_chats)
+        wx.CallAfter(lambda: self._solicitar_refresco_ui(arbol=False, lista=True) if self else None)
 
     def _on_tg_evt_mensajes_borrados(self, *args, **kwargs):
-        wx.CallAfter(self._cargar_listado_chats)
+        wx.CallAfter(lambda: self._solicitar_refresco_ui(arbol=False, lista=True) if self else None)
 
     def _on_tg_evt_chat_actualizado(self, *args, **kwargs):
         acc_id = args[0] if len(args) > 0 and isinstance(args[0], int) else kwargs.get("account_id")
         if acc_id is None or acc_id == self.active_account_id:
-            wx.CallAfter(self._cargar_listado_chats)
+            wx.CallAfter(lambda: self._solicitar_refresco_ui(arbol=True, lista=True) if self else None)
 
     def _on_tg_evt_typing(self, *args, **kwargs):
         desc = ""
@@ -1617,11 +1970,49 @@ class MainFrame(wx.Frame):
         elif "descripcion" in kwargs:
             desc = kwargs["descripcion"]
         if desc:
-            self.status_bar.SetStatusText(desc, 0)
-            wx.CallLater(3000, lambda: self.status_bar.SetStatusText(_("Listo."), 0))
+            def _aplicar():
+                if not self or not getattr(self, "status_bar", None) or not self._puede_refrescar_ui_ahora():
+                    return
+                self.status_bar.SetStatusText(desc, 0)
+                t_prev = getattr(self, "_typing_status_timer", None)
+                if t_prev:
+                    try:
+                        t_prev.Stop()
+                    except Exception:
+                        pass
+                self._typing_status_timer = wx.CallLater(
+                    3000,
+                    lambda: self.status_bar.SetStatusText(_("Listo."), 0)
+                    if self and self._puede_refrescar_ui_ahora() else None,
+                )
+            wx.CallAfter(_aplicar)
 
     def _on_tg_evt_user_status(self, *args, **kwargs):
         pass
+
+    def _on_tg_evt_share_promoted(self, *args, **kwargs):
+        acc = args[0] if len(args) > 0 else kwargs.get("account_id")
+        did = args[1] if len(args) > 1 else kwargs.get("drive_id")
+        nombre = args[2] if len(args) > 2 else kwargs.get("nombre", "")
+        if self.active_account_id and acc != self.active_account_id:
+            return
+        nube_nom = _("Telegram Drive")
+        if did:
+            try:
+                from app.services.tgdrive.tgdrive_service import tgdrive_service
+                nube = tgdrive_service.repo.obtener_nube(did)
+                if nube and getattr(nube, "name", None):
+                    nube_nom = nube.name
+            except Exception:
+                pass
+        wx.CallAfter(
+            notificar_inclusivo,
+            _("{0} se unió a «{1}» y recibió permisos de lectura y escritura automáticamente.").format(
+                nombre or _("El invitado"), nube_nom
+            ),
+            titulo=_("Permisos de nube compartida"),
+            sonido="tgdrive_share_promoted",
+        )
 
     def _on_timer_sync(self, event):
         # Sincronización en segundo plano periódica
@@ -1931,7 +2322,7 @@ class MainFrame(wx.Frame):
         importado = dlg.importado
         dlg.Destroy()
         if importado:
-            self._cargar_cuentas_nav()
+            self._construir_arbol()
             self._cargar_listado_chats()
             if confirmar(self, _("¿Cerrar TelegramAccess ahora para reiniciarlo con la copia recién importada?"),
                          _("Reinicio recomendado")):
@@ -1949,10 +2340,57 @@ class MainFrame(wx.Frame):
         if self.timer_sync.IsRunning():
             self.timer_sync.Stop()
 
-        # Detener clientes y audio
+        # Cerrar limpiamente conversaciones abiertas y ventanas de Telegram Drive (guardando borradores/lectura).
+        for conv in list(getattr(self, "_convs_abiertas", {}).values()):
+            try:
+                if bool(conv):
+                    if hasattr(conv, "_finalizar_cierre"):
+                        conv._finalizar_cierre()
+                    conv.Destroy()
+            except Exception:
+                pass
+        self._convs_abiertas.clear()
+
+        for drv in list(getattr(self, "_drive_frames", {}).values()):
+            try:
+                if bool(drv):
+                    drv.Destroy()
+            except Exception:
+                pass
+        self._drive_frames.clear()
+
+        for ev_nom, fn in (
+            ("telegram_new_message", self._on_tg_evt_nuevo_mensaje),
+            ("telegram_message_edited", self._on_tg_evt_mensaje_editado),
+            ("telegram_messages_deleted", self._on_tg_evt_mensajes_borrados),
+            ("telegram_chat_updated", self._on_tg_evt_chat_actualizado),
+            ("telegram_typing", self._on_tg_evt_typing),
+            ("telegram_user_status", self._on_tg_evt_user_status),
+            ("tgdrive_share_promoted", self._on_tg_evt_share_promoted),
+        ):
+            try:
+                event_bus.unsubscribe(ev_nom, fn)
+            except Exception:
+                pass
+
+        # Detener clientes, audio y guardar/cerrar configuración y base de datos limpiamente
+        try:
+            from app.services.tgdrive.tgdrive_sync import tgdrive_sync
+            tgdrive_sync.detener_planificador()
+        except Exception:
+            pass
         try:
             player_service.detener()
             telegram_service.shutdown()
+        except Exception:
+            pass
+        try:
+            config.save()
+        except Exception:
+            pass
+        try:
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            db.close()
         except Exception:
             pass
 

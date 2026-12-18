@@ -67,9 +67,11 @@ class _ConvAccionesMixin:
                 pass
 
     def _intentar_pegar_archivo_o_imagen(self) -> bool:
-        """Gestiona Ctrl+V dentro de la conversación: si el portapapeles contiene archivos o una
-        imagen/captura, abre la ventana previa para añadir comentario y enviarlos. Si contiene solo
-        texto y el foco está en el cuadro de redacción, deja pasar el pegado normal de texto."""
+        """Gestiona Ctrl+V dentro de la conversación de forma sensible al portapapeles:
+        - Si contiene archivos o una imagen/captura, abre la ventana previa para añadir comentario y enviarlos.
+        - Si contiene texto y el foco está en el cuadro de redacción, deja pasar el pegado normal.
+        - Si contiene texto y el foco está en la lista de mensajes (u otro control), lleva el foco al
+          cuadro de redacción y pega el texto ahí."""
         import os
         from datetime import datetime
         from app.core.paths import get_data_path
@@ -78,6 +80,7 @@ class _ConvAccionesMixin:
         rutas_temp = []
         tenia_bitmap = False
         tenia_carpetas_solo = False
+        texto_portapapeles = ""
 
         if wx.TheClipboard.Open():
             try:
@@ -101,6 +104,12 @@ class _ConvAccionesMixin:
                             if bmp.SaveFile(ruta_tmp, wx.BITMAP_TYPE_PNG) and os.path.isfile(ruta_tmp):
                                 rutas = [ruta_tmp]
                                 rutas_temp = [ruta_tmp]
+                if not rutas and not tenia_carpetas_solo and not tenia_bitmap:
+                    if (wx.TheClipboard.IsSupported(wx.DataFormat(wx.DF_UNICODETEXT))
+                            or wx.TheClipboard.IsSupported(wx.DataFormat(wx.DF_TEXT))):
+                        tdo = wx.TextDataObject()
+                        if wx.TheClipboard.GetData(tdo):
+                            texto_portapapeles = tdo.GetText() or ""
             finally:
                 wx.TheClipboard.Close()
 
@@ -127,7 +136,17 @@ class _ConvAccionesMixin:
             foco = wx.Window.FindFocus()
             if isinstance(foco, wx.TextCtrl):
                 return False   # pegado normal de texto en txt_mensaje
-            speak(_("No hay archivos ni imágenes en el portapapeles."), interrupt=True)
+            if texto_portapapeles:
+                txt = getattr(self, "txt_mensaje", None)
+                if txt and txt.IsShown() and txt.IsEnabled():
+                    txt.SetFocus()
+                    txt.SetInsertionPointEnd()
+                    txt.WriteText(texto_portapapeles)
+                    speak(_("Texto pegado en el campo de mensaje."), interrupt=False)
+                    return True
+                notificar(_("No puedes escribir mensajes en este chat."))
+                return True
+            speak(_("No hay archivos, imágenes ni texto en el portapapeles."), interrupt=True)
             return True
 
         from .telegram_envio import TelegramEnviarArchivosDialog
@@ -139,6 +158,7 @@ class _ConvAccionesMixin:
                 items = list(dlg.items)
                 if caption_inicial and hasattr(self, "txt_mensaje"):
                     self.txt_mensaje.Clear()
+                    self._descartar_borrador_local()
                 enviado = True
                 self._enviar_archivos_con_progreso(items, rutas_temporales=rutas_temp)
         finally:
@@ -156,6 +176,7 @@ class _ConvAccionesMixin:
         if dlg.ShowModal() == wx.ID_OK and dlg.items:
             items = list(dlg.items)
             self.txt_mensaje.Clear()   # el texto ya viajó como comentario del primer archivo
+            self._descartar_borrador_local()
             self._enviar_archivos_con_progreso(items)
         dlg.Destroy()
 
@@ -309,8 +330,13 @@ class _ConvAccionesMixin:
         self._accion_transitoria = ""
         self._refrescar_titulo()
 
-    def _on_cerrar_conv(self, event):
+    def _finalizar_cierre(self):
+        """Limpieza idempotente al salir de la conversación (por Escape, Cerrar, Alt+F4 o X)."""
+        if getattr(self, "_limpieza_cierre_hecha", False):
+            return
+        self._limpieza_cierre_hecha = True
         self._conv_cerrada = True
+        self._trad_chat_cancel = True
         # Persistir el estado de leído: marcar leídos hasta donde llegaste y dejar el resto sin leer.
         try:
             self._persistir_leido_al_salir()
@@ -328,6 +354,7 @@ class _ConvAccionesMixin:
         event_bus.unsubscribe("telegram_message_edited", self._on_mensaje_editado_tr)
         event_bus.unsubscribe("telegram_messages_deleted", self._on_mensajes_borrados_tr)
         event_bus.unsubscribe("plantillas_actualizadas", self._on_plantillas_actualizadas)
+        event_bus.unsubscribe("player_state_changed", self._on_player_state_changed)
         if getattr(self, "_typing_timer", None):
             try:
                 self._typing_timer.Stop()
@@ -341,46 +368,90 @@ class _ConvAccionesMixin:
                 pass
         # Guardar (o limpiar) el borrador del chat si quedó texto sin enviar.
         self._guardar_borrador()
-        event.Skip()
+        cb = getattr(self, "_on_cerrar_cb", None)
+        if callable(cb) and not self.IsModal():
+            try:
+                estaba_activa = bool(self.IsActive())
+            except Exception:
+                estaba_activa = False
+            wx.CallAfter(cb, estaba_activa)
+
+    def _on_cerrar_conv(self, event):
+        self._finalizar_cierre()
+        if self.IsModal():
+            event.Skip()
+        else:
+            self.Destroy()
 
     # --- BORRADORES POR CHAT ---
     def _clave_borrador(self):
+        tema = getattr(self, "_tema_filtro", None)
+        if tema is not None:
+            return f"{self.account_id}:{self.chat_id}:{tema}"
         return f"{self.account_id}:{self.chat_id}"
 
-    def _restaurar_borrador(self):
-        """Si este chat tenía un borrador guardado, lo recupera en el campo de escritura."""
+    def _restaurar_borrador(self, anunciar=True):
+        """Si este chat o tema tenía un borrador guardado, lo recupera en el campo de escritura
+        colocando el foco y el cursor al final para poder seguir escribiendo directamente."""
         from app.core.config_manager import config
         drafts = config.get("telegram", "drafts", {}) or {}
         texto = drafts.get(self._clave_borrador(), "")
-        if texto and not self.txt_mensaje.GetValue().strip():
-            self.txt_mensaje.SetValue(texto)
-            speak(_("Tienes un borrador guardado en este chat."), interrupt=False)
+        if getattr(self, "_tema_filtro", None) is None:
+            self._borrador_servidor_ultimo = (texto or "").strip()
+        if texto and getattr(self, "txt_mensaje", None):
+            if not self.txt_mensaje.GetValue().strip():
+                self.txt_mensaje.ChangeValue(texto)
+            self.txt_mensaje.SetInsertionPointEnd()
+            if self.txt_mensaje.IsShown() and self.txt_mensaje.IsEnabled():
+                self._foco_inicial_borrador = True
+                self.txt_mensaje.SetFocus()
+                self.txt_mensaje.SetInsertionPointEnd()
+            if anunciar:
+                speak(_("Tienes un borrador guardado en este chat."), interrupt=False)
+        else:
+            self._foco_inicial_borrador = False
 
-    def _guardar_borrador(self):
-        """Guarda el borrador localmente y lo sincroniza con el servidor de Telegram.
-        Si el campo está vacío, borra cualquier borrador previo."""
+    def _actualizar_borrador_config(self, diferido: bool = False) -> tuple:
+        """Actualiza el mapa local de borradores para la clave actual y devuelve (hay_texto, raw)."""
         from app.core.config_manager import config
-        texto = self.txt_mensaje.GetValue().strip()
+        if not getattr(self, "txt_mensaje", None):
+            return False, ""
+        raw = self.txt_mensaje.GetValue()
         drafts = dict(config.get("telegram", "drafts", {}) or {})
         clave = self._clave_borrador()
         cambia = False
-        if texto:
-            if drafts.get(clave) != texto:
-                drafts[clave] = texto
+        if raw.strip():
+            if drafts.get(clave) != raw:
+                drafts[clave] = raw
                 cambia = True
         elif clave in drafts:
             drafts.pop(clave, None)
             cambia = True
-        if not cambia:
-            return
-        config.set("telegram", "drafts", drafts)
-        # Sincronizar con Telegram en segundo plano (no bloquea el cierre).
-        def _bg(ctx):
-            try:
-                telegram_service.guardar_borrador_servidor(self.account_id, self.chat_id, texto)
-            except Exception:
-                pass
-        task_manager.start_task(_bg, pass_context=True)
+        if cambia or not diferido:
+            if diferido:
+                config.set_diferido("telegram", "drafts", drafts)
+            elif cambia or getattr(config, "_save_timer", None) is not None:
+                config.set("telegram", "drafts", drafts)
+        return bool(raw.strip()), raw
+
+    def _guardar_borrador_local(self):
+        """Persiste de forma diferida el borrador en la configuración local mientras se escribe."""
+        self._actualizar_borrador_config(diferido=True)
+
+    def _guardar_borrador(self, sincronizar_servidor=True):
+        """Guarda el borrador localmente de inmediato y, si cambió respecto al último estado
+        sincronizado, lo envía al servidor de Telegram."""
+        tiene_texto, raw = self._actualizar_borrador_config(diferido=False)
+        if sincronizar_servidor and getattr(self, "_tema_filtro", None) is None:
+            texto_srv = raw.strip() if tiene_texto else ""
+            if texto_srv != getattr(self, "_borrador_servidor_ultimo", ""):
+                self._borrador_servidor_ultimo = texto_srv
+                def _bg(ctx):
+                    try:
+                        telegram_service.guardar_borrador_servidor(self.account_id, self.chat_id, texto_srv)
+                    except Exception:
+                        pass
+                task_manager.start_task(_bg, pass_context=True)
 
     def _on_propiedades(self, event):
         dlg = TelegramPropiedadesDialog(self, self.account_id, self.chat_id, self.chat_title)
@@ -639,8 +710,11 @@ class _ConvAccionesMixin:
             else:
                 self._cargar_mensajes_cache()
                 self._marcar_menciones_reacciones_leidas()
+                if self._chat_auto_traducir_activo():
+                    self._traducir_mensajes_pendientes_auto()
                 notificar(_("{0} mensajes del historial cargados.").format(res) if todo
                           else _("Mensajes actualizados."))
+            self._foco_inicial_borrador = False
 
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
 
@@ -670,6 +744,9 @@ class _ConvAccionesMixin:
         # Acciones de BOTS: comandos e inicio solo para chats de bot; la consulta inline sirve para
         # cualquier chat (eliges el bot dentro del diálogo).
         acciones.append((None, None))
+        if getattr(self, "_puedo_publicar", True) and getattr(self, "txt_mensaje", None) and self.txt_mensaje.IsShown():
+            from .emoji_picker import abrir_selector_emoji
+            acciones.append((_("Insertar emoji... (Ctrl+Mayús+E)"), lambda: abrir_selector_emoji(self.txt_mensaje)))
         if self.chat_type == "bot":
             acciones.append((_("Comandos del bot..."), self._on_comandos_bot))
             acciones.append((_("Iniciar bot (/start)..."), self._on_iniciar_bot))
@@ -695,6 +772,17 @@ class _ConvAccionesMixin:
                 continue
             it = menu.Append(wx.ID_ANY, etiqueta)
             self.Bind(wx.EVT_MENU, lambda e, h=handler: h(), it)
+        menu.AppendSeparator()
+        sub_trad = wx.Menu()
+        it_trad_chat = sub_trad.Append(wx.ID_ANY, _("Traducir mensajes de la conversación..."))
+        self.Bind(wx.EVT_MENU, lambda e: self._on_traducir_chat(), it_trad_chat)
+        if any(m.get("translated_text") for m in (getattr(self, "msg_rows", []) or [])):
+            it_restaurar = sub_trad.Append(wx.ID_ANY, _("Restaurar mensajes al texto original"))
+            self.Bind(wx.EVT_MENU, lambda e: self._on_restaurar_chat_original(), it_restaurar)
+        it_auto_trad = sub_trad.AppendCheckItem(wx.ID_ANY, _("Traducir este chat automáticamente"))
+        it_auto_trad.Check(self._chat_auto_traducir_activo())
+        self.Bind(wx.EVT_MENU, lambda e: self._on_toggle_auto_traducir_chat(), it_auto_trad)
+        menu.AppendSubMenu(sub_trad, _("Traducir"))
         self.PopupMenu(menu)
         menu.Destroy()
 
@@ -751,6 +839,7 @@ class _ConvAccionesMixin:
         )
         elegido = (dlg.ShowModal() == wx.ID_OK and dlg.elegido)
         if elegido:
+            self._guardar_borrador(sincronizar_servidor=False)
             if dlg.temas:
                 self._es_foro = True
                 self._temas_map = {t["id"]: (t.get("title") or "") for t in dlg.temas if t.get("id")}
@@ -759,6 +848,9 @@ class _ConvAccionesMixin:
                     self.Layout()
             self._tema_filtro = dlg.selected_topic_id
             self._tema_titulo = dlg.selected_topic_title or ""
+            if getattr(self, "txt_mensaje", None):
+                self.txt_mensaje.ChangeValue("")
+            self._restaurar_borrador(anunciar=False)
             self._lectura_inicializada = False
             self._refrescar_titulo()
             self._cargar_mensajes_cache()
@@ -767,9 +859,18 @@ class _ConvAccionesMixin:
                 speak(_("Mostrando todos los temas."), interrupt=True)
             else:
                 speak(_("Tema {0}. Los mensajes que envíes se publicarán aquí.").format(self._tema_titulo), interrupt=True)
+        elif getattr(self, "_tema_filtro", None) in getattr(dlg, "_temas_marcados_leidos", ()):
+            max_id_vis = max((int(m.get("message_id") or 0) for m in (getattr(self, "msg_rows", None) or [])), default=0)
+            if max_id_vis > getattr(self, "_max_leido_msg_id", 0):
+                self._max_leido_msg_id = max_id_vis
+            self._cargar_mensajes_cache()
         dlg.Destroy()
         if not elegido and desde_escape:
-            self.Close()
+            self._finalizar_cierre()
+            if self.IsModal():
+                self.EndModal(wx.ID_CANCEL)
+            else:
+                self.Destroy()
 
     def _on_enviar_como(self):
         """Elegir con qué perfil o canal publicar en este chat (Enviar como…)."""

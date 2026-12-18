@@ -7,7 +7,7 @@ import os
 import re
 from urllib.parse import parse_qs, urlparse
 from app.services.telegram.telegram_common import (
-    asyncio, Optional, db, get_data_path, log, TelegramError)
+    asyncio, Optional, db, get_data_path, log, TelegramError, tg_enums)
 from app.core.event_bus import event_bus
 
 _HOST_TELEGRAM = {"t.me", "www.t.me", "telegram.me", "www.telegram.me", "telegram.dog", "www.telegram.dog"}
@@ -474,6 +474,28 @@ class _AdminMixin:
             return estado in (enums.ChatMemberStatus.OWNER, enums.ChatMemberStatus.ADMINISTRATOR)
         return self._run(_coro())
 
+    def obtener_mi_rol_canal(self, account_id: int, chat_id: int) -> str:
+        """Devuelve el rol real de tu cuenta en un canal: 'owner', 'write', 'read' o 'none'."""
+        async def _coro():
+            client = await self._cliente(account_id)
+            try:
+                m = await client.get_chat_member(chat_id, "me")
+                st = getattr(m, "status", None)
+                val = str(st.value if hasattr(st, "value") else st).lower()
+                if val in ("owner", "creator"):
+                    return "owner"
+                if val == "administrator":
+                    privs = getattr(m, "privileges", None)
+                    if privs is None or bool(getattr(privs, "can_post_messages", False)):
+                        return "write"
+                    return "read"
+                if val in ("member", "restricted"):
+                    return "read"
+                return "none"
+            except Exception:
+                return "none"
+        return self._run(_coro(), timeout=20)
+
     # --- ADMINISTRACIÓN AVANZADA DE GRUPOS/CANALES (§J) ---
     def establecer_foto_chat(self, account_id: int, chat_id: int, ruta: str):
         """Cambia la foto de un grupo/canal (set_chat_photo)."""
@@ -526,6 +548,40 @@ class _AdminMixin:
         return self._run(_coro())
 
     # --- GRUPO DE COMENTARIOS (DISCUSIÓN) DE UN CANAL ---
+    def obtener_mis_canales(self, account_id: int) -> list:
+        """Lista los canales propios (creador) o administrados por la cuenta desde Telegram."""
+        async def _coro():
+            client = await self._cliente(account_id)
+            canales = []
+            vistos = set()
+            canal_enum = getattr(tg_enums.ChatType, "CHANNEL", None)
+            for es_archivo in (False, True):
+                try:
+                    async for dialog in client.get_dialogs(limit=0, from_archive=es_archivo):
+                        chat = getattr(dialog, "chat", None)
+                        cid = getattr(chat, "id", None)
+                        if chat is None or cid is None or cid in vistos:
+                            continue
+                        if canal_enum is not None and getattr(chat, "type", None) != canal_enum:
+                            continue
+                        es_creador = bool(getattr(chat, "is_creator", False))
+                        es_admin = bool(getattr(chat, "is_admin", False))
+                        if not (es_creador or es_admin):
+                            continue
+                        vistos.add(cid)
+                        canales.append({
+                            "id": int(cid),
+                            "titulo": (getattr(chat, "title", None) or str(cid)).strip(),
+                            "username": (getattr(chat, "username", None) or "").strip(),
+                            "es_creador": es_creador,
+                            "es_admin": es_admin,
+                        })
+                except Exception as e:
+                    log.debug(f"No se pudieron listar mis canales (from_archive={es_archivo}): {e}")
+            canales.sort(key=lambda x: (not x["es_creador"], (x.get("titulo") or "").lower()))
+            return canales
+        return self._run(_coro(), timeout=60)
+
     def chats_aptos_discusion(self, account_id: int) -> list:
         """Lista de grupos que pueden vincularse como grupo de comentarios de un canal
         (get_suitable_discussion_chats). Devuelve [{id, titulo}]."""
@@ -711,6 +767,26 @@ class _AdminMixin:
                 usuario = f"@{u.username}" if (u and getattr(u, "username", None)) else ""
                 fecha = self._fecha_iso(getattr(j, "date", None)) if hasattr(self, "_fecha_iso") else str(getattr(j, "date", ""))
                 res.append((nombre, usuario, fecha))
+            return res
+        return self._run(_coro(), timeout=90)
+
+    def obtener_unidos_por_enlace(self, account_id: int, chat_id: int, enlace: str, limit: int = 100) -> list:
+        """Devuelve dicts `{id, nombre, username}` de quienes se unieron mediante un enlace."""
+        async def _coro():
+            client = await self._cliente(account_id)
+            res = []
+            async for j in client.get_chat_invite_link_joiners(chat_id, enlace, limit=limit):
+                u = getattr(j, "user", None)
+                if u is None or getattr(u, "id", None) is None:
+                    continue
+                nombre = " ".join(filter(None, [getattr(u, "first_name", None), getattr(u, "last_name", None)])).strip() or (
+                    f"@{u.username}" if getattr(u, "username", None) else str(u.id)
+                )
+                res.append({
+                    "id": int(u.id),
+                    "nombre": nombre,
+                    "username": (f"@{u.username}" if getattr(u, "username", None) else ""),
+                })
             return res
         return self._run(_coro(), timeout=90)
 

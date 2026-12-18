@@ -60,10 +60,12 @@ def main():
         return 1
 
     version = obtener_version()
+    ver_tupla = tuple(int(n) for n in re.findall(r"\d+", str(version or ""))) or (0,)
+    sin_version_zip = ver_tupla >= (1, 0, 61)
     dist_dir = BASE_DIR / "dist"
     dist_dir.mkdir(parents=True, exist_ok=True)
 
-    zip_nombre = f"{NOMBRE_BASE}_v{version}.zip"
+    zip_nombre = f"{NOMBRE_BASE}.zip" if sin_version_zip else f"{NOMBRE_BASE}_v{version}.zip"
     zip_destino = dist_dir / zip_nombre
     json_destino = dist_dir / "version.json"
 
@@ -99,11 +101,9 @@ def main():
                 zf.write(ruta_completa, str(ruta_en_zip))
                 archivos_totales += 1
 
-        # Asegurar que las carpetas de datos existan vacías en el ZIP mediante entradas de directorio
-        for sub in sorted(CARPETAS_PERSONALES):
-            dir_zip = f"{NOMBRE_BASE}/data/{sub}/"
-            zinfo = zipfile.ZipInfo(dir_zip)
-            zf.writestr(zinfo, "")
+        # Nota: las carpetas de datos personales (sessions, database, config, etc.) NO se añaden
+        # al ZIP ni siquiera vacías para no sobrescribir ni reemplazar datos al descomprimir encima;
+        # `paths.inicializar_directorios()` las crea automáticamente en una instalación limpia.
 
     tam_bytes = zip_destino.stat().st_size
     tam_mb = tam_bytes / (1024 * 1024)
@@ -122,13 +122,18 @@ def main():
             "• Actualización con mejoras de estabilidad, corrección de menús contextuales y modelos de lectura."
         )
 
+    url_descarga = (
+        f"https://github.com/{GITHUB_USER}/{GITHUB_REPO}/releases/latest/download/{zip_nombre}"
+        if sin_version_zip
+        else f"https://github.com/{GITHUB_USER}/{GITHUB_REPO}/releases/download/v{version}/{zip_nombre}"
+    )
     manifiesto = {
         "version": version,
         "date": str(date.today()),
         "name": zip_nombre,
         "size": tam_bytes,
         "sha256": sha256_hash,
-        "url": f"https://github.com/{GITHUB_USER}/{GITHUB_REPO}/releases/download/v{version}/{zip_nombre}",
+        "url": url_descarga,
         "notes": notas
     }
 

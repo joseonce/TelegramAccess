@@ -41,6 +41,7 @@ class TelegramTemasDialog(wx.Dialog):
         self.selected_topic_id = None
         self.selected_topic_title = ""
         self.elegido = False
+        self._temas_marcados_leidos = set()
 
         self._init_ui()
         self.CenterOnParent()
@@ -126,8 +127,12 @@ class TelegramTemasDialog(wx.Dialog):
 
     def _on_char_hook(self, event):
         kc = event.GetKeyCode()
-        if kc == wx.WXK_F5 and event.GetModifiers() == wx.MOD_NONE:
+        mods = event.GetModifiers()
+        if kc == wx.WXK_F5 and mods == wx.MOD_NONE:
             self._cargar_temas()
+            return
+        if kc == ord("M") and mods == wx.MOD_CONTROL:
+            self._on_marcar_leido()
             return
         if kc == wx.WXK_ESCAPE:
             self.EndModal(wx.ID_CANCEL)
@@ -192,7 +197,7 @@ class TelegramTemasDialog(wx.Dialog):
         normales = sorted([t for t in temas if not t.get("is_pinned")], key=_clave, reverse=newest_first)
         return fijados + normales
 
-    def _pintar(self):
+    def _pintar(self, foco_topic_id=None, anunciar_total: bool = True):
         plantilla_chat, cols_chat = self._construir_columnas_temas()
         campos_activos = {c for c, _e in cols_chat}
         col_date_idx = next((i for i, (c, _e) in enumerate(cols_chat) if c == "date"), None)
@@ -227,6 +232,7 @@ class TelegramTemasDialog(wx.Dialog):
         )
 
         foco = None
+        foco_explicito = None
         primer_no_leido = None
         for idx, t in enumerate(self.temas, start=1):
             titulo = t.get("title") or _("(sin título)")
@@ -236,6 +242,8 @@ class TelegramTemasDialog(wx.Dialog):
             fecha_rel = formatear_tiempo_relativo(str(last_date)) if last_date else ""
             estados = []
             marcas_titulo = []
+            if foco_topic_id is not None and t.get("id") == foco_topic_id:
+                foco_explicito = idx
             if t.get("id") == self._tema_actual:
                 estados.append(_("Activo"))
                 marcas_titulo.append(_("Activo"))
@@ -277,6 +285,8 @@ class TelegramTemasDialog(wx.Dialog):
                 lectura = f"{titulo}. {ultimo_msg}".strip()
             self.lista.establecer_lectura(idx, lectura)
 
+        if foco_explicito is not None:
+            foco = foco_explicito
         if foco is None:
             if primer_no_leido is not None:
                 foco = primer_no_leido
@@ -290,7 +300,8 @@ class TelegramTemasDialog(wx.Dialog):
             self.lista.Select(foco)
             self.lista.EnsureVisible(foco)
             self.lista.SetFocus()
-        speak(_("{0} temas disponibles.").format(len(self.temas)), interrupt=False)
+        if anunciar_total:
+            speak(_("{0} temas disponibles.").format(len(self.temas)), interrupt=False)
 
     def _tema_seleccionado(self):
         idx = self.lista.GetFirstSelected()
@@ -445,11 +456,51 @@ class TelegramTemasDialog(wx.Dialog):
 
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
 
+    def _on_marcar_leido(self):
+        t = self._tema_seleccionado()
+        if not t:
+            speak(_("Selecciona un tema concreto para marcarlo como leído."), interrupt=True)
+            return
+        unread = int(t.get("unread_count") or 0)
+        if unread <= 0:
+            speak(_("Este tema no tiene mensajes sin leer."), interrupt=True)
+            return
+        tid = t.get("id")
+        max_msg_id = int(t.get("top_message") or 0)
+        titulo = t.get("title") or _("(sin título)")
+        speak(_("Marcando tema como leído..."), interrupt=True)
+
+        def _bg(ctx):
+            return telegram_service.marcar_tema_leido(
+                self.account_id, self.chat_id, tid, max_msg_id=max_msg_id
+            )
+
+        def _finish(res, err):
+            if not self:
+                return
+            if err:
+                mostrar_error(self, _("No se pudo marcar el tema como leído: {0}").format(err))
+                return
+            t["unread_count"] = 0
+            if res:
+                t["read_inbox_max_id"] = max(int(t.get("read_inbox_max_id") or 0), int(res))
+            self._temas_marcados_leidos.add(tid)
+            self._pintar(foco_topic_id=tid, anunciar_total=False)
+            notificar(_("Tema «{0}» marcado como leído.").format(titulo))
+
+        task_manager.start_task(_bg, callback=_finish, pass_context=True)
+
     def _on_menu_contextual(self, event):
         t = self._tema_seleccionado()
         menu = wx.Menu()
         it_ab = menu.Append(wx.ID_ANY, _("Abrir tema (Intro)") if t else _("Ver todos los temas"))
         self.Bind(wx.EVT_MENU, lambda e: self._on_abrir(), it_ab)
+        if t and int(t.get("unread_count") or 0) > 0:
+            it_leido = menu.Append(
+                wx.ID_ANY,
+                _("Marcar como leído ({0} sin leer)\tCtrl+M").format(int(t.get("unread_count") or 0)),
+            )
+            self.Bind(wx.EVT_MENU, lambda e: self._on_marcar_leido(), it_leido)
         it_cr = menu.Append(wx.ID_ANY, _("Crear tema..."))
         self.Bind(wx.EVT_MENU, lambda e: self._on_crear(), it_cr)
         if t:

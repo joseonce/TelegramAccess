@@ -379,3 +379,231 @@ def evento_media_de_attachments(media_json) -> str:
         if ev in ("media_image", "media_audio", "media_video"):
             return ev
     return "status_has_media"
+
+
+def normalizar_para_letra(texto: str) -> str:
+    """Normaliza un título o nombre para navegación por inicial: quita tildes,
+    emojis/símbolos iniciales y pasa a minúsculas."""
+    import unicodedata
+    if not texto:
+        return ""
+    sin_tildes = "".join(
+        c for c in unicodedata.normalize("NFD", str(texto))
+        if unicodedata.category(c) != "Mn"
+    ).lower().strip()
+    for i, ch in enumerate(sin_tildes):
+        if ch.isalnum():
+            return sin_tildes[i:]
+    return sin_tildes
+
+
+def navegar_por_letra_lista(lista_ctrl, event, total: int, get_nombre, estado: dict,
+                            msg_no_encontrado: str = "") -> bool:
+    """Navegación rápida por una o varias letras en un `wx.ListCtrl` / `AccessibleListCtrl`.
+
+    `estado` conserva `prefijo` y `ts` entre pulsaciones sucesivas (ventana de 0,85 s).
+    Devuelve True si consumió el evento; si no aplica, llama a `event.Skip()` y devuelve False.
+    """
+    import time
+    import wx
+    from app.core.speech import speak
+
+    mods = event.GetModifiers()
+    if mods & (wx.MOD_CONTROL | wx.MOD_ALT):
+        event.Skip()
+        return False
+    uc = event.GetUnicodeKey()
+    if not uc or uc == wx.WXK_NONE:
+        kc = event.GetKeyCode()
+        uc = kc if 32 < kc < 127 else 0
+    if uc <= 32 or not chr(uc).isprintable():
+        event.Skip()
+        return False
+    ch_raw = chr(uc)
+    ch = normalizar_para_letra(ch_raw)
+    if not ch:
+        event.Skip()
+        return False
+    ch = ch[0]
+    if total <= 0:
+        return False
+
+    ahora = time.monotonic()
+    if ahora - float(estado.get("ts", 0.0)) > 0.85:
+        estado["prefijo"] = ""
+    prefijo = str(estado.get("prefijo", "")) + ch
+    estado["prefijo"] = prefijo
+    estado["ts"] = ahora
+
+    actual = lista_ctrl.GetFocusedItem()
+    if actual == wx.NOT_FOUND or actual < 0:
+        actual = lista_ctrl.GetFirstSelected()
+
+    def _buscar_desde(inicio: int, pref: str):
+        for offset in range(total):
+            i = (inicio + offset) % total
+            if normalizar_para_letra(get_nombre(i)).startswith(pref):
+                return i
+        return None
+
+    destino = None
+    if len(prefijo) == 1:
+        inicio = (actual + 1) % total if actual >= 0 else 0
+        destino = _buscar_desde(inicio, prefijo)
+    else:
+        inicio_actual = actual if actual >= 0 else 0
+        destino = _buscar_desde(inicio_actual, prefijo)
+        if destino is None and all(c == prefijo[0] for c in prefijo):
+            inicio = (actual + 1) % total if actual >= 0 else 0
+            destino = _buscar_desde(inicio, prefijo[0])
+        elif destino is None:
+            estado["prefijo"] = ch
+            inicio = (actual + 1) % total if actual >= 0 else 0
+            destino = _buscar_desde(inicio, ch)
+
+    if destino is not None:
+        lista_ctrl.Focus(destino)
+        lista_ctrl.Select(destino)
+        lista_ctrl.EnsureVisible(destino)
+        if destino == actual and hasattr(lista_ctrl, "obtener_lectura"):
+            lectura = lista_ctrl.obtener_lectura(destino)
+            if lectura:
+                speak(lectura, interrupt=True)
+        return True
+
+    estado["prefijo"] = ""
+    tpl_vacio = msg_no_encontrado or _("No hay ningún elemento que empiece por «{0}».")
+    speak(tpl_vacio.format(ch_raw), interrupt=True)
+    return True
+
+
+def normalizar_username_contacto(raw_usr: str) -> str:
+    """Normaliza un nombre de usuario a formato '@usuario' o '' si está vacío."""
+    u = (raw_usr or "").strip().lstrip("@")
+    return f"@{u}" if u else ""
+
+
+def etiqueta_contacto(c: dict) -> str:
+    """Etiqueta accesible y sin ambigüedades para un contacto o chat privado."""
+    try:
+        _t = _
+    except NameError:
+        _t = lambda s: s
+    nom = (
+        c.get("nombre")
+        or " ".join(filter(None, [c.get("first_name"), c.get("last_name")]))
+        or str(c.get("id") or "")
+    ).strip()
+    usr = normalizar_username_contacto(c.get("username") or "")
+    tel = (c.get("telefono") or "").strip()
+    uid = c.get("id")
+    detalles = []
+    if usr:
+        detalles.append(usr)
+    if tel:
+        detalles.append(f"tel: {tel}")
+    if not usr and not tel and uid is not None:
+        detalles.append(f"ID: {uid}")
+    elif c.get("origen") == "chat" and not tel:
+        detalles.append(_t("chat privado"))
+    return f"{nom} ({', '.join(detalles)})" if detalles else nom
+
+
+def cargar_contactos_y_chats(tg_svc, account_id: int, forzar_red: bool = False) -> list:
+    """Combina contactos de Telegram (caché o red) con chats privados recientes ordenados por nombre."""
+    por_id = {}
+    lista_contactos = []
+    if tg_svc is not None:
+        try:
+            if forzar_red and hasattr(tg_svc, "obtener_contactos"):
+                lista_contactos = tg_svc.obtener_contactos(account_id) or []
+            elif hasattr(tg_svc, "contactos_cacheados"):
+                lista_contactos = tg_svc.contactos_cacheados(account_id) or []
+        except Exception:
+            lista_contactos = []
+        if not lista_contactos and not forzar_red and hasattr(tg_svc, "obtener_contactos"):
+            try:
+                lista_contactos = tg_svc.obtener_contactos(account_id) or []
+            except Exception:
+                lista_contactos = []
+    for c in lista_contactos:
+        uid = c.get("id")
+        if uid is None:
+            continue
+        try:
+            uid_i = int(uid)
+        except (TypeError, ValueError):
+            continue
+        nom = (
+            c.get("nombre")
+            or " ".join(filter(None, [c.get("first_name"), c.get("last_name")]))
+            or str(uid_i)
+        ).strip()
+        por_id[uid_i] = {
+            "id": uid_i,
+            "nombre": nom,
+            "username": normalizar_username_contacto(c.get("username") or ""),
+            "telefono": (c.get("telefono") or "").strip(),
+            "origen": "contacto",
+        }
+    try:
+        from app.core.database import db
+        filas = db.query(
+            "SELECT chat_id, title, COALESCE(username, '') FROM telegram_chats "
+            "WHERE account_id = ? AND chat_type = 'private' AND COALESCE(blocked, 0) = 0 "
+            "ORDER BY title COLLATE NOCASE",
+            (account_id,),
+        )
+        for cid, title, usr in (filas or []):
+            try:
+                uid_i = int(cid)
+            except (TypeError, ValueError):
+                continue
+            if uid_i <= 0:
+                continue
+            usr_n = normalizar_username_contacto(usr)
+            if uid_i in por_id:
+                if usr_n and not por_id[uid_i].get("username"):
+                    por_id[uid_i]["username"] = usr_n
+            else:
+                por_id[uid_i] = {
+                    "id": uid_i,
+                    "nombre": (title or str(uid_i)).strip(),
+                    "username": usr_n,
+                    "telefono": "",
+                    "origen": "chat",
+                }
+    except Exception:
+        pass
+    salida = list(por_id.values())
+    salida.sort(key=lambda x: (x.get("nombre") or "").lower())
+    return salida
+
+
+def normalizar_para_busqueda(texto: str) -> str:
+    """Normaliza un texto para búsquedas insensibles a mayúsculas, minúsculas y tildes."""
+    import unicodedata
+    if not texto:
+        return ""
+    nfkd = unicodedata.normalize("NFKD", str(texto)).casefold()
+    return "".join(c for c in nfkd if unicodedata.category(c) != "Mn")
+
+
+def coincide_busqueda_contacto(c: dict, query: str) -> bool:
+    """Devuelve True si `c` coincide con `query` ignorando mayúsculas, tildes y `@` inicial."""
+    qn = normalizar_para_busqueda(query).strip()
+    if not qn:
+        return True
+    qn_sin_arroba = qn.lstrip("@")
+    campos = (
+        c.get("nombre") or "",
+        c.get("username") or "",
+        c.get("telefono") or "",
+        str(c.get("id") or ""),
+    )
+    return any(
+        qn in normalizar_para_busqueda(v)
+        or (qn_sin_arroba and qn_sin_arroba in normalizar_para_busqueda(v))
+        for v in campos
+    )
+

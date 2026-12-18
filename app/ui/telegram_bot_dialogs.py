@@ -198,6 +198,8 @@ class BotonesMensajeDialog(wx.Dialog):
             notificar(_("Este botón abre el perfil de un usuario (id {0}).").format(res.get("user_id", "")))
         elif tipo == "necesita_password":
             notificar(_("Este botón requiere tu contraseña de verificación en dos pasos."))
+        elif tipo == "pago":
+            notificar(_("Este es un botón de pago nativo de Telegram. Por seguridad, completa el pago desde Telegram en el móvil o Telegram Desktop."))
         else:
             notificar(_("Este tipo de botón no se puede activar desde aquí."))
 

@@ -7,7 +7,157 @@ from app.core.privacy import abrir_url
 from app.core.speech import speak, notificar
 from app.core.task_manager import task_manager
 from app.services.telegram.telegram_service import telegram_service
-from .accessible_controls import AccessibleListCtrl, AccessibleTextCtrl, mostrar_info, confirmar
+from .accessible_controls import (
+    AccessibleListCtrl, AccessibleTextCtrl, AccessibleCheckListBox,
+    mostrar_info, confirmar, habilitar_escape_cierre,
+)
+from .ui_helpers import (
+    etiqueta_contacto, cargar_contactos_y_chats,
+    normalizar_para_busqueda, coincide_busqueda_contacto,
+)
+
+
+class AnadirMiembrosDialog(wx.Dialog):
+    """Diálogo accesible para añadir contactos o usuarios por @usuario/ID a un grupo o supergrupo."""
+
+    def __init__(self, parent, account_id: int, excluidos=None, tg_svc=None):
+        super().__init__(
+            parent,
+            title=_("Añadir miembros"),
+            size=(560, 520),
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+            name=_("Añadir miembros al grupo"),
+        )
+        self.account_id = account_id
+        self.tg_svc = tg_svc or telegram_service
+        self._excluidos = set(excluidos or ())
+        self._contactos = []
+        self._filtrados = []
+        self._seleccionados = set()
+        self._init_ui()
+        habilitar_escape_cierre(self)
+        self.CenterOnParent()
+        self._cargar_contactos(forzar_red=False)
+
+    def _init_ui(self):
+        s = wx.BoxSizer(wx.VERTICAL)
+        s.Add(wx.StaticText(self, label=_("Buscar contacto o chat privado (por nombre, @usuario o teléfono):")),
+              0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
+        fila_busq = wx.BoxSizer(wx.HORIZONTAL)
+        self.txt_filtro = AccessibleTextCtrl(
+            self,
+            name=_("Buscar contacto"),
+            ayuda_texto=_("Escribe parte del nombre, @usuario o teléfono para filtrar la lista de contactos."),
+        )
+        self.txt_filtro.Bind(wx.EVT_TEXT, lambda e: self._filtrar())
+        fila_busq.Add(self.txt_filtro, 1, wx.EXPAND | wx.RIGHT, 6)
+        self.btn_refrescar = wx.Button(self, label=_("&Actualizar contactos"))
+        self.btn_refrescar.Bind(wx.EVT_BUTTON, lambda e: self._cargar_contactos(forzar_red=True))
+        fila_busq.Add(self.btn_refrescar, 0, wx.ALIGN_CENTER_VERTICAL)
+        s.Add(fila_busq, 0, wx.EXPAND | wx.ALL, 8)
+
+        self.lbl_lista = wx.StaticText(self, label=_("Contactos y chats (marca con Espacio a quién quieres añadir):"))
+        s.Add(self.lbl_lista, 0, wx.LEFT | wx.RIGHT, 8)
+        self.lista_contactos = AccessibleCheckListBox(
+            self, choices=[_("Cargando contactos...")], name=_("Contactos para añadir"),
+        )
+        self.lista_contactos.SetHelpText(_("Usa las flechas para recorrer los contactos y Espacio para marcar o desmarcar varios."))
+        self.lista_contactos.Bind(wx.EVT_CHECKLISTBOX, self._on_check_contacto)
+        s.Add(self.lista_contactos, 1, wx.EXPAND | wx.ALL, 8)
+
+        s.Add(wx.StaticText(self, label=_("O escribe manualmente (@usuario o ID, uno por línea o separados por comas):")),
+              0, wx.LEFT | wx.RIGHT, 8)
+        self.txt_manual = AccessibleTextCtrl(
+            self, style=wx.TE_MULTILINE, size=(-1, 68),
+            name=_("Usuarios manuales"),
+            ayuda_texto=_("Opcional: añade @usuarios o IDs numéricos que no aparezcan en tus contactos."),
+        )
+        s.Add(self.txt_manual, 0, wx.EXPAND | wx.ALL, 8)
+
+        fila_btn = wx.BoxSizer(wx.HORIZONTAL)
+        self.lbl_sel = wx.StaticText(self, label=_("Seleccionados de la lista: 0"))
+        fila_btn.Add(self.lbl_sel, 1, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 8)
+        self.btn_ok = wx.Button(self, wx.ID_OK, _("&Añadir al grupo"))
+        self.btn_ok.SetDefault()
+        fila_btn.Add(self.btn_ok, 0, wx.ALL, 6)
+        fila_btn.Add(wx.Button(self, wx.ID_CANCEL, _("&Cancelar")), 0, wx.ALL, 6)
+        s.Add(fila_btn, 0, wx.EXPAND | wx.BOTTOM, 4)
+        self.SetSizer(s)
+        self.txt_filtro.SetFocus()
+
+    def _cargar_contactos(self, forzar_red: bool = False):
+        if forzar_red:
+            speak(_("Actualizando contactos..."), interrupt=True)
+
+        def _bg(ctx):
+            return cargar_contactos_y_chats(self.tg_svc, self.account_id, forzar_red=forzar_red)
+
+        def _fin(lista, err):
+            if not self:
+                return
+            excl = self._excluidos
+            self._contactos = [c for c in (lista or []) if c.get("id") not in excl]
+            self._filtrar()
+            if forzar_red:
+                speak(_("{0} contactos disponibles.").format(len(self._contactos)), interrupt=True)
+
+        task_manager.start_task(_bg, callback=_fin, pass_context=True)
+
+    def _filtrar(self):
+        q = (self.txt_filtro.GetValue() or "").strip()
+        if not self._contactos:
+            self._filtrados = []
+            self.lista_contactos.Set([_("(No hay contactos disponibles; escribe @usuario o ID abajo)")])
+            return
+        if q:
+            coinc = [c for c in self._contactos if coincide_busqueda_contacto(c, q)]
+        else:
+            coinc = list(self._contactos)
+        self._filtrados = coinc
+        if not coinc:
+            self.lista_contactos.Set([_("(Ningún contacto coincide con «{0}»)").format(q)])
+            return
+        self.lista_contactos.Set([etiqueta_contacto(c) for c in coinc])
+        for i, c in enumerate(coinc):
+            if c.get("id") in self._seleccionados:
+                self.lista_contactos.Check(i, True)
+
+    def _on_check_contacto(self, event):
+        idx = event.GetSelection()
+        if 0 <= idx < len(self._filtrados):
+            uid = self._filtrados[idx].get("id")
+            if uid is not None:
+                if self.lista_contactos.IsChecked(idx):
+                    self._seleccionados.add(uid)
+                else:
+                    self._seleccionados.discard(uid)
+            self.lbl_sel.SetLabel(_("Seleccionados de la lista: {0}").format(len(self._seleccionados)))
+        event.Skip()
+
+    def obtener_ids(self) -> list:
+        """Devuelve la lista ordenada y sin duplicados de IDs y @usuarios a añadir."""
+        salida = []
+        vistos = set()
+        for c in self._contactos:
+            uid = c.get("id")
+            if uid in self._seleccionados and uid not in vistos:
+                vistos.add(uid)
+                salida.append(uid)
+        for uid in self._seleccionados:
+            if uid not in vistos:
+                vistos.add(uid)
+                salida.append(uid)
+        raw_manual = (self.txt_manual.GetValue() or "").replace(",", "\n")
+        for linea in raw_manual.splitlines():
+            v = linea.strip()
+            if not v:
+                continue
+            val = int(v) if v.lstrip("-").isdigit() else v
+            clave = str(val).lower()
+            if clave not in {str(x).lower() for x in vistos}:
+                vistos.add(val)
+                salida.append(val)
+        return salida
 
 
 class TelegramAdminDialog(wx.Dialog):
@@ -51,6 +201,11 @@ class TelegramAdminDialog(wx.Dialog):
         b2 = wx.Button(self, label=_("Crear en&lace de invitación"))
         b2.Bind(wx.EVT_BUTTON, self._on_invitacion)
         fila.Add(b2, 0, wx.ALL, 4)
+        if self.chat_type != "channel":
+            b_add = wx.Button(self, label=_("&Añadir miembros..."))
+            b_add.SetHelpText(_("Selecciona contactos de tu agenda o escribe @usuarios/IDs para añadirlos al grupo."))
+            b_add.Bind(wx.EVT_BUTTON, lambda e: self._adm_anadir_miembros())
+            fila.Add(b_add, 0, wx.ALL, 4)
         if self.chat_type == "supergroup":
             b3 = wx.Button(self, label=_("Crear &tema..."))
             b3.Bind(wx.EVT_BUTTON, self._on_crear_tema)
@@ -242,6 +397,25 @@ class TelegramAdminDialog(wx.Dialog):
                     wx.TheClipboard.Close()
                 notificar(_("Enlace de invitación creado y copiado al portapapeles."))
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
+
+    def _on_copiar_enlace(self, event=None):
+        """Copia al portapapeles el enlace público o de invitación del chat si existe."""
+        info = getattr(self, "_info", None) or {}
+        if not info:
+            speak(_("Espera un momento mientras termina de cargar la información del chat."), interrupt=True)
+            return
+        enlace = (info.get("enlace") or "").strip()
+        if not enlace and info.get("username"):
+            enlace = f"https://t.me/{str(info['username']).lstrip('@')}"
+        if not enlace:
+            speak(_("Este chat no tiene enlace aún. Pulsa «Crear enlace de invitación» para generar uno."), interrupt=True)
+            return
+        if wx.TheClipboard.Open():
+            wx.TheClipboard.SetData(wx.TextDataObject(enlace))
+            wx.TheClipboard.Close()
+            notificar(_("Enlace copiado al portapapeles: {0}").format(enlace))
+        else:
+            speak(_("No se pudo abrir el portapapeles."), interrupt=True)
 
     def _on_gestionar_temas(self, event):
         """Lista los temas del foro con el diálogo accesible para abrir, crear, renombrar, cerrar/reabrir, fijar o borrar."""
@@ -463,21 +637,36 @@ class TelegramAdminDialog(wx.Dialog):
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
 
     def _adm_anadir_miembros(self):
-        from .accessible_controls import CustomTextEntryDialog
-        d = CustomTextEntryDialog(self, _("Usuarios a añadir (@usuario o id, uno por línea):"),
-                                  _("Añadir miembros"), multiline=True)
-        if d.ShowModal() != wx.ID_OK:
-            d.Destroy(); return
-        ids = []
-        for linea in d.GetValue().splitlines():
-            v = linea.strip()
-            if v:
-                ids.append(int(v) if v.lstrip("-").isdigit() else v)
-        d.Destroy()
+        excl = {m.get("id") for m in (getattr(self, "_miembros", None) or []) if m.get("id") is not None}
+        dlg = AnadirMiembrosDialog(self, self.account_id, excluidos=excl, tg_svc=telegram_service)
+        ok = dlg.ShowModal() == wx.ID_OK
+        ids = dlg.obtener_ids() if ok else []
+        dlg.Destroy()
         if not ids:
+            if ok:
+                notificar(_("No seleccionaste ni escribiste ningún usuario."))
             return
-        self._adm_run(lambda: telegram_service.añadir_miembros(self.account_id, self.chat_id, ids),
-                      _("Miembros añadidos."), _("Añadiendo..."))
+
+        def _bg(ctx):
+            return telegram_service.añadir_miembros(self.account_id, self.chat_id, ids)
+
+        def _finish(_res, err):
+            if err:
+                txt = str(err)
+                if "PRIVACY" in txt.upper() or "UserPrivacyRestricted" in txt:
+                    notificar(_(
+                        "No se pudo añadir directamente por ajustes de privacidad del usuario. "
+                        "Usa «Crear enlace de invitación» o «Copiar enlace del chat» para invitarlo."
+                    ))
+                else:
+                    notificar(_("Error: {0}").format(txt))
+            else:
+                notificar(_("Miembros añadidos."))
+                self._cargar_miembros()
+                self._cargar_info()
+
+        speak(_("Añadiendo..."), interrupt=True)
+        task_manager.start_task(_bg, callback=_finish, pass_context=True)
 
     def _adm_transferir(self):
         from .accessible_controls import CustomTextEntryDialog
@@ -1100,16 +1289,16 @@ class TelegramPropiedadesDialog(wx.Dialog):
         cat = self._cat_activa()
         if not cat:
             return
-        q = (self.txt_buscar_media.GetValue() or "").strip().lower()
+        qn = normalizar_para_busqueda(self.txt_buscar_media.GetValue() or "").strip()
         items = self._listas[cat].get("items", [])
-        if not q:
+        if not qn:
             self._pintar_categoria(cat, items)
             self.lbl_buscar.SetLabel("")
             return
         filtrados = [it for it in items
-                     if q in (it.get("file_name") or "").lower()
-                     or q in (it.get("texto") or "").lower()
-                     or q in (it.get("caption") or "").lower()]
+                     if qn in normalizar_para_busqueda(it.get("file_name") or "")
+                     or qn in normalizar_para_busqueda(it.get("texto") or "")
+                     or qn in normalizar_para_busqueda(it.get("caption") or "")]
         self._pintar_categoria(cat, filtrados)
         self.lbl_buscar.SetLabel(_("{0} de {1}").format(len(filtrados), len(items)))
 

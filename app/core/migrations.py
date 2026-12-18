@@ -144,9 +144,24 @@ def ejecutar_migraciones():
         db.execute("DROP TABLE IF EXISTS tgdrive_items;")
 
     db.execute("""
+    CREATE TABLE IF NOT EXISTS tgdrive_drives (
+        id TEXT PRIMARY KEY,
+        account_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        channel_id INTEGER,
+        manifest_msg_id INTEGER,
+        is_default INTEGER DEFAULT 0,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY(account_id) REFERENCES accounts(id) ON DELETE CASCADE
+    );
+    """)
+    db.execute("CREATE INDEX IF NOT EXISTS idx_tgdrive_drives_acc ON tgdrive_drives(account_id, is_default DESC, created_at);")
+
+    db.execute("""
     CREATE TABLE IF NOT EXISTS tgdrive_items (
         id TEXT PRIMARY KEY,
         account_id INTEGER NOT NULL,
+        drive_id TEXT,
         channel_id INTEGER,
         parent_id TEXT,
         name TEXT NOT NULL,
@@ -194,6 +209,7 @@ def ejecutar_migraciones():
     CREATE TABLE IF NOT EXISTS tgdrive_transfers (
         id TEXT PRIMARY KEY,
         account_id INTEGER,
+        drive_id TEXT,
         item_id TEXT,
         parent_id TEXT,
         carpeta_destino TEXT,
@@ -217,11 +233,62 @@ def ejecutar_migraciones():
     CREATE TABLE IF NOT EXISTS tgdrive_pending_deletes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         account_id INTEGER,
+        drive_id TEXT,
         channel_id INTEGER,
         message_id INTEGER,
         created_at TEXT
     );
     """)
+
+    db.execute("""
+    CREATE TABLE IF NOT EXISTS tgdrive_sync_pairs (
+        id TEXT PRIMARY KEY,
+        account_id INTEGER NOT NULL,
+        drive_id TEXT NOT NULL,
+        nombre TEXT NOT NULL,
+        local_dir TEXT NOT NULL,
+        remote_parent_id TEXT,
+        enabled INTEGER DEFAULT 1,
+        interval_min INTEGER DEFAULT 15,
+        mirror_deletes INTEGER DEFAULT 0,
+        hash_mode TEXT DEFAULT 'sha256',
+        watch_changes INTEGER DEFAULT 1,
+        last_sync_at TEXT,
+        last_status TEXT,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY(account_id) REFERENCES accounts(id) ON DELETE CASCADE
+    );
+    """)
+    db.execute("CREATE INDEX IF NOT EXISTS idx_tgdrive_sync_pairs_acc ON tgdrive_sync_pairs(account_id, drive_id);")
+
+    db.execute("""
+    CREATE TABLE IF NOT EXISTS tgdrive_sync_state (
+        pair_id TEXT NOT NULL,
+        rel_path TEXT NOT NULL,
+        last_size INTEGER DEFAULT 0,
+        last_mtime_ns INTEGER DEFAULT 0,
+        last_hash TEXT,
+        remote_item_id TEXT,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY(pair_id, rel_path),
+        FOREIGN KEY(pair_id) REFERENCES tgdrive_sync_pairs(id) ON DELETE CASCADE
+    );
+    """)
+
+    db.execute("""
+    CREATE TABLE IF NOT EXISTS tgdrive_sync_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        pair_id TEXT NOT NULL,
+        drive_id TEXT NOT NULL,
+        timestamp TEXT NOT NULL,
+        rel_path TEXT DEFAULT '',
+        accion TEXT NOT NULL,
+        detalle TEXT DEFAULT '',
+        es_error INTEGER DEFAULT 0
+    );
+    """)
+    db.execute("CREATE INDEX IF NOT EXISTS idx_tgdrive_sync_logs_pair ON tgdrive_sync_logs(pair_id, id DESC);")
+    db.execute("CREATE INDEX IF NOT EXISTS idx_tgdrive_sync_logs_drv ON tgdrive_sync_logs(drive_id, id DESC);")
 
     db.execute("""
     CREATE TABLE IF NOT EXISTS play_history (
@@ -296,6 +363,55 @@ def ejecutar_migraciones():
             topic_id INTEGER NOT NULL,
             unread_count INTEGER DEFAULT 0,
             last_read_message_id INTEGER DEFAULT 0
+        );
+        """)
+        db.execute("""
+        CREATE TABLE IF NOT EXISTS telegram_message_translations (
+            account_id INTEGER NOT NULL,
+            chat_id INTEGER NOT NULL,
+            message_id INTEGER NOT NULL,
+            target_lang TEXT NOT NULL DEFAULT '',
+            translated_text TEXT NOT NULL DEFAULT '',
+            original_text TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY (account_id, chat_id, message_id)
+        );
+        """)
+        for tbl in ("tgdrive_items", "tgdrive_transfers", "tgdrive_pending_deletes"):
+            cols_t = [r[1] for r in db.query(f"PRAGMA table_info({tbl})")]
+            if "drive_id" not in cols_t:
+                try:
+                    db.execute(f"ALTER TABLE {tbl} ADD COLUMN drive_id TEXT;")
+                except Exception:
+                    pass
+        db.execute("CREATE INDEX IF NOT EXISTS idx_tgdrive_items_drive ON tgdrive_items(account_id, drive_id, parent_id, estado);")
+        cols_sync = [r[1] for r in db.query("PRAGMA table_info(tgdrive_sync_pairs)")]
+        if "watch_changes" not in cols_sync:
+            try:
+                db.execute("ALTER TABLE tgdrive_sync_pairs ADD COLUMN watch_changes INTEGER DEFAULT 1;")
+            except Exception:
+                pass
+        cols_drv = [r[1] for r in db.query("PRAGMA table_info(tgdrive_drives)")]
+        if "enc_mode" not in cols_drv:
+            try:
+                db.execute("ALTER TABLE tgdrive_drives ADD COLUMN enc_mode TEXT DEFAULT 'global';")
+            except Exception:
+                pass
+        if "role_status" not in cols_drv:
+            try:
+                db.execute("ALTER TABLE tgdrive_drives ADD COLUMN role_status TEXT DEFAULT 'owner';")
+            except Exception:
+                pass
+        db.execute("""
+        CREATE TABLE IF NOT EXISTS tgdrive_share_pending (
+            id TEXT PRIMARY KEY,
+            account_id INTEGER NOT NULL,
+            drive_id TEXT NOT NULL,
+            channel_id INTEGER NOT NULL,
+            target_user_id INTEGER,
+            target_username TEXT DEFAULT '',
+            target_name TEXT DEFAULT '',
+            invite_link TEXT DEFAULT '',
+            created_at TEXT NOT NULL
         );
         """)
     except Exception as ex:

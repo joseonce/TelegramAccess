@@ -41,10 +41,11 @@
 | **Ctrl+Mayús+R** | Mejorar la redacción del mensaje (o selección) con Inteligencia Artificial |
 | **Ctrl+Mayús+T** | Abrir *Redactar traduciendo* (escribir en tu idioma y pegar la traducción) |
 | **Ctrl+Mayús+J** | Insertar fragmentos de texto o respuestas guardadas (snippets) |
+| **Ctrl+Mayús+E** | Abrir selector accesible de emojis y emoticonos para insertar en el cursor |
 | **Ctrl+Espacio** | Autocompletar una `@mención` con un miembro del grupo/supergrupo |
 | **Ctrl+M** | Abrir el menú contextual del mensaje enfocado sin salir del editor |
 | **Tab / Mayús+Tab** | Avanzar hacia los botones (Enviar, Mejorar redacción, Adjuntar...) o volver a la lista de mensajes |
-| **Ctrl+V** | Pegar archivos o imágenes/capturas del portapapeles abriendo la ventana previa de comentario (si es texto en el editor, lo pega normalmente) |
+| **Ctrl+V** | Sensible al portapapeles: si hay archivos o imágenes, abre la ventana previa de envío; si es texto, lo pega en el cuadro de redacción aunque el foco esté en la lista de mensajes |
 | **Escape** | Devolver el foco al listado de mensajes; desde la conversación filtrada de un tema, vuelve a la lista de temas enfocando ese tema |
 | **Alt+Intro** | Abrir Propiedades del chat actual |
 | **Alt+A** | Abrir **Temas del foro...** para filtrar, publicar o gestionar temas (en supergrupos foro) |
@@ -55,14 +56,14 @@
 | **Espacio** | Reproducir / pausar nota de voz, audio o vídeo; o abrir botones interactivos si es un mensaje de bot |
 | **F5** (o **Alt+Z**) | Actualizar mensajes de la conversación desde el servidor |
 | **Supr** | Borrar el mensaje enfocado (con confirmación) |
-| **Intro** | Ver el mensaje completo / abrir enlace web o menú de acciones |
-| **Ctrl+Espacio** | Marcar o desmarcar el mensaje enfocado para compartirlo en lote |
+| **Intro** | Abrir enlace web del mensaje (o abrir sus botones si es un bot sin enlaces) / menú de acciones |
+| **Ctrl+Espacio** | Marcar o desmarcar el mensaje enfocado para compartirlo o borrarlo en lote |
 | **Ctrl+Mayús+C** | Abrir el diálogo para compartir los mensajes marcados (o el enfocado) con otros chats |
 | **Ctrl+T** | Traducir el texto del mensaje |
 | **Ctrl+I** | Describir con Inteligencia Artificial la imagen del mensaje |
 | **Ctrl+Mayús+D** | Leer y mostrar la descripción o pie del mensaje multimedia |
 | **Escribir cualquier carácter** | Llevar automáticamente el foco al cuadro de redacción insertando esa letra para seguir escribiendo |
-| **Ctrl+C** | Copiar el texto del mensaje al portapapeles |
+| **Ctrl+C** | Copiar el archivo adjunto (audio, vídeo, foto o documento; lo descarga si hace falta) o el texto del mensaje al portapapeles |
 | **Flecha Izquierda / Derecha** | Navegar columna a columna por la fila del mensaje |
 | **Ctrl+1 .. Ctrl+9** | Leer directamente la columna 1..9 del mensaje enfocado |
 | **Tecla Aplicaciones**, **Mayús+F10** o **Ctrl+M** | Menú del mensaje: responder, fijar, reaccionar, editar, borrar, resumir con IA, describir imagen con IA, adjuntos, modelo de lectura... |
@@ -83,7 +84,7 @@
 | **Ctrl+Mayús+U** | Subir una carpeta completa manteniendo su estructura interna | Lista de la nube |
 | **Ctrl+D** | Descargar los elementos seleccionados | Lista de la nube |
 | **Ctrl+F** | Buscar archivos o carpetas por nombre | Lista de la nube |
-| **Ctrl+F2** | Cambiar el nombre del elemento enfocado | Lista de la nube |
+| **F2** / **Ctrl+F2** | Cambiar el nombre del elemento enfocado (**F2** pausa primero si hay audio reproduciéndose) | Lista de la nube |
 | **Supr** | Enviar el elemento enfocado a la papelera | Lista de la nube |
 | **Mayús+Supr** | Eliminar definitivamente el elemento de la nube | Lista de la nube |
 | **Espacio** | Marcar / desmarcar elemento para operar sobre varios a la vez | Lista de la nube |
@@ -91,6 +92,7 @@
 | **Ctrl+X** / **Ctrl+C** / **Ctrl+V** | Cortar / Copiar / Pegar elementos (Ctrl+V también pega archivos/carpetas del Explorador de Windows) | Lista de la nube |
 | **Alt+Intro** | Ver propiedades del archivo o carpeta | Lista de la nube |
 | **Ctrl+Mayús+B** | Leer la barra de estado de Telegram Drive (transferencias, espacio, elementos) | Ventana de la nube |
+| **Ctrl+Mayús+D** | Cambiar de nube dentro de Telegram Drive | Ventana de la nube |
 | **Espacio / Ctrl+A / Supr / Escape** | En *Transferencias*: marcar, marcar todo, quitar transferencia terminada y volver a Drive | Ventana de transferencias |
 | **Escape** | Cerrar Telegram Drive | Ventana de la nube |
 

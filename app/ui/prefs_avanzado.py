@@ -7,7 +7,7 @@ import wx
 import logging
 from app.core.config_manager import config
 from app.core.speech import speak, notificar
-from .accessible_controls import AccessibleSlider, AccessibleTextCtrl, AccessibleCheckListBox
+from .accessible_controls import AccessibleSlider, AccessibleTextCtrl, AccessibleCheckListBox, agregar_campo_contrasena
 
 log = logging.getLogger(__name__)
 
@@ -234,6 +234,46 @@ class _PrefAvanzadoMixin:
         self.cb_save_translation_history.SetValue(config.get("translation", "save_history", True))
         sizer.Add(self.cb_save_translation_history, 0, wx.ALL, 8)
 
+        self.cb_keep_translated_in_list = wx.CheckBox(
+            panel, label=_("Mantener el mensaje traducido en la lista de mensajes"),
+            name=_("Mantener traducción en la lista"))
+        self.cb_keep_translated_in_list.SetValue(config.get("translation", "keep_translated_in_list", True))
+        self.cb_keep_translated_in_list.SetHelpText(_(
+            "Sustituye el texto del mensaje en la lista por su traducción (pudiendo volver al original con Ctrl+T o desde el menú)."))
+        sizer.Add(self.cb_keep_translated_in_list, 0, wx.ALL, 5)
+
+        self.cb_persist_translated = wx.CheckBox(
+            panel, label=_("Recordar los mensajes traducidos al cerrar y volver a abrir el chat"),
+            name=_("Recordar traducciones en la lista"))
+        self.cb_persist_translated.SetValue(config.get("translation", "persist_translated_in_list", True))
+        self.cb_persist_translated.SetHelpText(_(
+            "Conserva las traducciones mostradas en la lista de mensajes aunque cierres y vuelvas a abrir la conversación."))
+        sizer.Add(self.cb_persist_translated, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 5)
+
+        self.cb_translated_prefix = wx.CheckBox(
+            panel, label=_("Indicar «Traducido» delante del mensaje traducido (en la lista y al leerlo)"),
+            name=_("Marca de mensaje traducido"))
+        self.cb_translated_prefix.SetValue(config.get("translation", "translated_prefix", True))
+        self.cb_translated_prefix.SetHelpText(_(
+            "Si está marcada, se antepone «[Traducido]» en la lista y se anuncia «Traducido» al traducir; "
+            "si la desmarcas, se muestra y se lee directamente el texto traducido."))
+        sizer.Add(self.cb_translated_prefix, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 5)
+
+        self.cb_show_translate_dialog = wx.CheckBox(
+            panel, label=_("Mostrar también una ventana emergente con el texto completo al traducir"),
+            name=_("Mostrar ventana al traducir"))
+        self.cb_show_translate_dialog.SetValue(config.get("translation", "show_dialog_on_translate", True))
+        self.cb_show_translate_dialog.SetHelpText(_(
+            "Si la desactivas junto con «Mantener el mensaje traducido en la lista», al pulsar Ctrl+T traduce directamente sobre la lista y lo lee en voz sin abrir ventanas adicionales."))
+        sizer.Add(self.cb_show_translate_dialog, 0, wx.ALL, 5)
+
+        def _sync_trad_opts(_evt=None):
+            activo = self.cb_keep_translated_in_list.GetValue()
+            self.cb_persist_translated.Enable(activo)
+
+        self.cb_keep_translated_in_list.Bind(wx.EVT_CHECKBOX, _sync_trad_opts)
+        _sync_trad_opts()
+
         panel.SetSizer(sizer)
         return panel
 
@@ -278,11 +318,14 @@ class _PrefAvanzadoMixin:
         sizer.Add(self.txt_proxy_user, 0, wx.EXPAND | wx.ALL, 5)
 
         sizer.Add(wx.StaticText(panel, label=_("Contraseña (opcional):")), 0, wx.LEFT | wx.TOP, 5)
-        self.txt_proxy_pass = AccessibleTextCtrl(
-            panel, value=str(config.get("proxy", "password", "")),
-            style=wx.TE_PASSWORD,
-            name=_("Contraseña del proxy"))
-        sizer.Add(self.txt_proxy_pass, 0, wx.EXPAND | wx.ALL, 5)
+        self.txt_proxy_pass, self.btn_proxy_pass_mostrar = agregar_campo_contrasena(
+            self,
+            "txt_proxy_pass",
+            panel,
+            sizer,
+            value=str(config.get("proxy", "password", "")),
+            name=_("Contraseña del proxy"),
+        )
 
         panel.SetSizer(sizer)
         return panel

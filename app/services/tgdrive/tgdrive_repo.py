@@ -13,7 +13,7 @@ from typing import List, Optional, Dict, Any
 
 from app.core.database import db
 from .tgdrive_models import (
-    ItemNube, ParteNube, TIPO_CARPETA, TIPO_ARCHIVO,
+    NubeDrive, ItemNube, ParteNube, TIPO_CARPETA, TIPO_ARCHIVO,
     ESTADO_NORMAL, ESTADO_PAPELERA, ESTADO_INCOMPLETO, ESTADO_ELIMINADO, META_VERSION)
 
 import logging
@@ -29,7 +29,172 @@ def _nuevo_uuid() -> str:
 
 
 class TgDriveRepo:
-    """Acceso a datos de Telegram Drive. Todos los métodos trabajan sobre UNA cuenta."""
+    """Acceso a datos de Telegram Drive. Soporta múltiples nubes independientes por cuenta."""
+
+    # ---------------------------------------------------------------- nubes (multi-drive)
+    @staticmethod
+    def _fila_a_nube(r) -> NubeDrive:
+        enc_mode = (r[7] if len(r) > 7 and r[7] else "global")
+        role_status = (r[8] if len(r) > 8 and r[8] else "owner")
+        return NubeDrive(
+            id=r[0], account_id=r[1], name=r[2], channel_id=r[3],
+            manifest_msg_id=r[4], is_default=bool(r[5]), created_at=r[6] or "",
+            enc_mode=enc_mode, role_status=role_status,
+        )
+
+    _COLS_NUBE = "id, account_id, name, channel_id, manifest_msg_id, is_default, created_at, COALESCE(enc_mode, 'global'), COALESCE(role_status, 'owner')"
+
+    def asegurar_nube_por_defecto(self, account_id: int) -> Optional[NubeDrive]:
+        """Devuelve la nube predeterminada de la cuenta; si existen datos previos del modo de
+        una sola nube (config o items sin `drive_id`), los migra automáticamente."""
+        fila = db.query_one(
+            f"SELECT {self._COLS_NUBE} FROM tgdrive_drives WHERE account_id = ? "
+            "ORDER BY is_default DESC, created_at ASC LIMIT 1",
+            (account_id,),
+        )
+        if fila:
+            nube = self._fila_a_nube(fila)
+            self._asignar_huerfanos_a_nube(account_id, nube.id)
+            return nube
+
+        from app.core.config_manager import config
+        cfg = config.get("telegram_drive", str(account_id), {}) or {}
+        if not isinstance(cfg, dict):
+            cfg = {}
+        cid = cfg.get("channel_id")
+        mid = cfg.get("manifest_msg_id")
+        titulo = (cfg.get("titulo") or "").strip() or "Telegram Drive"
+        hay_items = db.query_one(
+            "SELECT channel_id FROM tgdrive_items WHERE account_id = ? LIMIT 1",
+            (account_id,),
+        )
+        if not cid and not hay_items:
+            return None
+        if not cid and hay_items and hay_items[0]:
+            cid = hay_items[0]
+        nube = self.crear_nube_registro(
+            account_id, titulo, channel_id=int(cid) if cid else None,
+            manifest_msg_id=int(mid) if mid else None, is_default=True,
+        )
+        self._asignar_huerfanos_a_nube(account_id, nube.id)
+        return nube
+
+    @staticmethod
+    def _asignar_huerfanos_a_nube(account_id: int, drive_id: str):
+        for tbl in ("tgdrive_items", "tgdrive_transfers", "tgdrive_pending_deletes"):
+            try:
+                db.execute(
+                    f"UPDATE {tbl} SET drive_id = ? WHERE account_id = ? AND (drive_id IS NULL OR drive_id = '')",
+                    (drive_id, account_id),
+                )
+            except Exception:
+                pass
+
+    def listar_nubes(self, account_id: int) -> List[NubeDrive]:
+        self.asegurar_nube_por_defecto(account_id)
+        filas = db.query(
+            f"SELECT {self._COLS_NUBE} FROM tgdrive_drives WHERE account_id = ? "
+            "ORDER BY is_default DESC, created_at ASC, name COLLATE NOCASE",
+            (account_id,),
+        )
+        return [self._fila_a_nube(r) for r in filas]
+
+    def obtener_nube(self, drive_id: str) -> Optional[NubeDrive]:
+        if not drive_id:
+            return None
+        r = db.query_one(f"SELECT {self._COLS_NUBE} FROM tgdrive_drives WHERE id = ?", (drive_id,))
+        return self._fila_a_nube(r) if r else None
+
+    def obtener_nube_por_defecto(self, account_id: int) -> Optional[NubeDrive]:
+        return self.asegurar_nube_por_defecto(account_id)
+
+    def crear_nube_registro(self, account_id: int, name: str, channel_id: Optional[int] = None,
+                            manifest_msg_id: Optional[int] = None, is_default: bool = False,
+                            drive_id: Optional[str] = None, enc_mode: str = "global",
+                            role_status: str = "owner") -> NubeDrive:
+        did = drive_id or _nuevo_uuid()
+        ahora = _ahora()
+        existen = db.query_one("SELECT COUNT(*) FROM tgdrive_drives WHERE account_id = ?", (account_id,))
+        marcar_def = bool(is_default) or not (existen and existen[0])
+        if marcar_def:
+            db.execute("UPDATE tgdrive_drives SET is_default = 0 WHERE account_id = ?", (account_id,))
+        modo = enc_mode if enc_mode in ("global", "none", "custom") else "global"
+        rol = role_status if role_status in ("owner", "write", "read") else "owner"
+        db.execute(
+            "INSERT INTO tgdrive_drives (id, account_id, name, channel_id, manifest_msg_id, is_default, created_at, enc_mode, role_status) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (did, account_id, (name or "Telegram Drive").strip(),
+             int(channel_id) if channel_id else None,
+             int(manifest_msg_id) if manifest_msg_id else None,
+             1 if marcar_def else 0, ahora, modo, rol),
+        )
+        return self.obtener_nube(did)
+
+    def actualizar_rol_nube(self, drive_id: str, role_status: str) -> bool:
+        n = self.obtener_nube(drive_id)
+        if not n:
+            return False
+        rol = role_status if role_status in ("owner", "write", "read") else "owner"
+        db.execute("UPDATE tgdrive_drives SET role_status = ? WHERE id = ?", (rol, drive_id))
+        return True
+
+    def actualizar_cifrado_nube(self, drive_id: str, enc_mode: str) -> bool:
+        n = self.obtener_nube(drive_id)
+        if not n:
+            return False
+        modo = enc_mode if enc_mode in ("global", "none", "custom") else "global"
+        db.execute("UPDATE tgdrive_drives SET enc_mode = ? WHERE id = ?", (modo, drive_id))
+        return True
+
+    def renombrar_nube(self, drive_id: str, nuevo_nombre: str) -> bool:
+        n = self.obtener_nube(drive_id)
+        if not n or not (nuevo_nombre or "").strip():
+            return False
+        db.execute("UPDATE tgdrive_drives SET name = ? WHERE id = ?", (nuevo_nombre.strip(), drive_id))
+        return True
+
+    def establecer_nube_por_defecto(self, account_id: int, drive_id: str) -> bool:
+        n = self.obtener_nube(drive_id)
+        if not n or n.account_id != account_id:
+            return False
+        db.execute("UPDATE tgdrive_drives SET is_default = 0 WHERE account_id = ?", (account_id,))
+        db.execute("UPDATE tgdrive_drives SET is_default = 1 WHERE id = ?", (drive_id,))
+        return True
+
+    def actualizar_canal_nube(self, drive_id: str, channel_id: Optional[int],
+                              manifest_msg_id: Any = ...) -> bool:
+        n = self.obtener_nube(drive_id)
+        if not n:
+            return False
+        if manifest_msg_id is ...:
+            db.execute("UPDATE tgdrive_drives SET channel_id = ? WHERE id = ?",
+                       (int(channel_id) if channel_id else None, drive_id))
+        else:
+            db.execute("UPDATE tgdrive_drives SET channel_id = ?, manifest_msg_id = ? WHERE id = ?",
+                       (int(channel_id) if channel_id else None,
+                        int(manifest_msg_id) if manifest_msg_id else None, drive_id))
+        return True
+
+    def eliminar_registro_nube(self, drive_id: str) -> bool:
+        n = self.obtener_nube(drive_id)
+        if not n:
+            return False
+        era_def = n.is_default
+        db.execute("DELETE FROM tgdrive_drives WHERE id = ?", (drive_id,))
+        if era_def:
+            sig = db.query_one(
+                "SELECT id FROM tgdrive_drives WHERE account_id = ? ORDER BY created_at ASC LIMIT 1",
+                (n.account_id,),
+            )
+            if sig:
+                db.execute("UPDATE tgdrive_drives SET is_default = 1 WHERE id = ?", (sig[0],))
+        return True
+
+    def _resolver_drive_id(self, account_id: int, drive_id: Optional[str]) -> Optional[str]:
+        if drive_id is not None:
+            return drive_id
+        n = self.asegurar_nube_por_defecto(account_id)
+        return n.id if n else None
 
     # ---------------------------------------------------------------- lectura
     def _fila_a_item(self, r) -> ItemNube:
@@ -39,11 +204,11 @@ class TgDriveRepo:
             created_at=r[10], modified_at=r[11], estado=r[12], trashed_at=r[13],
             original_parent_id=r[14], original_path=r[15], num_parts=r[16] or 1,
             encrypted=bool(r[17]), meta_version=r[18] or META_VERSION,
-            descripcion=r[19] or "")
+            descripcion=r[19] or "", drive_id=r[20])
 
     _COLS = ("id, account_id, channel_id, parent_id, name, tipo, path, size, mime, sha256, "
              "created_at, modified_at, estado, trashed_at, original_parent_id, original_path, "
-             "num_parts, encrypted, meta_version, descripcion")
+             "num_parts, encrypted, meta_version, descripcion, drive_id")
 
     def obtener_item(self, item_id: str) -> Optional[ItemNube]:
         """Devuelve un elemento por su UUID, o None."""
@@ -51,40 +216,70 @@ class TgDriveRepo:
         return self._fila_a_item(r) if r else None
 
     def listar(self, account_id: int, parent_id: Optional[str],
-               estado: str = ESTADO_NORMAL) -> List[ItemNube]:
+               estado: str = ESTADO_NORMAL, drive_id: Optional[str] = None) -> List[ItemNube]:
         """Lista los elementos de una carpeta (parent_id None = raíz), en un estado dado.
         Las CARPETAS van primero, luego los archivos, ambos por nombre."""
+        did = self._resolver_drive_id(account_id, drive_id)
+        cond_d = " AND drive_id = ?" if did else ""
+        params_d = (did,) if did else ()
         if parent_id is None:
-            sql = (f"SELECT {self._COLS} FROM tgdrive_items WHERE account_id = ? "
+            sql = (f"SELECT {self._COLS} FROM tgdrive_items WHERE account_id = ?{cond_d} "
                    "AND parent_id IS NULL AND estado = ? "
                    "ORDER BY CASE tipo WHEN 'folder' THEN 0 ELSE 1 END, name COLLATE NOCASE")
-            filas = db.query(sql, (account_id, estado))
+            filas = db.query(sql, (account_id, *params_d, estado))
         else:
-            sql = (f"SELECT {self._COLS} FROM tgdrive_items WHERE account_id = ? "
+            sql = (f"SELECT {self._COLS} FROM tgdrive_items WHERE account_id = ?{cond_d} "
                    "AND parent_id = ? AND estado = ? "
                    "ORDER BY CASE tipo WHEN 'folder' THEN 0 ELSE 1 END, name COLLATE NOCASE")
-            filas = db.query(sql, (account_id, parent_id, estado))
+            filas = db.query(sql, (account_id, *params_d, parent_id, estado))
         return [self._fila_a_item(r) for r in filas]
 
-    def listar_papelera(self, account_id: int) -> List[ItemNube]:
-        """Elementos en la papelera de una cuenta (los de nivel superior que se enviaron a
-        la papelera; sus descendientes van implícitos)."""
-        filas = db.query(
-            f"SELECT {self._COLS} FROM tgdrive_items WHERE account_id = ? AND estado = ? "
-            "ORDER BY trashed_at DESC", (account_id, ESTADO_PAPELERA))
+    def listar_papelera(self, account_id: int, parent_id: Optional[str] = None,
+                        drive_id: Optional[str] = None) -> List[ItemNube]:
+        """Lista la papelera respetando la jerarquía de carpetas:
+        - Si parent_id es None: devuelve solo los elementos de nivel superior en papelera
+          (aquellos cuyo padre es NULL o no está en la papelera).
+        - Si parent_id tiene valor: devuelve los hijos directos en papelera de esa carpeta."""
+        did = self._resolver_drive_id(account_id, drive_id)
+        cols_pref = ", ".join(f"i.{c.strip()}" for c in self._COLS.split(","))
+        if parent_id is None:
+            cond_d = " AND i.drive_id = ?" if did else ""
+            params_d = (did,) if did else ()
+            filas = db.query(
+                f"SELECT {cols_pref} FROM tgdrive_items i "
+                f"WHERE i.account_id = ?{cond_d} AND i.estado = ? "
+                "AND (i.parent_id IS NULL OR NOT EXISTS ("
+                "    SELECT 1 FROM tgdrive_items p WHERE p.id = i.parent_id AND p.estado = ?"
+                ")) "
+                "ORDER BY CASE i.tipo WHEN 'folder' THEN 0 ELSE 1 END, i.trashed_at DESC, i.name COLLATE NOCASE",
+                (account_id, *params_d, ESTADO_PAPELERA, ESTADO_PAPELERA),
+            )
+        else:
+            cond_d = " AND drive_id = ?" if did else ""
+            params_d = (did,) if did else ()
+            filas = db.query(
+                f"SELECT {self._COLS} FROM tgdrive_items "
+                f"WHERE account_id = ?{cond_d} AND parent_id = ? AND estado = ? "
+                "ORDER BY CASE tipo WHEN 'folder' THEN 0 ELSE 1 END, name COLLATE NOCASE",
+                (account_id, *params_d, parent_id, ESTADO_PAPELERA),
+            )
         return [self._fila_a_item(r) for r in filas]
 
-    def papelera_caducada(self, account_id: int, dias: int) -> List[ItemNube]:
+    def papelera_caducada(self, account_id: int, dias: int,
+                          drive_id: Optional[str] = None) -> List[ItemNube]:
         """Elementos de la papelera cuyo `trashed_at` es más antiguo que `dias` días (para la
         limpieza automática por retención). Si `dias` <= 0, no caduca nada."""
         if not dias or dias <= 0:
             return []
+        did = self._resolver_drive_id(account_id, drive_id)
+        cond_d = " AND drive_id = ?" if did else ""
+        params_d = (did,) if did else ()
         from datetime import timedelta
         limite = (datetime.now() - timedelta(days=int(dias))).isoformat(timespec="seconds")
         filas = db.query(
-            f"SELECT {self._COLS} FROM tgdrive_items WHERE account_id = ? AND estado = ? "
+            f"SELECT {self._COLS} FROM tgdrive_items WHERE account_id = ?{cond_d} AND estado = ? "
             "AND trashed_at IS NOT NULL AND trashed_at < ? ORDER BY trashed_at",
-            (account_id, ESTADO_PAPELERA, limite))
+            (account_id, *params_d, ESTADO_PAPELERA, limite))
         return [self._fila_a_item(r) for r in filas]
 
     def obtener_partes(self, item_id: str) -> List[ParteNube]:
@@ -97,16 +292,22 @@ class TgDriveRepo:
                 for r in filas]
 
     def buscar_por_sha256(self, account_id: int, sha256: str,
-                          encrypted: Optional[bool] = None) -> Optional[ItemNube]:
-        """Busca un archivo YA subido con el mismo contenido (para no volver a subir sus
-        bytes). Solo considera archivos completos y con todas sus partes válidas."""
+                          encrypted: Optional[bool] = None,
+                          drive_id: Optional[str] = None) -> Optional[ItemNube]:
+        """Busca un archivo YA subido con el mismo contenido en la misma nube (para no volver a
+        subir sus bytes). Solo considera archivos completos y con todas sus partes válidas."""
         if not sha256:
             return None
+        did = self._resolver_drive_id(account_id, drive_id)
         sql = (
-            f"SELECT {self._COLS} FROM tgdrive_items WHERE account_id = ? AND sha256 = ? "
-            "AND tipo = 'file' AND estado = 'normal'"
+            f"SELECT {self._COLS} FROM tgdrive_items WHERE account_id = ? "
         )
-        params = [account_id, sha256]
+        params = [account_id]
+        if did:
+            sql += "AND drive_id = ? "
+            params.append(did)
+        sql += "AND sha256 = ? AND tipo = 'file' AND estado = 'normal'"
+        params.append(sha256)
         if encrypted is not None:
             sql += " AND COALESCE(encrypted, 0) = ?"
             params.append(1 if encrypted else 0)
@@ -118,39 +319,88 @@ class TgDriveRepo:
                 return it
         return None
 
-    def buscar(self, account_id: int, texto: str, estado: str = ESTADO_NORMAL) -> List[ItemNube]:
-        """Búsqueda por nombre (subcadena, sin distinguir mayúsculas) en toda la cuenta."""
+    def buscar(self, account_id: int, texto: str, estado: str = ESTADO_NORMAL,
+               drive_id: Optional[str] = None) -> List[ItemNube]:
+        """Búsqueda por nombre (subcadena, sin distinguir mayúsculas) en la nube."""
+        did = self._resolver_drive_id(account_id, drive_id)
+        cond_d = " AND drive_id = ?" if did else ""
+        params_d = (did,) if did else ()
         patron = f"%{(texto or '').strip()}%"
         filas = db.query(
-            f"SELECT {self._COLS} FROM tgdrive_items WHERE account_id = ? AND estado = ? "
+            f"SELECT {self._COLS} FROM tgdrive_items WHERE account_id = ?{cond_d} AND estado = ? "
             "AND name LIKE ? COLLATE NOCASE "
             "ORDER BY CASE tipo WHEN 'folder' THEN 0 ELSE 1 END, name COLLATE NOCASE LIMIT 500",
-            (account_id, estado, patron))
+            (account_id, *params_d, estado, patron))
         return [self._fila_a_item(r) for r in filas]
 
-    def existe_nombre(self, account_id: int, parent_id: Optional[str], name: str) -> bool:
-        """True si ya hay un elemento (normal) con ese nombre en la carpeta."""
-        if parent_id is None:
-            r = db.query_one("SELECT 1 FROM tgdrive_items WHERE account_id = ? "
-                             "AND parent_id IS NULL AND name = ? AND estado = 'normal'",
-                             (account_id, name))
-        else:
-            r = db.query_one("SELECT 1 FROM tgdrive_items WHERE account_id = ? "
-                             "AND parent_id = ? AND name = ? AND estado = 'normal'",
-                             (account_id, parent_id, name))
-        return r is not None
+    def tamanos_carpetas(self, account_id: int, folder_ids: List[str],
+                         estado: str = ESTADO_NORMAL,
+                         drive_id: Optional[str] = None) -> Dict[str, int]:
+        """Calcula en UNA consulta SQLite recursiva por lote el tamaño total (bytes) de cada carpeta."""
+        ids_clean = [fid for fid in (folder_ids or []) if fid]
+        if not ids_clean:
+            return {}
+        did = self._resolver_drive_id(account_id, drive_id)
+        cond_d = " AND drive_id = ?" if did else ""
+        cond_c_d = " AND c.drive_id = ?" if did else ""
+        params_d = [did] if did else []
+        res: Dict[str, int] = {}
+        for pos in range(0, len(ids_clean), 400):
+            lote = ids_clean[pos:pos + 400]
+            marcadores = ",".join("?" for _ in lote)
+            sql = (
+                "WITH RECURSIVE sub(root_id, id, tipo, size) AS ("
+                f"  SELECT id, id, tipo, size FROM tgdrive_items "
+                f"  WHERE account_id = ?{cond_d} AND id IN ({marcadores}) AND estado = ? "
+                "  UNION ALL "
+                "  SELECT s.root_id, c.id, c.tipo, c.size FROM tgdrive_items c "
+                "  JOIN sub s ON c.parent_id = s.id "
+                f"  WHERE c.account_id = ?{cond_c_d} AND c.estado = ? "
+                ") "
+                "SELECT root_id, COALESCE(SUM(CASE WHEN tipo = 'file' THEN size ELSE 0 END), 0) "
+                "FROM sub GROUP BY root_id"
+            )
+            params = [account_id, *params_d, *lote, estado, account_id, *params_d, estado]
+            for r in db.query(sql, tuple(params)):
+                res[r[0]] = int(r[1] or 0)
+        return res
 
-    def nombre_disponible(self, account_id: int, parent_id: Optional[str], nombre: str) -> str:
+    def obtener_por_nombre(self, account_id: int, parent_id: Optional[str], name: str,
+                           estado: str = ESTADO_NORMAL,
+                           drive_id: Optional[str] = None) -> Optional[ItemNube]:
+        """Devuelve el elemento con ese nombre exacto en una carpeta de la nube, o None."""
+        did = self._resolver_drive_id(account_id, drive_id)
+        cond_d = " AND drive_id = ?" if did else ""
+        params_d = (did,) if did else ()
+        if parent_id is None:
+            r = db.query_one(
+                f"SELECT {self._COLS} FROM tgdrive_items WHERE account_id = ?{cond_d} "
+                "AND parent_id IS NULL AND name = ? AND estado = ? LIMIT 1",
+                (account_id, *params_d, name, estado))
+        else:
+            r = db.query_one(
+                f"SELECT {self._COLS} FROM tgdrive_items WHERE account_id = ?{cond_d} "
+                "AND parent_id = ? AND name = ? AND estado = ? LIMIT 1",
+                (account_id, *params_d, parent_id, name, estado))
+        return self._fila_a_item(r) if r else None
+
+    def existe_nombre(self, account_id: int, parent_id: Optional[str], name: str,
+                      drive_id: Optional[str] = None) -> bool:
+        """True si ya hay un elemento (normal) con ese nombre en la carpeta."""
+        return self.obtener_por_nombre(account_id, parent_id, name, ESTADO_NORMAL, drive_id=drive_id) is not None
+
+    def nombre_disponible(self, account_id: int, parent_id: Optional[str], nombre: str,
+                          drive_id: Optional[str] = None) -> str:
         """Devuelve un nombre que no colisione en la carpeta: si 'foto.jpg' existe, prueba
         'foto (2).jpg', 'foto (3).jpg'... (para la opción 'conservar ambos')."""
-        if not self.existe_nombre(account_id, parent_id, nombre):
+        if not self.existe_nombre(account_id, parent_id, nombre, drive_id=drive_id):
             return nombre
         import os
         base, ext = os.path.splitext(nombre)
         n = 2
         while True:
             candidato = f"{base} ({n}){ext}"
-            if not self.existe_nombre(account_id, parent_id, candidato):
+            if not self.existe_nombre(account_id, parent_id, candidato, drive_id=drive_id):
                 return candidato
             n += 1
 
@@ -177,34 +427,38 @@ class TgDriveRepo:
 
     # ---------------------------------------------------------------- escritura
     def crear_carpeta(self, account_id: int, parent_id: Optional[str], name: str,
-                      channel_id: Optional[int] = None, descripcion: str = "") -> ItemNube:
+                      channel_id: Optional[int] = None, descripcion: str = "",
+                      drive_id: Optional[str] = None) -> ItemNube:
         """Crea una carpeta virtual. El nombre se asume ya validado por el llamador."""
+        did = self._resolver_drive_id(account_id, drive_id)
         item_id = _nuevo_uuid()
         ahora = _ahora()
         path = self._path_de(account_id, parent_id, name)
         db.execute(
-            "INSERT INTO tgdrive_items (id, account_id, channel_id, parent_id, name, tipo, "
+            "INSERT INTO tgdrive_items (id, account_id, drive_id, channel_id, parent_id, name, tipo, "
             "path, created_at, modified_at, estado, num_parts, meta_version, descripcion) "
-            "VALUES (?, ?, ?, ?, ?, 'folder', ?, ?, ?, 'normal', 0, ?, ?)",
-            (item_id, account_id, channel_id, parent_id, name, path, ahora, ahora, META_VERSION,
+            "VALUES (?, ?, ?, ?, ?, ?, 'folder', ?, ?, ?, 'normal', 0, ?, ?)",
+            (item_id, account_id, did, channel_id, parent_id, name, path, ahora, ahora, META_VERSION,
              descripcion or ""))
         return self.obtener_item(item_id)
 
     def crear_archivo_incompleto(self, account_id: int, parent_id: Optional[str], name: str,
                                  size: int, mime: Optional[str], sha256: Optional[str],
                                  num_parts: int, channel_id: Optional[int],
-                                 encrypted: bool = False, descripcion: str = "") -> ItemNube:
+                                 encrypted: bool = False, descripcion: str = "",
+                                 drive_id: Optional[str] = None) -> ItemNube:
         """Crea la fila de un archivo en estado INCOMPLETO (aún subiéndose). No se mostrará
         como archivo válido hasta que `finalizar_archivo` lo marque normal."""
+        did = self._resolver_drive_id(account_id, drive_id)
         item_id = _nuevo_uuid()
         ahora = _ahora()
         path = self._path_de(account_id, parent_id, name)
         db.execute(
-            "INSERT INTO tgdrive_items (id, account_id, channel_id, parent_id, name, tipo, "
+            "INSERT INTO tgdrive_items (id, account_id, drive_id, channel_id, parent_id, name, tipo, "
             "path, size, mime, sha256, created_at, modified_at, estado, num_parts, encrypted, "
             "meta_version, descripcion) "
-            "VALUES (?, ?, ?, ?, ?, 'file', ?, ?, ?, ?, ?, ?, 'incomplete', ?, ?, ?, ?)",
-            (item_id, account_id, channel_id, parent_id, name, path, size, mime, sha256,
+            "VALUES (?, ?, ?, ?, ?, ?, 'file', ?, ?, ?, ?, ?, ?, 'incomplete', ?, ?, ?, ?)",
+            (item_id, account_id, did, channel_id, parent_id, name, path, size, mime, sha256,
              ahora, ahora, num_parts, 1 if encrypted else 0, META_VERSION, descripcion or ""))
         return self.obtener_item(item_id)
 
@@ -280,6 +534,8 @@ class TgDriveRepo:
             destino = self.obtener_item(nuevo_parent_id)
             if not destino or not destino.es_carpeta:
                 raise ValueError(_("El destino no es una carpeta."))
+            if it.drive_id and destino.drive_id and it.drive_id != destino.drive_id:
+                raise ValueError(_("No se puede mover entre nubes distintas."))
         db.execute("UPDATE tgdrive_items SET parent_id = ?, modified_at = ? WHERE id = ?",
                    (nuevo_parent_id, _ahora(), item_id))
         self._recalcular_paths_descendientes(item_id)
@@ -294,11 +550,11 @@ class TgDriveRepo:
         if not it:
             return None
         nombre = nuevo_nombre or it.name
-        nombre = self.nombre_disponible(it.account_id, nuevo_parent_id, nombre)
+        nombre = self.nombre_disponible(it.account_id, nuevo_parent_id, nombre, drive_id=it.drive_id)
         if it.es_carpeta:
             nueva = self.crear_carpeta(it.account_id, nuevo_parent_id, nombre, it.channel_id,
-                                       it.descripcion)
-            for hijo in self.listar(it.account_id, item_id, ESTADO_NORMAL):
+                                       it.descripcion, drive_id=it.drive_id)
+            for hijo in self.listar(it.account_id, item_id, ESTADO_NORMAL, drive_id=it.drive_id):
                 self.copiar(hijo.id, nueva.id, None)
             return nueva
         # Archivo: nueva fila con las MISMAS partes (referencia a los mismos mensajes).
@@ -306,11 +562,11 @@ class TgDriveRepo:
         ahora = _ahora()
         path = self._path_de(it.account_id, nuevo_parent_id, nombre)
         db.execute(
-            "INSERT INTO tgdrive_items (id, account_id, channel_id, parent_id, name, tipo, "
+            "INSERT INTO tgdrive_items (id, account_id, drive_id, channel_id, parent_id, name, tipo, "
             "path, size, mime, sha256, created_at, modified_at, estado, num_parts, encrypted, "
             "meta_version, descripcion) "
-            "VALUES (?, ?, ?, ?, ?, 'file', ?, ?, ?, ?, ?, ?, 'normal', ?, ?, ?, ?)",
-            (nuevo_id, it.account_id, it.channel_id, nuevo_parent_id, nombre, path, it.size,
+            "VALUES (?, ?, ?, ?, ?, ?, 'file', ?, ?, ?, ?, ?, ?, 'normal', ?, ?, ?, ?)",
+            (nuevo_id, it.account_id, it.drive_id, it.channel_id, nuevo_parent_id, nombre, path, it.size,
              it.mime, it.sha256, ahora, ahora, it.num_parts, 1 if it.encrypted else 0,
              META_VERSION, it.descripcion or ""))
         for p in self.obtener_partes(item_id):
@@ -348,10 +604,18 @@ class TgDriveRepo:
         if not it or it.estado != ESTADO_PAPELERA:
             return False
         destino = it.original_parent_id
-        if destino is not None and self.obtener_item(destino) is None:
-            destino = None  # el padre ya no existe: restaurar a la raíz
+        if destino is None and it.original_path is None and it.parent_id:
+            # Subcarpeta/archivo individual restaurado desde dentro de una carpeta borrada:
+            # conservar padre si ya fue restaurado a estado normal; si sigue borrado, ir a raíz.
+            padre = self.obtener_item(it.parent_id)
+            if padre is not None and padre.estado == ESTADO_NORMAL:
+                destino = it.parent_id
+        if destino is not None:
+            padre_dest = self.obtener_item(destino)
+            if padre_dest is None or padre_dest.estado != ESTADO_NORMAL:
+                destino = None  # el padre ya no existe o sigue en papelera: restaurar a la raíz
         # Evitar colisión de nombre en el destino.
-        nombre = self.nombre_disponible(it.account_id, destino, it.name)
+        nombre = self.nombre_disponible(it.account_id, destino, it.name, drive_id=it.drive_id)
         db.execute("UPDATE tgdrive_items SET estado = 'normal', parent_id = ?, name = ?, "
                    "trashed_at = NULL, original_parent_id = NULL, original_path = NULL "
                    "WHERE id = ?", (destino, nombre, item_id))
@@ -402,35 +666,46 @@ class TgDriveRepo:
         return bool(fila and fila[0] > 0)
 
     def registrar_eliminacion_pendiente(self, account_id: int, channel_id: Optional[int],
-                                        message_id: int):
+                                        message_id: int, drive_id: Optional[str] = None):
         """Anota un mensaje cuya eliminación en Telegram falló, para reintentarla luego."""
+        did = self._resolver_drive_id(account_id, drive_id)
         db.execute(
-            "INSERT INTO tgdrive_pending_deletes (account_id, channel_id, message_id, created_at) "
-            "VALUES (?, ?, ?, ?)", (account_id, channel_id, message_id, _ahora()))
+            "INSERT INTO tgdrive_pending_deletes (account_id, drive_id, channel_id, message_id, created_at) "
+            "VALUES (?, ?, ?, ?, ?)", (account_id, did, channel_id, message_id, _ahora()))
 
-    def eliminaciones_pendientes(self, account_id: int) -> List[Dict[str, Any]]:
-        filas = db.query(
-            "SELECT id, channel_id, message_id FROM tgdrive_pending_deletes WHERE account_id = ?",
-            (account_id,))
+    def eliminaciones_pendientes(self, account_id: int, drive_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        did = self._resolver_drive_id(account_id, drive_id)
+        if did:
+            filas = db.query(
+                "SELECT id, channel_id, message_id FROM tgdrive_pending_deletes "
+                "WHERE account_id = ? AND drive_id = ?",
+                (account_id, did))
+        else:
+            filas = db.query(
+                "SELECT id, channel_id, message_id FROM tgdrive_pending_deletes WHERE account_id = ?",
+                (account_id,))
         return [{"id": r[0], "channel_id": r[1], "message_id": r[2]} for r in filas]
 
     def quitar_eliminacion_pendiente(self, pend_id: int):
         db.execute("DELETE FROM tgdrive_pending_deletes WHERE id = ?", (pend_id,))
 
     # ---------------------------------------------------------------- estadísticas
-    def contar(self, account_id: int) -> Dict[str, int]:
-        """Cuenta carpetas, archivos, bytes y elementos en papelera de una cuenta."""
-        def _u(sql, params):
+    def contar(self, account_id: int, drive_id: Optional[str] = None) -> Dict[str, int]:
+        """Cuenta carpetas, archivos, bytes y elementos en papelera de una nube/cuenta."""
+        did = self._resolver_drive_id(account_id, drive_id)
+        cond_d = " AND drive_id=?" if did else ""
+        params = (account_id, did) if did else (account_id,)
+        def _u(sql):
             return (db.query_one(sql, params) or [0])[0] or 0
         return {
-            "carpetas": _u("SELECT COUNT(*) FROM tgdrive_items WHERE account_id=? "
-                           "AND tipo='folder' AND estado='normal'", (account_id,)),
-            "archivos": _u("SELECT COUNT(*) FROM tgdrive_items WHERE account_id=? "
-                           "AND tipo='file' AND estado='normal'", (account_id,)),
-            "bytes": _u("SELECT COALESCE(SUM(size),0) FROM tgdrive_items WHERE account_id=? "
-                        "AND tipo='file' AND estado='normal'", (account_id,)),
-            "papelera": _u("SELECT COUNT(*) FROM tgdrive_items WHERE account_id=? "
-                           "AND estado='trash'", (account_id,)),
+            "carpetas": _u(f"SELECT COUNT(*) FROM tgdrive_items WHERE account_id=?{cond_d} "
+                           "AND tipo='folder' AND estado='normal'"),
+            "archivos": _u(f"SELECT COUNT(*) FROM tgdrive_items WHERE account_id=?{cond_d} "
+                           "AND tipo='file' AND estado='normal'"),
+            "bytes": _u(f"SELECT COALESCE(SUM(size),0) FROM tgdrive_items WHERE account_id=?{cond_d} "
+                        "AND tipo='file' AND estado='normal'"),
+            "papelera": _u(f"SELECT COUNT(*) FROM tgdrive_items WHERE account_id=?{cond_d} "
+                           "AND estado='trash'"),
         }
 
 

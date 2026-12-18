@@ -46,7 +46,20 @@ class _ConvMensajesMixin:
                 return i
         return None
 
-    def _valores_msg(self, r, num):
+    def _construir_contenido_msg(self, text_mostrar, adjunto, media_type, tiene_col_media, tiene_botones, reactions):
+        """Compone la columna de contenido de un mensaje combinando texto, adjunto, botones y reacciones."""
+        cuerpo = (text_mostrar or "").replace("\n", " ")
+        if not cuerpo and adjunto and not tiene_col_media:
+            cuerpo = adjunto
+        elif cuerpo and adjunto and not tiene_col_media and media_type not in _MEDIA_DESCARGABLE:
+            cuerpo = f"{adjunto} {cuerpo}"
+        if tiene_botones and self._col_msg("botones") is None:
+            cuerpo = (cuerpo + " " + _("(con botones)")).strip()
+        if reactions and self._col_msg("reactions") is None:
+            cuerpo = (cuerpo + " " + _("[reacciones: {0}]").format(reactions)).strip()
+        return cuerpo
+
+    def _valores_msg(self, r, num, trad_map=None):
         """Construye (valores_por_campo, metadatos_fila, es_reproducible) de un mensaje."""
         from .main_frame import formatear_tiempo_relativo
         # La fila puede traer (o no) las últimas columnas reply_markup, media_group_id, reactions y urls.
@@ -63,28 +76,21 @@ class _ConvMensajesMixin:
             reply_markup = ""
         tiene_botones = bool(reply_markup)
         remitente = _("Tú") if outgoing else (sender or _("Desconocido"))
-        cuerpo = (text or "").replace("\n", " ")
+        traduccion = (trad_map or {}).get(message_id, "")
+        if traduccion:
+            texto_mostrar = (_("[Traducido] ") + traduccion) if config.get("translation", "translated_prefix", True) else traduccion
+        else:
+            texto_mostrar = text or ""
         es_reproducible = media_type in ("voice", "audio", "video", "video_note")
         adjunto = ""
         if media_type:
             adjunto = self._etiqueta_media(media_type, duration, file_name)
             if es_reproducible:
                 adjunto += " " + _("(Espacio para reproducir)")
-        # Si la plantilla NO tiene columna de adjunto y el mensaje es solo multimedia,
-        # metemos la etiqueta en el contenido para no perderla.
         tiene_col_media = self._col_msg("media") is not None
-        if not cuerpo and adjunto and not tiene_col_media:
-            cuerpo = adjunto
-        # Media SIN archivo (encuesta, ubicación...) que SÍ tiene texto (p. ej. la pregunta): anteponer
-        # la etiqueta al texto para que se sepa que es una encuesta y no un mensaje normal.
-        elif cuerpo and adjunto and not tiene_col_media and media_type not in _MEDIA_DESCARGABLE:
-            cuerpo = f"{adjunto} {cuerpo}"
-        # Botones de bot y reacciones: si la plantilla tiene su PROPIA columna ({botones}/{reactions})
-        # se muestran ahí; si no, se añaden al content para no perderlos (mismo criterio que {media}).
-        if tiene_botones and self._col_msg("botones") is None:
-            cuerpo = (cuerpo + " " + _("(con botones)")).strip()
-        if reactions and self._col_msg("reactions") is None:
-            cuerpo = (cuerpo + " " + _("[reacciones: {0}]").format(reactions)).strip()
+        cuerpo = self._construir_contenido_msg(
+            texto_mostrar, adjunto, media_type, tiene_col_media, tiene_botones, reactions
+        )
         # Estado de descarga: 'Descargado' solo si hay adjunto y el archivo SIGUE en disco (si el
         # usuario lo borró, media_path apunta a un archivo inexistente y se considera no descargado).
         descargado = False
@@ -123,10 +129,12 @@ class _ConvMensajesMixin:
         meta = {
             "message_id": message_id, "media_type": media_type,
             "media_path": media_path if descargado else "",
-            "outgoing": bool(outgoing), "text": text or "", "reproducible": es_reproducible,
-            "duration": duration, "file_name": file_name, "base_text": cuerpo or "",
+            "outgoing": bool(outgoing), "text": text or "", "translated_text": traduccion or "",
+            "reproducible": es_reproducible, "duration": duration, "file_name": file_name,
+            "adjunto": adjunto, "base_text": cuerpo or "",
             "tiene_botones": tiene_botones, "descargado": descargado, "sender_name": remitente,
             "media_group_id": media_group_id or None, "reactions": reactions or "", "urls": urls,
+            "valores_base": dict(valores),
         }
         return valores, meta, es_reproducible
 
@@ -144,6 +152,18 @@ class _ConvMensajesMixin:
                 pass
         return re.findall(r'https?://[^\s\)\]\}<>"]+', text or "")
 
+    def _aplicar_lectura_fila(self, pos, valores):
+        """Aplica la plantilla de lectura accesible a la fila `pos` de la lista de mensajes."""
+        try:
+            from app.core.plantillas import definicion, pulir_lectura
+            from collections import defaultdict
+            plantilla = config.get("accessibility", "telegram_message", "") or definicion("telegram_message")["default"]
+            lectura = pulir_lectura(plantilla.format_map(defaultdict(str, valores)))
+            if lectura:
+                self.lista_msgs.establecer_lectura(pos, lectura)
+        except Exception:
+            pass
+
     def _volcar_fila_msg(self, idx, valores):
         """Inserta una fila de mensaje rellenando cada columna con el valor de su campo y aplicando
         la plantilla de lectura accesible para lectores de pantalla."""
@@ -156,17 +176,95 @@ class _ConvMensajesMixin:
             else:
                 self.lista_msgs.SetItem(pos, i, val)
 
-        try:
-            from app.core.plantillas import definicion, pulir_lectura
-            from collections import defaultdict
-            plantilla = config.get("accessibility", "telegram_message", "") or definicion("telegram_message")["default"]
-            lectura = pulir_lectura(plantilla.format_map(defaultdict(str, valores)))
-            if lectura:
-                self.lista_msgs.establecer_lectura(pos, lectura)
-        except Exception:
-            pass
-
+        self._aplicar_lectura_fila(pos, valores)
         return pos
+
+    def _mapa_traducciones_activas(self, rows):
+        """Devuelve {message_id: translated_text} según las opciones de traducción configuradas."""
+        auto_chat = getattr(self, "_chat_auto_traducir_activo", lambda: False)()
+        if not auto_chat and not config.get("translation", "keep_translated_in_list", True):
+            return {}
+        trad_map = dict(getattr(self, "_traducciones_sesion", {}) or {})
+        if auto_chat or config.get("translation", "persist_translated_in_list", True):
+            try:
+                filas_tr = db.query(
+                    "SELECT message_id, translated_text, original_text "
+                    "FROM telegram_message_translations WHERE account_id = ? AND chat_id = ?",
+                    (self.account_id, self.chat_id),
+                ) or []
+                textos_por_mid = {r[0]: (r[3] or "") for r in rows}
+                for mid, tr_txt, orig_txt in filas_tr:
+                    if tr_txt and mid in textos_por_mid and (not orig_txt or orig_txt == textos_por_mid[mid]):
+                        trad_map.setdefault(mid, tr_txt)
+            except Exception:
+                pass
+        return trad_map
+
+    def _aplicar_traduccion_en_fila(self, mid: int, texto_traducido: str, target_lang: str = "", persistir: bool = True):
+        """Actualiza en caliente la fila de `mid` con su traducción (o restaura el texto original si está vacío)."""
+        if not hasattr(self, "_traducciones_sesion") or self._traducciones_sesion is None:
+            self._traducciones_sesion = {}
+        texto_traducido = (texto_traducido or "").strip()
+        if texto_traducido:
+            self._traducciones_sesion[mid] = texto_traducido
+        else:
+            self._traducciones_sesion.pop(mid, None)
+
+        idx_fila = next((i for i, m in enumerate(self.msg_rows) if m.get("message_id") == mid), None)
+        meta = self.msg_rows[idx_fila] if idx_fila is not None else None
+
+        if persistir and config.get("translation", "persist_translated_in_list", True):
+            try:
+                if texto_traducido:
+                    orig = (meta.get("text") if meta else "") or ""
+                    tl = target_lang or config.get("translation", "default_target", "es")
+                    db.execute(
+                        "INSERT OR REPLACE INTO telegram_message_translations "
+                        "(account_id, chat_id, message_id, target_lang, translated_text, original_text) "
+                        "VALUES (?, ?, ?, ?, ?, ?)",
+                        (self.account_id, self.chat_id, mid, tl, texto_traducido, orig),
+                    )
+                else:
+                    db.execute(
+                        "DELETE FROM telegram_message_translations "
+                        "WHERE account_id = ? AND chat_id = ? AND message_id = ?",
+                        (self.account_id, self.chat_id, mid),
+                    )
+            except Exception:
+                pass
+
+        if meta is None or idx_fila is None:
+            return
+        if texto_traducido:
+            texto_mostrar = (_("[Traducido] ") + texto_traducido) if config.get("translation", "translated_prefix", True) else texto_traducido
+        else:
+            texto_mostrar = meta.get("text") or ""
+
+        col_content = self._col_msg("content")
+        tiene_col_media = self._col_msg("media") is not None
+        cuerpo = self._construir_contenido_msg(
+            texto_mostrar,
+            meta.get("adjunto", ""),
+            meta.get("media_type"),
+            tiene_col_media,
+            meta.get("tiene_botones", False),
+            meta.get("reactions", ""),
+        )
+        meta["translated_text"] = texto_traducido
+        meta["base_text"] = cuerpo or ""
+        meta["_contenido_base"] = cuerpo or ""
+        marcar_nuevo = config.get("telegram", "show_unread_marker", True)
+        content_fila = (_("(nuevo) ") + cuerpo) if (not meta.get("leido", True) and marcar_nuevo) else cuerpo
+        valores = dict(meta.get("valores_base") or {})
+        valores["content"] = content_fila
+        meta["valores_base"] = valores
+        if col_content is not None:
+            texto_celda = content_fila
+            if col_content == 0 and hasattr(self, "_marcas_compartir") and mid in self._marcas_compartir():
+                from .telegram_conv_compartir import _prefijo_marca
+                texto_celda = _prefijo_marca() + texto_celda
+            self.lista_msgs.SetItem(idx_fila, col_content, texto_celda)
+        self._aplicar_lectura_fila(idx_fila, valores)
     @staticmethod
     def _manejar_atajo_audio(code: int, mods: int) -> bool:
         """Procesa los atajos del reproductor (F2, F4, F6..F10 y Shift+F7/F8). Devuelve True si se consumió."""
@@ -275,11 +373,13 @@ class _ConvMensajesMixin:
             self._autocompletar_mencion()
         elif code == wx.WXK_TAB:
             # Tab / Shift+Tab: NAVEGA por la ventana para nunca atrapar al usuario en el campo
+            self._foco_inicial_borrador = False
             self.txt_mensaje.Navigate(
                 wx.NavigationKeyEvent.IsBackward if event.ShiftDown()
                 else wx.NavigationKeyEvent.IsForward)
         elif code == wx.WXK_ESCAPE:
             # Escape: regresa el foco a la lista de mensajes
+            self._foco_inicial_borrador = False
             self.lista_msgs.SetFocus()
             idx = self._indice_msg_actual()
             if 0 <= idx < self.lista_msgs.GetItemCount():
@@ -371,7 +471,7 @@ class _ConvMensajesMixin:
             return f"[{base}: {file_name}]"
         return f"[{base}]" if base else ""
 
-    def _cargar_mensajes_cache(self):
+    def _cargar_mensajes_cache(self, foco_mid=None):
         self.lista_msgs.DeleteAllItems()
         self.lista_msgs.limpiar_lecturas()
         self.msg_rows = []
@@ -443,13 +543,14 @@ class _ConvMensajesMixin:
         col_content = self._col_msg("content")
         marcar_nuevo = config.get("telegram", "show_unread_marker", True)
         poner_separador = config.get("telegram", "show_unread_divider", True)
+        trad_map = self._mapa_traducciones_activas(rows)
         objetivo = None
         fila = 0                     # índice REAL en la lista (el separador también ocupa uno)
         for num_msg, r in enumerate(rows, start=1):
             # La numeración cuenta MENSAJES, no filas: el separador no lleva número y no descoloca
             # la cuenta que oye el usuario ("mensaje 12 de 300").
-            valores, meta, _rep = self._valores_msg(r, num_msg)
-            es_no_leido = (r[0] > self._max_leido_msg_id)
+            valores, meta, _rep = self._valores_msg(r, num_msg, trad_map=trad_map)
+            es_no_leido = (r[0] > self._max_leido_msg_id) and not bool(r[5])
             # Separador de no leídos (como en Unigram): una fila justo ANTES del primer mensaje
             # sin leer, para que se vea de un vistazo por dónde te quedaste.
             if es_no_leido and objetivo is None and poner_separador and fila > 0:
@@ -459,6 +560,7 @@ class _ConvMensajesMixin:
             meta["_contenido_base"] = valores.get("content", "")
             if es_no_leido and marcar_nuevo and col_content is not None:
                 valores["content"] = _("(nuevo) ") + (valores.get("content", "") or "")
+            meta["valores_base"] = dict(valores)
             if es_no_leido and objetivo is None:
                 objetivo = fila      # primer no leído real (según lo ya leído)
             self._volcar_fila_msg(fila, valores)
@@ -466,30 +568,53 @@ class _ConvMensajesMixin:
             fila += 1
 
         # Posicionar el foco en el primer mensaje aún sin leer; si todo está leído, en el último.
-        # (Situarte en él lo marca como leído, como en cualquier app.) El foco va al MENSAJE, no al
-        # separador: la marca está para verla al navegar hacia atrás, no para tropezar con ella.
+        # Si el chat se abrió con un borrador pendiente en el cuadro de redacción, mantener el
+        # foco en `txt_mensaje` (con el cursor al final) en lugar de devolverlo a la lista.
         n = self.lista_msgs.GetItemCount()
+        foco_actual = wx.Window.FindFocus()
+        txt_activo = getattr(self, "txt_mensaje", None)
+        mantener_en_txt = bool(txt_activo and txt_activo.IsShown() and txt_activo.IsEnabled() and (
+            getattr(self, "_foco_inicial_borrador", False) or foco_actual is txt_activo
+        ))
         if n > 0:
+            if foco_mid is not None:
+                objetivo = next(
+                    (i for i, m in enumerate(self.msg_rows)
+                     if not m.get("_separador") and m.get("message_id") == foco_mid),
+                    None,
+                )
             if objetivo is None:
                 objetivo = n - 1
             if not es_provisional:
                 self._precargar_voces_no_leidas()
-            self._suprimir_marcado_foco = bool(es_provisional)
+            self._suprimir_marcado_foco = bool(es_provisional) or mantener_en_txt
             try:
                 self.lista_msgs.Focus(objetivo)
                 self.lista_msgs.Select(objetivo)
                 self.lista_msgs.EnsureVisible(objetivo)
-                self.lista_msgs.SetFocus()
+                if not mantener_en_txt:
+                    self.lista_msgs.SetFocus()
+                else:
+                    txt_activo.SetFocus()
+                    txt_activo.SetInsertionPointEnd()
             finally:
                 self._suprimir_marcado_foco = False
             if not es_provisional:
-                if no_leidos > 0:
-                    speak(_("{0} mensajes sin leer. Te dejo en el primero.").format(no_leidos), interrupt=False)
-                if config.get("telegram", "mark_read_on_focus", True) and getattr(self, "_lectura_inicializada", False):
+                if no_leidos > 0 and foco_mid is None:
+                    aviso_nl = (
+                        _("{0} mensajes sin leer.").format(no_leidos)
+                        if mantener_en_txt
+                        else _("{0} mensajes sin leer. Te dejo en el primero.").format(no_leidos)
+                    )
+                    speak(aviso_nl, interrupt=False)
+                if not mantener_en_txt and config.get("telegram", "mark_read_on_focus", True) and getattr(self, "_lectura_inicializada", False):
                     if 0 <= objetivo < len(self.msg_rows) and not self.msg_rows[objetivo].get("_separador"):
                         self._marcar_leido_hasta_idx(objetivo)
                     if no_leidos > 0 and self._restantes_no_leidos() == 0:
                         self._programar_marcar_leido_servidor()
+        elif mantener_en_txt:
+            txt_activo.SetFocus()
+            txt_activo.SetInsertionPointEnd()
 
     def _insertar_separador_no_leidos(self, fila):
         """Inserta la fila separadora "Mensajes no leídos" y su metadato en msg_rows.
@@ -590,7 +715,9 @@ class _ConvMensajesMixin:
             return
         mx = getattr(self, "_max_leido_msg_id", 0)
         objetivo = next((i for i, m in enumerate(self.msg_rows)
-                         if (m.get("message_id") or 0) > mx), n - 1)
+                         if not m.get("_separador", False)
+                         and not m.get("outgoing", False)
+                         and (m.get("message_id") or 0) > mx), n - 1)
         self.lista_msgs.Focus(objetivo)
         self.lista_msgs.Select(objetivo)
         self.lista_msgs.EnsureVisible(objetivo)
@@ -605,7 +732,11 @@ class _ConvMensajesMixin:
             return
         if self.msg_rows[idx].get("_separador"):
             return
-        self._abrir_enlaces_de(self.msg_rows[idx])
+        meta = self.msg_rows[idx]
+        if meta.get("tiene_botones") and not (meta.get("urls") or []):
+            self._on_botones_mensaje(meta)
+            return
+        self._abrir_enlaces_de(meta)
 
     def _abrir_enlaces_de(self, meta):
         """Abre el/los enlace(s) de un mensaje. Uno solo: lo abre; varios: los ofrece en una lista."""
@@ -764,9 +895,8 @@ class _ConvMensajesMixin:
         # activo las resuelve AccessibleListCtrl._on_key_down vía player_service.manejar_flecha_audio).
         if mods == wx.MOD_NONE and code == wx.WXK_DELETE:
             idx = self._indice_msg_actual()
-            if 0 <= idx < len(self.msg_rows):
-                meta = self.msg_rows[idx]
-                self._on_borrar(meta)
+            meta = self.msg_rows[idx] if 0 <= idx < len(self.msg_rows) else None
+            self._on_borrar(meta)
             return
         if self._manejar_atajo_audio(code, mods):
             return
@@ -818,10 +948,12 @@ class _ConvMensajesMixin:
             idx = self._indice_msg_actual()
             if 0 <= idx < len(self.msg_rows):
                 meta = self.msg_rows[idx]
-                if (meta.get("text") or "").strip():
+                if meta.get("media_type") in _MEDIA_DESCARGABLE:
+                    self._on_copiar_media_mensaje(meta)
+                elif (meta.get("text") or "").strip():
                     self._on_copiar_texto_mensaje(meta)
                 else:
-                    notificar(_("Este mensaje no contiene texto que copiar."))
+                    notificar(_("Este mensaje no contiene texto ni archivo que copiar."))
                 return
         elif mods == (wx.MOD_CONTROL | wx.MOD_SHIFT) and code == ord('D'):
             # Ver descripción de la multimedia (Telegram no tiene texto alternativo como
@@ -843,22 +975,25 @@ class _ConvMensajesMixin:
 
     def _reproducir_o_pausar_audio(self, idx, encadenado=False):
         """Descarga (si hace falta) y reproduce/pausa el audio del mensaje enfocado. Con `encadenado`
-        (cuando lo lanza la cola de autorreproducción) los avisos por voz son más discretos."""
+        (cuando lo lanza la cola de reproducción consecutiva) los avisos por voz son más discretos."""
         from app.services.media_player.player_service import player_service
         meta = self.msg_rows[idx]
         mid = meta["message_id"]
 
-        # Si es el audio que ya está sonando, alternar pausa/reproducción
-        if self._audio_msg_actual == mid:
+        # Si es el audio que ya está cargado en este chat, alternar pausa/reproducción
+        ruta_actual = getattr(self, "_audio_ruta_actual", None)
+        if self._audio_msg_actual == mid and ruta_actual and player_service.current_url == ruta_actual:
             estado = player_service.backend.obtener_estado()
-            if estado == "reproduciendo":
-                player_service.pausar()
-                speak(_("Pausado."), interrupt=True)
-            else:
-                player_service.reproducir()
-                speak(_("Reproduciendo."), interrupt=True)
-                self._autoplay_iniciar_cadena()  # reanudar el encadenado si estaba activo
-            return
+            if estado != "inactivo":
+                if estado == "reproduciendo":
+                    player_service.pausar()
+                    speak(_("Pausado."), interrupt=True)
+                else:
+                    player_service.reproducir()
+                    speak(_("Reproduciendo."), interrupt=True)
+                    if meta.get("media_type") in ("voice", "audio"):
+                        self._autoplay_iniciar_cadena()  # reanudar el encadenado si estaba activo
+                return
 
         if not encadenado:
             speak(_("Cargando audio..."), interrupt=True)
@@ -875,11 +1010,15 @@ class _ConvMensajesMixin:
             return ruta
 
         def _finish(res, err):
+            if getattr(self, "_conv_cerrada", False):
+                return
             if err or not res:
+                self._autoplay_detener_cadena()
                 notificar(_("No se pudo reproducir el audio."))
                 return
             meta["media_path"] = res
             self._audio_msg_actual = mid
+            self._audio_ruta_actual = res
             player_service.cargar_y_reproducir(res, self.chat_title, service_origin="telegram", account_origin_id=self.account_id)
             if encadenado:
                 # En la cola, un aviso corto de quién manda la siguiente nota (sin interrumpir tanto).
@@ -888,8 +1027,11 @@ class _ConvMensajesMixin:
                       else _("Siguiente nota de voz."), interrupt=True)
             else:
                 speak(_("Reproduciendo. Pulse Espacio para pausar."), interrupt=True)
-        # Si está activada la autorreproducción, encadenar las siguientes notas de voz/audio.
-            self._autoplay_iniciar_cadena()
+            # Encadenar los mensajes de voz/audio consecutivos si la opción está activa.
+            if meta.get("media_type") in ("voice", "audio"):
+                self._autoplay_iniciar_cadena()
+            else:
+                self._autoplay_detener_cadena()
 
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
 
@@ -947,18 +1089,29 @@ class _ConvMensajesMixin:
 
         threading.Thread(target=_worker, daemon=True).start()
 
-    # --- COLA DE AUTORREPRODUCCIÓN DE NOTAS DE VOZ / AUDIOS ---
+    # --- COLA DE REPRODUCCIÓN ENCADENADA DE NOTAS DE VOZ / AUDIOS ---
     def _autoplay_activo(self):
-        return bool(config.get("telegram", "autoplay_voice", False))
+        return bool(config.get("telegram", "chain_voice_messages", True))
 
     def _hay_audio_tg_en_curso(self):
         """¿El reproductor está ocupado con un audio de ESTA conversación (sonando o en pausa)?"""
         from app.services.media_player.player_service import player_service
+        ruta = getattr(self, "_audio_ruta_actual", None)
         if (player_service.current_service_origin != "telegram"
                 or player_service.current_account_origin_id != self.account_id
-                or self._audio_msg_actual is None):
+                or self._audio_msg_actual is None
+                or (ruta and player_service.current_url != ruta)):
             return False
         return player_service.backend.obtener_estado() in ("reproduciendo", "pausado", "esperando")
+
+    def _on_player_state_changed(self, estado):
+        """Detecta de inmediato el inicio real de reproducción aunque la nota de voz dure < 1 s."""
+        if estado != "reproduciendo" or not getattr(self, "_autoplay_cola_activa", False):
+            return
+        from app.services.media_player.player_service import player_service
+        ruta = getattr(self, "_audio_ruta_actual", None)
+        if ruta and player_service.current_url == ruta:
+            self._autoplay_visto_reproduciendo = True
 
     def _idx_por_mid(self, mid):
         for j, m in enumerate(self.msg_rows):
@@ -967,19 +1120,28 @@ class _ConvMensajesMixin:
         return None
 
     def _siguiente_audio_idx(self, desde_idx):
-        """Índice de la primera nota de voz/audio reproducible posterior a `desde_idx` (de quien sea)."""
+        """Índice del siguiente mensaje de voz/audio consecutivo a `desde_idx` (salta separadores)."""
         for j in range(desde_idx + 1, len(self.msg_rows)):
             m = self.msg_rows[j]
+            if m.get("_separador"):
+                continue
             if m.get("reproducible") and m.get("media_type") in ("voice", "audio"):
                 return j
+            break
         return None
 
     def _autoplay_iniciar_cadena(self):
         """Arranca la vigilancia para encadenar la siguiente nota de voz/audio cuando termine la actual."""
         if not self._autoplay_activo():
             return
+        from app.services.media_player.player_service import player_service
         self._autoplay_cola_activa = True
-        self._autoplay_visto_reproduciendo = False
+        self._autoplay_stop_seq = getattr(player_service, "_manual_stop_seq", 0)
+        ruta = getattr(self, "_audio_ruta_actual", None)
+        self._autoplay_visto_reproduciendo = bool(
+            ruta and player_service.current_url == ruta
+            and player_service.backend.obtener_estado() == "reproduciendo"
+        )
         self._autoplay_rearmar()
 
     def _autoplay_rearmar(self):
@@ -989,7 +1151,7 @@ class _ConvMensajesMixin:
                 t.Stop()
         except Exception:
             pass
-        self._autoplay_timer = wx.CallLater(700, self._autoplay_vigilar)
+        self._autoplay_timer = wx.CallLater(350, self._autoplay_vigilar)
 
     def _autoplay_detener_cadena(self):
         self._autoplay_cola_activa = False
@@ -1001,18 +1163,24 @@ class _ConvMensajesMixin:
             pass
 
     def _autoplay_vigilar(self):
-        """Vigila el reproductor: cuando la nota de voz/audio actual termina, lanza la siguiente; si se
-        pausa o sigue sonando, espera. Si el reproductor pasa a otra cosa, abandona la cadena."""
-        if not getattr(self, "_autoplay_cola_activa", False):
+        """Vigila el reproductor: cuando la nota de voz/audio actual termina de forma natural, lanza
+        el siguiente mensaje consecutivo; si el usuario pausó o paró manualmente (F4), respeta su acción."""
+        if getattr(self, "_conv_cerrada", False) or not getattr(self, "_autoplay_cola_activa", False):
             return
         if not self._autoplay_activo():
             self._autoplay_detener_cadena()
             return
         from app.services.media_player.player_service import player_service
-        # ¿Seguimos siendo dueños del reproductor? Si lo tomó la radio/podcast u otra cuenta, salimos.
+        # Si el usuario detuvo la reproducción manualmente (p. ej. con F4), no encadenar el siguiente.
+        if getattr(player_service, "_manual_stop_seq", 0) != getattr(self, "_autoplay_stop_seq", 0):
+            self._autoplay_detener_cadena()
+            return
+        # ¿Seguimos siendo dueños del reproductor? Si lo tomó otro chat, radio o podcast, salimos.
+        ruta = getattr(self, "_audio_ruta_actual", None)
         if (player_service.current_service_origin != "telegram"
                 or player_service.current_account_origin_id != self.account_id
-                or self._audio_msg_actual is None):
+                or self._audio_msg_actual is None
+                or (ruta and player_service.current_url != ruta)):
             self._autoplay_detener_cadena()
             return
         estado = player_service.backend.obtener_estado()
@@ -1028,6 +1196,10 @@ class _ConvMensajesMixin:
         if not getattr(self, "_autoplay_visto_reproduciendo", False):
             self._autoplay_rearmar()
             return
+        try:
+            player_service.guardar_posicion_actual(finalizado=True)
+        except Exception:
+            pass
         idx_actual = self._idx_por_mid(self._audio_msg_actual)
         sig = self._siguiente_audio_idx(idx_actual) if idx_actual is not None else None
         if sig is None:
@@ -1039,6 +1211,7 @@ class _ConvMensajesMixin:
                 self._marcar_leido_hasta_idx(sig)
             except Exception:
                 pass
+        self._autoplay_cola_activa = False
         self._reproducir_o_pausar_audio(sig, encadenado=True)
 
     # --- ACCIONES SOBRE MENSAJES (menú contextual) ---
@@ -1120,10 +1293,23 @@ class _ConvMensajesMixin:
             item_remplazar = menu.Append(wx.ID_ANY, _("Reemplazar archivo..."))
             self.Bind(wx.EVT_MENU, lambda e, m=meta: self._on_reemplazar_media(m), item_remplazar)
 
-        # Borrar: tus propios mensajes siempre; los ajenos solo en privado/bot o si eres admin del
-        # grupo/canal (en un canal ajeno de solo lectura no puedes borrar nada).
-        if meta["outgoing"] or self.chat_type in ("private", "bot") or getattr(self, "_es_admin", False):
-            item_borrar = menu.Append(wx.ID_ANY, _("Borrar"))
+        # Borrar: tus propios mensajes siempre; los ajenos solo en privado/bot/grupo básico o si eres
+        # admin del supergrupo/canal (si hay varios marcados, actúa sobre todos los marcados).
+        marcas_act = self._marcas_compartir() if hasattr(self, "_marcas_compartir") else set()
+        if marcas_act:
+            n_marcados = sum(
+                1 for m in self.msg_rows if not m.get("_separador") and m.get("message_id") in marcas_act
+            )
+            if n_marcados > 0:
+                etiqueta_borrar = (
+                    _("Borrar los {0} mensajes marcados (Supr)").format(n_marcados)
+                    if n_marcados > 1
+                    else _("Borrar el mensaje marcado (Supr)")
+                )
+                item_borrar = menu.Append(wx.ID_ANY, etiqueta_borrar)
+                self.Bind(wx.EVT_MENU, lambda e, m=meta: self._on_borrar(m), item_borrar)
+        elif meta["outgoing"] or self.chat_type in ("private", "bot", "group") or getattr(self, "_es_admin", False):
+            item_borrar = menu.Append(wx.ID_ANY, _("Borrar (Supr)"))
             self.Bind(wx.EVT_MENU, lambda e, m=meta: self._on_borrar(m), item_borrar)
 
         # Reaccionar: no tiene sentido donde no puedes interactuar (canal de solo lectura sin permiso).
@@ -1147,6 +1333,10 @@ class _ConvMensajesMixin:
             self.Bind(wx.EVT_MENU, lambda e, m=meta: self._on_fijar_mensaje(m, True), item_fijar)
             item_desfijar = menu.Append(wx.ID_ANY, _("Desfijar mensaje"))
             self.Bind(wx.EVT_MENU, lambda e, m=meta: self._on_fijar_mensaje(m, False), item_desfijar)
+
+        if meta.get("media_type") in _MEDIA_DESCARGABLE:
+            item_copiar_media = menu.Append(wx.ID_ANY, _("Copiar archivo al portapapeles (Ctrl+C)"))
+            self.Bind(wx.EVT_MENU, lambda e, m=meta: self._on_copiar_media_mensaje(m), item_copiar_media)
 
         if (meta.get("text") or "").strip():
             item_copiar_txt = menu.Append(wx.ID_ANY, _("Copiar texto del mensaje"))
@@ -1201,10 +1391,22 @@ class _ConvMensajesMixin:
             self.Bind(wx.EVT_MENU, lambda e, m=meta: self._on_ver_comentarios(m), item_coment)
 
         if meta["text"]:
-            item_trad = menu.Append(wx.ID_ANY, _("Traducir (Telegram)"))
-            self.Bind(wx.EVT_MENU, lambda e, m=meta: self._on_traducir_nativo(m), item_trad)
-            item_trad_app = menu.Append(wx.ID_ANY, _("Traducir con la app"))
+            sub_trad = wx.Menu()
+            if meta.get("translated_text"):
+                item_orig = sub_trad.Append(wx.ID_ANY, _("Mostrar texto original (Ctrl+T)"))
+                self.Bind(
+                    wx.EVT_MENU,
+                    lambda e, m=meta: (
+                        self._aplicar_traduccion_en_fila(m["message_id"], ""),
+                        speak(_("Mostrando el texto original."), interrupt=True),
+                    ),
+                    item_orig,
+                )
+            item_trad_app = sub_trad.Append(wx.ID_ANY, _("Traducir con la app (Ctrl+T)"))
             self.Bind(wx.EVT_MENU, lambda e, m=meta: self._on_traducir_app(m), item_trad_app)
+            item_trad = sub_trad.Append(wx.ID_ANY, _("Traducir (Telegram)"))
+            self.Bind(wx.EVT_MENU, lambda e, m=meta: self._on_traducir_nativo(m), item_trad)
+            menu.AppendSubMenu(sub_trad, _("Traducir"))
             item_resumir = menu.Append(wx.ID_ANY, _("Resumir con IA"))
             self.Bind(wx.EVT_MENU, lambda e, m=meta: self._on_resumir_ia(m), item_resumir)
             item_tts = menu.Append(wx.ID_ANY, _("Leer en voz alta (TTS)"))
@@ -1435,39 +1637,184 @@ class _ConvMensajesMixin:
             task_manager.start_task(_bg, callback=_finish, pass_context=True)
         dlg.Destroy()
 
-    def _on_borrar(self, meta):
-        dlg = wx.MessageDialog(self, _("¿Borrar este mensaje para todos?"), _("Confirmar borrado"),
-                               wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING)
-        resp = dlg.ShowModal()
+    def _preguntar_alcance_borrado(self, cantidad: int, para_todos_habilitado: bool = True):
+        """Diálogo accesible para elegir «Borrar solo para mí» o «Borrar para todos» (o cancelar).
+        Devuelve True (para todos), False (solo para mí) o None (cancelado)."""
+        dlg = wx.Dialog(self, title=_("Confirmar borrado"), style=wx.DEFAULT_DIALOG_STYLE)
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        if not para_todos_habilitado:
+            aviso = (
+                _("En este grupo solo puedes borrar este mensaje para ti. ¿Continuar?")
+                if cantidad == 1
+                else _("En este grupo solo puedes borrar estos {0} mensajes para ti. ¿Continuar?").format(cantidad)
+            )
+        elif cantidad == 1:
+            aviso = _("¿Cómo quieres borrar este mensaje?")
+        else:
+            aviso = _("¿Cómo quieres borrar los {0} mensajes seleccionados?").format(cantidad)
+        lbl = wx.StaticText(dlg, label=aviso)
+        lbl.Wrap(380)
+        sizer.Add(lbl, 0, wx.ALL | wx.EXPAND, 12)
+
+        btns = wx.BoxSizer(wx.HORIZONTAL)
+        resultado = {"revoke": None}
+
+        btn_mi = wx.Button(dlg, label=_("Borrar solo para &mí"), name=_("Borrar solo para mí"))
+        btn_mi.SetHelpText(_("Elimina el mensaje únicamente de tu historial sin borrarlo al resto."))
+        btn_mi.Bind(wx.EVT_BUTTON, lambda e: (resultado.__setitem__("revoke", False), dlg.EndModal(wx.ID_OK)))
+        btns.Add(btn_mi, 0, wx.ALL, 4)
+
+        if para_todos_habilitado:
+            btn_todos = wx.Button(dlg, label=_("Borrar para &todos"), name=_("Borrar para todos"))
+            btn_todos.SetHelpText(_("Elimina el mensaje tanto para ti como para los demás participantes."))
+            btn_todos.Bind(wx.EVT_BUTTON, lambda e: (resultado.__setitem__("revoke", True), dlg.EndModal(wx.ID_OK)))
+            btns.Add(btn_todos, 0, wx.ALL, 4)
+
+        btn_cancel = wx.Button(dlg, wx.ID_CANCEL, _("&Cancelar"), name=_("Cancelar"))
+        btns.Add(btn_cancel, 0, wx.ALL, 4)
+
+        sizer.Add(btns, 0, wx.ALIGN_RIGHT | wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
+        dlg.SetSizer(sizer)
+        dlg.Fit()
+        dlg.CenterOnParent()
+        btn_cancel.SetFocus()
+        res_modal = dlg.ShowModal()
         dlg.Destroy()
-        if resp != wx.ID_YES:
+        return resultado["revoke"] if res_modal == wx.ID_OK else None
+
+    def _on_borrar(self, meta=None):
+        marcas = self._marcas_compartir() if hasattr(self, "_marcas_compartir") else set()
+        if marcas:
+            objetivos = [
+                m for m in self.msg_rows
+                if not m.get("_separador") and m.get("message_id") in marcas
+            ]
+        else:
+            if not meta or meta.get("_separador") or not meta.get("message_id"):
+                return
+            objetivos = [meta]
+        if not objetivos:
             return
-        mid = meta["message_id"]
+
+        if self.chat_type in ("supergroup", "channel") and not getattr(self, "_es_admin", False):
+            permitidos = [m for m in objetivos if m.get("outgoing")]
+            if not permitidos:
+                notificar(_("Solo puedes borrar tus propios mensajes en este chat."))
+                return
+            if len(permitidos) < len(objetivos):
+                speak(_("Solo se borrarán tus {0} mensajes propios de la selección.").format(len(permitidos)),
+                      interrupt=False)
+            objetivos = permitidos
+
+        cantidad = len(objetivos)
+        if self.chat_type in ("private", "group"):
+            para_todos = True
+            if self.chat_type == "group" and not getattr(self, "_es_admin", False):
+                para_todos = all(m.get("outgoing") for m in objetivos)
+            revoke = self._preguntar_alcance_borrado(cantidad, para_todos_habilitado=para_todos)
+            if revoke is None:
+                return
+        else:
+            if self.chat_type == "bot":
+                pregunta = (
+                    _("¿Borrar este mensaje?")
+                    if cantidad == 1
+                    else _("¿Borrar los {0} mensajes seleccionados?").format(cantidad)
+                )
+            else:
+                pregunta = (
+                    _("¿Borrar este mensaje para todos?")
+                    if cantidad == 1
+                    else _("¿Borrar los {0} mensajes seleccionados para todos?").format(cantidad)
+                )
+            dlg = wx.MessageDialog(self, pregunta, _("Confirmar borrado"),
+                                   wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING)
+            resp = dlg.ShowModal()
+            dlg.Destroy()
+            if resp != wx.ID_YES:
+                return
+            revoke = True
+
+        ids_borrar = [m["message_id"] for m in objetivos]
+        set_borrar = set(ids_borrar)
+        idx_ref = self._indice_msg_actual()
+        if not isinstance(idx_ref, int) or idx_ref < 0:
+            idx_ref = next(
+                (i for i, m in enumerate(self.msg_rows) if m.get("message_id") in set_borrar),
+                0,
+            )
+        # Buscar el siguiente mensaje real no borrado posterior; si no hay, el anterior más cercano.
+        mid_objetivo = next(
+            (m.get("message_id") for m in self.msg_rows[idx_ref + 1:]
+             if not m.get("_separador") and m.get("message_id") and m.get("message_id") not in set_borrar),
+            None,
+        )
+        if mid_objetivo is None:
+            mid_objetivo = next(
+                (m.get("message_id") for m in reversed(self.msg_rows[:idx_ref])
+                 if not m.get("_separador") and m.get("message_id") and m.get("message_id") not in set_borrar),
+                None,
+            )
+
         def _bg(ctx):
-            return telegram_service.borrar_mensaje(self.account_id, self.chat_id, mid, revoke=True)
+            return telegram_service.borrar_mensaje(self.account_id, self.chat_id, ids_borrar, revoke=revoke)
         def _finish(res, err):
             if err:
                 notificar(_("Error al borrar: {0}").format(err))
-            else:
-                self._cargar_mensajes_cache()
-                notificar(_("Mensaje borrado."))
+                return
+            if hasattr(self, "_marcas_compartir"):
+                self._marcas_compartir().difference_update(set_borrar)
+            if getattr(self, "_traducciones_sesion", None):
+                for mid in set_borrar:
+                    self._traducciones_sesion.pop(mid, None)
+            try:
+                for mid in ids_borrar:
+                    db.execute(
+                        "DELETE FROM telegram_message_translations "
+                        "WHERE account_id = ? AND chat_id = ? AND message_id = ?",
+                        (self.account_id, self.chat_id, mid),
+                    )
+            except Exception:
+                pass
+            self._cargar_mensajes_cache(foco_mid=mid_objetivo)
+            notificar(_("Mensaje borrado.") if cantidad == 1 else _("{0} mensajes borrados.").format(cantidad))
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
 
     def _on_reaccionar(self, meta):
-        emojis = ["👍", "❤️", "🔥", "😂", "😮", "😢", "👏", "🎉"]
-        dlg = wx.SingleChoiceDialog(self, _("Elija una reacción:"), _("Reaccionar"), emojis)
-        if dlg.ShowModal() == wx.ID_OK:
-            emoji = dlg.GetStringSelection()
-            mid = meta["message_id"]
-            def _bg(ctx):
-                return telegram_service.enviar_reaccion(self.account_id, self.chat_id, mid, emoji)
-            def _finish(res, err):
-                if err:
-                    notificar(_("Error al reaccionar: {0}").format(err))
-                else:
-                    notificar(_("Reacción enviada."))
-            task_manager.start_task(_bg, callback=_finish, pass_context=True)
-        dlg.Destroy()
+        mid = meta["message_id"]
+        speak(_("Cargando reacciones disponibles..."), interrupt=True)
+
+        def _bg_disp(ctx):
+            return telegram_service.obtener_reacciones_disponibles(self.account_id, self.chat_id)
+
+        def _finish_disp(emojis, err):
+            if not self:
+                return
+            if err:
+                notificar(_("No se pudieron cargar las reacciones: {0}").format(err))
+                return
+            if not emojis:
+                notificar(_("Las reacciones están desactivadas en este chat."))
+                return
+            dlg = wx.SingleChoiceDialog(self, _("Elija una reacción:"), _("Reaccionar"), emojis)
+            if dlg.ShowModal() == wx.ID_OK:
+                emoji = dlg.GetStringSelection()
+                dlg.Destroy()
+                def _bg(ctx):
+                    return telegram_service.enviar_reaccion(self.account_id, self.chat_id, mid, emoji)
+                def _finish(res, err2):
+                    if not self:
+                        return
+                    if err2:
+                        notificar(_("Error al reaccionar: {0}").format(err2))
+                    else:
+                        notificar(_("Reacción enviada."))
+                        self._descargar_historial()
+                task_manager.start_task(_bg, callback=_finish, pass_context=True)
+            else:
+                dlg.Destroy()
+
+        task_manager.start_task(_bg_disp, callback=_finish_disp, pass_context=True)
 
     def _on_editar_pie(self, meta):
         """Editar el pie (caption) de un mensaje multimedia propio."""
@@ -1567,9 +1914,88 @@ class _ConvMensajesMixin:
                 notificar(_("Mensaje fijado.") if fijar else _("Mensaje desfijado."))
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
 
+    @staticmethod
+    def _poner_archivo_en_portapapeles(ruta: str, media_type: str = "") -> bool:
+        """Coloca un archivo en el portapapeles del sistema (y en fotos también el bitmap)."""
+        if not ruta or not os.path.isfile(ruta):
+            return False
+        data_obj = wx.FileDataObject()
+        data_obj.AddFile(os.path.abspath(ruta))
+        payload = data_obj
+        if media_type == "photo":
+            try:
+                _nolog = wx.LogNull()
+                img = wx.Image(ruta)
+                if img.IsOk():
+                    bmp = wx.Bitmap(img)
+                    if bmp.IsOk():
+                        comp = wx.DataObjectComposite()
+                        comp.Add(data_obj, preferred=True)
+                        comp.Add(wx.BitmapDataObject(bmp))
+                        payload = comp
+            except Exception:
+                payload = data_obj
+        if wx.TheClipboard.Open():
+            try:
+                wx.TheClipboard.SetData(payload)
+                wx.TheClipboard.Flush()
+                return True
+            finally:
+                wx.TheClipboard.Close()
+        return False
+
+    def _on_copiar_media_mensaje(self, meta):
+        """Copia el archivo multimedia del mensaje al portapapeles (descargándolo si aún no está)."""
+        if getattr(self, "_protegido", False):
+            notificar(_("Este chat tiene el contenido protegido y no permite copiar adjuntos."))
+            return
+        media_type = meta.get("media_type") or ""
+        ruta = meta.get("media_path") or ""
+        if ruta and os.path.isfile(ruta):
+            if self._poner_archivo_en_portapapeles(ruta, media_type):
+                notificar(_("Archivo copiado al portapapeles, disponible para ser pegado."))
+            else:
+                speak(_("No se pudo copiar el archivo al portapapeles."), interrupt=True)
+            return
+
+        mid = meta["message_id"]
+        fila = self._fila_de_mensaje(mid)
+        speak(_("Descargando archivo para copiar..."), interrupt=True)
+
+        def _progreso(current, total):
+            if not total or not self:
+                return
+            pct = int(current * 100 / total)
+            self._actualizar_progreso_fila(fila, pct)
+
+        def _bg(ctx):
+            return telegram_service.descargar_media(self.account_id, self.chat_id, mid, progreso=_progreso)
+
+        def _finish(res, err):
+            if not self:
+                return
+            self._actualizar_progreso_fila(fila, 100)
+            if err:
+                notificar(_("Error al descargar para copiar: {0}").format(err))
+                return
+            if not res or not os.path.isfile(res):
+                speak(_("Este mensaje no tiene archivo descargable."), interrupt=True)
+                return
+            self._ultima_descarga = res
+            meta["media_path"] = res
+            meta["descargado"] = True
+            if hasattr(self, "_refrescar_descarga_fila"):
+                self._refrescar_descarga_fila(fila, True)
+            if self._poner_archivo_en_portapapeles(res, media_type):
+                notificar(_("Descarga terminada, disponible para ser pegado."))
+            else:
+                notificar(_("Descarga terminada, pero no se pudo copiar al portapapeles."))
+
+        task_manager.start_task(_bg, callback=_finish, pass_context=True)
+
     def _on_copiar_texto_mensaje(self, meta):
-        # Copiar el texto del mensaje al portapapeles del sistema (estilo otros clientes).
-        texto = (meta.get("text") or "").strip()
+        # Copiar el texto del mensaje al portapapeles del sistema (si está traducido en la lista, usa ese texto).
+        texto = (meta.get("translated_text") or meta.get("text") or "").strip()
         if not texto:
             speak(_("El mensaje no tiene texto que copiar."), interrupt=True)
             return

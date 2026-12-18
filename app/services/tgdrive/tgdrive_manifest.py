@@ -8,7 +8,7 @@ documentado y preparado para migraciones futuras (`manifest_version`).
 """
 import json
 from datetime import datetime
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 
 from app.core.database import db
 
@@ -25,15 +25,19 @@ NOMBRES_MANIFIESTO = {NOMBRE_MANIFIESTO, NOMBRE_MANIFIESTO_LEGACY}
 
 
 
-def construir_manifiesto(account_id: int, channel_id: int) -> Dict[str, Any]:
-    """Serializa TODA la estructura de una cuenta (items y partes, salvo los eliminados
+def construir_manifiesto(account_id: int, channel_id: int,
+                         drive_id: Optional[str] = None, drive_name: str = "",
+                         cloud_encrypted: bool = False) -> Dict[str, Any]:
+    """Serializa TODA la estructura de una nube (items y partes, salvo los eliminados
     definitivos) a un diccionario versionado, listo para volcar a JSON y subir al canal."""
     items = []
+    cond_d = " AND drive_id = ?" if drive_id else ""
+    params_d = (account_id, drive_id) if drive_id else (account_id,)
     for r in db.query(
             "SELECT id, parent_id, name, tipo, path, size, mime, sha256, created_at, "
             "modified_at, estado, trashed_at, original_parent_id, original_path, num_parts, "
-            "encrypted, meta_version, descripcion FROM tgdrive_items "
-            "WHERE account_id = ? AND estado != 'deleted'", (account_id,)):
+            f"encrypted, meta_version, descripcion FROM tgdrive_items "
+            f"WHERE account_id = ?{cond_d} AND estado != 'deleted'", params_d):
         items.append({
             "id": r[0], "parent_id": r[1], "name": r[2], "tipo": r[3], "path": r[4],
             "size": r[5], "mime": r[6], "sha256": r[7], "created_at": r[8],
@@ -43,10 +47,11 @@ def construir_manifiesto(account_id: int, channel_id: int) -> Dict[str, Any]:
         })
     ids = {it["id"] for it in items}
     partes = []
+    cond_pi = " AND i.drive_id = ?" if drive_id else ""
     for r in db.query(
             "SELECT p.item_id, p.orden, p.size, p.sha256, p.message_id, p.tg_file_id, "
             "p.tg_unique_id, p.estado FROM tgdrive_parts p "
-            "JOIN tgdrive_items i ON i.id = p.item_id WHERE i.account_id = ?", (account_id,)):
+            f"JOIN tgdrive_items i ON i.id = p.item_id WHERE i.account_id = ?{cond_pi}", params_d):
         if r[0] not in ids:
             continue
         partes.append({
@@ -57,7 +62,10 @@ def construir_manifiesto(account_id: int, channel_id: int) -> Dict[str, Any]:
         "manifest_version": MANIFEST_VERSION,
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "account_id": account_id,
+        "drive_id": drive_id,
+        "drive_name": drive_name or "",
         "channel_id": channel_id,
+        "cloud_encrypted": bool(cloud_encrypted or any(bool(it.get("encrypted")) for it in items)),
         "items": items,
         "parts": partes,
     }
@@ -131,40 +139,65 @@ def _validar_estructura(m: Dict[str, Any]):
             cur = por_id.get(cur)
 
 
-def reconstruir_base(account_id: int, manifiesto: Dict[str, Any]) -> Dict[str, int]:
-    """Reconstruye las tablas locales de una cuenta a partir de un manifiesto. Borra lo local
-    de esa cuenta y lo repuebla EN UNA transacción (todo o nada). Devuelve el recuento."""
+def reconstruir_base(account_id: int, manifiesto: Dict[str, Any],
+                     drive_id: Optional[str] = None) -> Dict[str, int]:
+    """Reconstruye las tablas locales de una nube a partir de un manifiesto. Borra solo lo local
+    de esa nube (sin tocar otras nubes de la cuenta) y lo repuebla en una transacción."""
     items = manifiesto.get("items", [])
     partes = manifiesto.get("parts", [])
     channel_id = manifiesto.get("channel_id")
+    did = drive_id or manifiesto.get("drive_id")
     with db.transaccion():
-        db.execute("DELETE FROM tgdrive_items WHERE account_id = ?", (account_id,))
+        if did:
+            db.execute("DELETE FROM tgdrive_parts WHERE item_id IN "
+                       "(SELECT id FROM tgdrive_items WHERE account_id = ? AND drive_id = ?)",
+                       (account_id, did))
+            db.execute("DELETE FROM tgdrive_items WHERE account_id = ? AND drive_id = ?",
+                       (account_id, did))
+        else:
+            db.execute("DELETE FROM tgdrive_items WHERE account_id = ?", (account_id,))
+        # Si algún id del manifiesto ya existe en OTRA nube de la misma BD local (p. ej. dos cuentas
+        # vinculadas al mismo canal compartido en el mismo PC), remapeamos los UUID de forma determinista.
+        id_map = {}
+        hay_colision = any(
+            db.query_one("SELECT 1 FROM tgdrive_items WHERE id = ?", (it["id"],))
+            for it in items
+        )
+        if hay_colision and did:
+            import uuid
+            for it in items:
+                id_map[it["id"]] = uuid.uuid5(uuid.NAMESPACE_OID, f"{did}:{it['id']}").hex
+
         # Insertar carpetas antes que archivos y por profundidad de ruta, para que las
         # claves foráneas de parent_id no fallen (el padre siempre existe antes que el hijo).
         orden = sorted(items, key=lambda it: (0 if it.get("tipo") == "folder" else 1,
                                               (it.get("path") or "").count("/")))
         for it in orden:
+            iid = id_map.get(it["id"], it["id"])
+            par_id = id_map.get(it.get("parent_id"), it.get("parent_id"))
+            orig_par_id = id_map.get(it.get("original_parent_id"), it.get("original_parent_id"))
             db.execute(
-                "INSERT INTO tgdrive_items (id, account_id, channel_id, parent_id, name, tipo, "
+                "INSERT INTO tgdrive_items (id, account_id, drive_id, channel_id, parent_id, name, tipo, "
                 "path, size, mime, sha256, created_at, modified_at, estado, trashed_at, "
                 "original_parent_id, original_path, num_parts, encrypted, meta_version, "
                 "descripcion) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (it["id"], account_id, channel_id, it.get("parent_id"), it.get("name"),
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (iid, account_id, did, channel_id, par_id, it.get("name"),
                  it.get("tipo"), it.get("path") or "", it.get("size") or 0, it.get("mime"),
                  it.get("sha256"), it.get("created_at") or "", it.get("modified_at") or "",
                  it.get("estado") or "normal", it.get("trashed_at"),
-                 it.get("original_parent_id"), it.get("original_path"),
+                 orig_par_id, it.get("original_path"),
                  it.get("num_parts") or 1, 1 if it.get("encrypted") else 0,
                  it.get("meta_version") or 1, it.get("descripcion") or ""))
         ids = {it["id"] for it in items}
         for p in partes:
             if p.get("item_id") not in ids:
                 continue
+            p_iid = id_map.get(p["item_id"], p["item_id"])
             db.execute(
                 "INSERT INTO tgdrive_parts (item_id, orden, size, sha256, message_id, "
                 "tg_file_id, tg_unique_id, estado) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (p["item_id"], p.get("orden") or 0, p.get("size") or 0, p.get("sha256"),
+                (p_iid, p.get("orden") or 0, p.get("size") or 0, p.get("sha256"),
                  p.get("message_id"), p.get("tg_file_id"), p.get("tg_unique_id"),
                  p.get("estado") or "uploaded"))
     return {"items": len(items), "parts": len(partes)}

@@ -173,6 +173,8 @@ class _BotsMixin:
                     return {"tipo": "usuario", "user_id": b.user_id}
                 if getattr(b, "requires_password", None):
                     return {"tipo": "necesita_password"}
+                if getattr(b, "pay", None):
+                    return {"tipo": "pago"}
                 return {"tipo": "no_soportado"}
             elif isinstance(markup, ReplyKeyboardMarkup):
                 botones = [b for row in markup.keyboard for b in row]

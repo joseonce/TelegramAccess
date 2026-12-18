@@ -43,9 +43,9 @@ def _filtros() -> list:
 
 
 def _normalizar(texto: str) -> str:
-    """Minúsculas y sin tildes, para que «maria» encuentre «María»."""
-    texto = unicodedata.normalize("NFD", (texto or "").lower())
-    return "".join(c for c in texto if unicodedata.category(c) != "Mn")
+    """Normalización insensible a mayúsculas, minúsculas y tildes (delegada en ui_helpers)."""
+    from .ui_helpers import normalizar_para_busqueda
+    return normalizar_para_busqueda(texto)
 
 
 def cargar_destinos(account_id: int, excluir_chat_id=None) -> list:

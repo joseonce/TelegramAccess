@@ -55,6 +55,8 @@ class PlayerService:
         # Guardado automático de progreso periódico
         self._timer_interval = 5.0 # Guardar progreso cada 5 segundos
         self._save_progress_timer: Optional[threading.Timer] = None
+        # Contador de paradas manuales para distinguir fin natural de pista vs F4/detener
+        self._manual_stop_seq = 0
 
     def cargar_async(
         self,
@@ -159,6 +161,7 @@ class PlayerService:
         """Detiene la reproducción y OLVIDA la posición guardada de la pista (al volver a
         reproducirla, empieza desde el principio). Limpia también el enlace en curso para que el
         menú vuelva a ofrecer 'Reproducir'."""
+        self._manual_stop_seq += 1
         url = self.current_url
         self._stop_save_progress_timer()
         try:
@@ -181,6 +184,7 @@ class PlayerService:
         abrir el reproductor no aparece ni se reanuda lo último que sonó. La posición queda en el
         historial; cuando el usuario vuelva a reproducir ese mismo audio/vídeo, la interfaz le
         preguntará si quiere continuar desde ahí o empezar desde el principio."""
+        self._manual_stop_seq += 1
         self._stop_save_progress_timer()
         try:
             self.guardar_posicion_actual(finalizado=False)
@@ -228,6 +232,7 @@ class PlayerService:
 
     def detener(self):
         """Detiene la reproducción actual."""
+        self._manual_stop_seq += 1
         if self.backend.obtener_estado() != "inactivo":
             self._stop_save_progress_timer()
             self.guardar_posicion_actual(finalizado=False)

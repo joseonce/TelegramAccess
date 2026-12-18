@@ -191,7 +191,7 @@ PLANTILLAS = [
                    ("tam", lambda: _t("tamaño (vacío en las carpetas)")),
                    ("modificado", lambda: _t("fecha de modificación")),
                    ("descripcion", lambda: _t("descripción que pusiste, si la hay")),
-                   ("estado", lambda: _t("estado: vacío, Cifrado, En la papelera, Subiendo..."))],
+                   ("estado", lambda: _t("situación especial del elemento (vacío normalmente)"))],
         "default": "{marcado} {nombre}. {tipo}. {tam}. {modificado}. {descripcion}",
         "ejemplo": {"marcado": "Marcado", "nombre": "Prueba", "tipo": "Carpeta", "tam": "",
                     "modificado": "2026-07-12 11:29", "descripcion": "fotos de vacaciones", "estado": ""},

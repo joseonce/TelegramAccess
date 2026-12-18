@@ -28,7 +28,7 @@ def get_token() -> str:
         if c.exists():
             for line in c.read_text(encoding="utf-8").splitlines():
                 line = line.strip()
-                if line.startswith("ghp_"):
+                if line.startswith(("ghp_", "github_pat_")):
                     return line
     return ""
 

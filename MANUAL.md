@@ -122,12 +122,14 @@ Lista accesible con columnas personalizables que informan del título del chat, 
 Al pulsar **Intro** en un chat se abre su ventana de conversación:
 - La lista de mensajes sitúa el foco automáticamente en el **primer mensaje no leído** o en el último mensaje revisado.
 - Los mensajes no leídos se señalan con la etiqueta **"(nuevo)"** y una línea divisoria accesible **"--- Mensajes no leídos ---"**.
+- **Lectura automática de mensajes nuevos:** mientras estás dentro de cualquier chat, grupo, canal o bot, los mensajes entrantes se anuncian por voz automáticamente (configurable en **Preferencias → Telegram → Mensajes**). Los mensajes de servicio de Telegram (como *«… se unió a Telegram»*, mensajes fijados o cambios de grupo) también se muestran y leen en texto claro.
+- **Bots con botones interactivos:** si estás escribiendo o navegando en un chat con un bot y su respuesta incluye botones, el foco salta automáticamente a ese mensaje en la lista para abrir sus botones al instante con **Espacio** (o **Intro** si no tiene enlaces web) sin necesidad de pulsar **Mayús+Tab** desde el cuadro de edición (activado por defecto y configurable en **Preferencias → Telegram → Mensajes**).
 
 ### En la Lista de Mensajes
 - **Flecha Arriba / Abajo:** Recorre los mensajes; **Flecha Izquierda / Derecha** lee columna a columna; **Ctrl+1 .. Ctrl+9** lee una columna concreta.
 - **F5** (o **Alt+Z**): Descarga y actualiza los mensajes recientes de la conversación desde el servidor.
 - **Alt+Izquierda / Alt+Derecha** y **Alt+Arriba / Alt+Abajo:** Cambian la unidad de navegación y saltan por tramos o autor.
-- **Espacio:** En mensajes con audio, nota de voz o vídeo, alterna reproducción y pausa. En mensajes con botones interactivos de bot, abre el diálogo de botones.
+- **Espacio:** En mensajes con audio, nota de voz o vídeo, alterna reproducción y pausa. En mensajes con botones interactivos de bot, abre el diálogo de botones (si el mensaje solo tiene botones y no enlaces web, **Intro** también los abre directamente).
 - **Supr:** Borra el mensaje enfocado (con confirmación).
 - **Ctrl+C:** Copia el texto completo del mensaje al portapapeles.
 - **Ctrl+T:** Traduce el mensaje mediante el motor configurado.
@@ -159,6 +161,9 @@ En supergrupos con los temas activados, al abrir el chat se muestra directamente
 - **Crear y administrar temas:** Desde el mismo diálogo (según permisos o administración) puedes usar los botones o el menú contextual para **Crear tema...**, **Renombrar...**, **Cerrar / Reabrir**, **Fijar / Desfijar**, **Borrar** o **Actualizar (`F5`)**.
 - **Columna `{tema}`:** Añade `{tema}` en tus plantillas o activa el modelo rápido **"Con tema (foros)"** para oír a qué tema pertenece cada mensaje en la vista general.
 
+### Añadir Miembros a un Grupo (`Administrar...`)
+En grupos o supergrupos que administres, pulsa el botón **Administrar...** (`Alt+D`) y elige **Añadir miembros...** para buscar y marcar con **Espacio** varios contactos o chats privados a la vez (o escribir `@usuario` / ID manualmente), o bien usa **Crear enlace de invitación** / **Copiar enlace del chat**.
+
 ---
 
 ## 7. Inteligencia Artificial y Traducción
@@ -178,13 +183,22 @@ Accesible desde el menú **Archivo / Telegram → Telegram Drive (tu nube person
 - **Gestión de archivos:**
   - Crear carpetas (**Ctrl+Mayús+N**).
   - Subir archivos (**Ctrl+U**), carpetas completas recursivamente (**Ctrl+Mayús+U**) o pegar/arrastrar directamente desde el Explorador de Windows (**Ctrl+V**).
-  - Descargar archivos o carpetas (**Ctrl+D**).
+  - Descargar archivos o carpetas (**Ctrl+D**) o abrir un archivo directamente desde el menú contextual (**Abrir archivo (carpeta temporal)**, descargándolo temporalmente para abrirlo con la aplicación del sistema).
   - Renombrar (**Ctrl+F2**), cortar/copiar/pegar (**Ctrl+X / C / V**), propiedades (**Alt+Intro**).
   - Enviar a la papelera (**Supr**) o eliminar definitivamente (**Mayús+Supr**, también desde el menú contextual).
   - Buscar en la nube (**Ctrl+F**) y leer estado (**Ctrl+Mayús+B**).
-  - **Columnas y ruta:** la columna **Estado** se sitúa al principio a la izquierda (indicando *Marcado* o *Cifrado*). En **Preferencias → Telegram Drive** puedes elegir mostrar la ruta en la barra de título o en la barra de estado.
-- **Ventana no modal de Transferencias (`Ver → Transferencias...`):** permite volver libremente a Telegram Drive sin bloquearlo (`Escape` o `Ctrl+W` para cerrar). La columna **Estado** aparece la primera a la izquierda, soporta selección múltiple (`Espacio`, `Ctrl+A`), botones dinámicos **Detener** y **Reintentar**, quitar terminadas con `Supr`, cancelación real de subidas/descargas y anuncio periódico de progreso por voz solo cuando la aplicación está en primer plano.
-- **Archivos grandes:** Se particionan de forma automática al subir (con validación estricta de todas sus partes y deduplicación segura) y se recomponen al descargar de manera transparente.
+- **Columnas y ruta:** desde `Ver → Columnas...` puedes mostrar, ocultar y reordenar columnas de forma accesible. En **Preferencias → Telegram Drive** puedes activar el cálculo del tamaño de carpetas y elegir mostrar la ruta en la barra de título o en la barra de estado.
+- **Multinube y memoria de carpeta (`Menú Nube`):**
+  - Puedes crear varias nubes independientes (`Nube → Nueva nube...`), cambiar entre ellas con **Ctrl+Mayús+D** (cada nube recuerda la última carpeta que tenías abierta), renombrarlas, marcar la predeterminada o eliminar una nube concreta.
+- **Compartir nubes con o sin contraseña (`Nube → Compartir esta nube...` y `Cifrado de esta nube...`):**
+  - **Cifrado por nube:** decide por separado si cada nube usa la configuración global de Preferencias, va **sin cifrar** o usa una **contraseña propia (AES-256)** distinta de tu nube personal. La contraseña nunca se guarda en el canal de Telegram; compártela por separado.
+  - **Personas con acceso y contactos:** muestra la lista actual de miembros con acceso (y sus permisos), permite cambiar entre *Solo lectura* y *Lectura y escritura* o retirar acceso, e incluye un buscador en vivo sobre tus contactos y chats privados para distinguir claramente a personas con el mismo nombre.
+  - **Cómo funcionan los permisos en canales compartidos (incluso sin coincidir conectados):** en Telegram solo los administradores de un canal con permisos de publicar/editar/borrar pueden subir o eliminar archivos. Si añades directamente a un contacto en modo *Lectura y escritura*, los recibe al instante. Si le envías o copias un **enlace de invitación** con *Lectura y escritura* seleccionado (p. ej. si su privacidad impide añadirlo directo), Telegram lo unirá inicialmente como solo lectura (y avisará al invitado de ello al vincular), pero TelegramAccess recuerda esa invitación pendiente: en cuanto tu amigo entre y tu cuenta esté conectada (en tiempo real —incluso con Telegram Drive cerrado— o la próxima vez que abras TelegramAccess, Telegram Drive o pulses **F5**, aunque tu amigo ya esté desconectado), la app le concede automáticamente los permisos de subida y borrado en el servidor mediante un aviso inclusivo (cuadro de diálogo accesible + sonido dedicado), y cuando el invitado vuelva a abrir TelegramAccess o Drive recibirá también la confirmación de que ya dispone de permisos de lectura y escritura.
+  - **Vincular una nube compartida o canal propio (`Nube → Vincular canal existente como nube...`):** muestra en primer lugar tus canales propios o administrados que aún no están asignados a ninguna nube para vincularlos directamente, y además detecta y pega automáticamente del portapapeles el enlace de invitación (`https://t.me/+...`), el ID del canal (`-100...`) o las instrucciones copiadas (incluyendo nombre y aviso de cifrado). Al pulsar **F5** o abrir la nube compartida, la lista sincroniza automáticamente los cambios publicados por la otra persona.
+- **Sincronización unidireccional PC → Drive (`Nube → Sincronizar carpetas del PC...`):** vincula carpetas del PC en modo manual, periódico o inmediato en tiempo real (detectando cambios por tamaño, fecha y SHA-256/CRC32), con registro propio, pausa/reanudación y detención.
+- **Ventana no modal de Transferencias (`Ver → Transferencias...`):** permite volver libremente a Telegram Drive sin bloquearlo (`Escape` o `Ctrl+W` para cerrar). Incluye selección múltiple (`Espacio`, `Ctrl+A`), botón **Detener todas...**, casilla para mostrar transferencias de **todas las nubes**, botón **Limpiar terminadas...** y umbral configurable en **Preferencias → Telegram Drive** para anunciar «Subida completada» solo a partir de cierto tamaño (200 MB por defecto).
+- **Registro detallado de depuración (`Preferencias → Telegram Drive` / `Ver → Registro de depuración de Drive...`):** activable opcionalmente para guardar en `data/logs/tgdrive_debug.log` cada archivo subido (con tiempos por fase, duración total y velocidad), archivos descargados y cada archivo ignorado con su motivo exacto.
+- **Archivos grandes:** Se particionan de forma automática al subir (mostrando porcentaje de división) y se recomponen al descargar de manera transparente (mostrando porcentaje de unión).
 
 ---
 

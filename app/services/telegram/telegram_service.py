@@ -42,6 +42,10 @@ class TelegramService(_NucleoMixin, _ClienteMixin, _MensajesMixin, _ChatsMixin, 
         """Alias para obtener_cliente."""
         return self.obtener_cliente(account_id)
 
+    def shutdown(self):
+        """Alias para apagar."""
+        return self.apagar()
+
     def sincronizar_dialogos(self, account_id: int, limit: int = 200) -> int:
         """Alias para cargar_chats: sincroniza y descarga diálogos del servidor."""
         return self.cargar_chats(account_id, limit=limit)

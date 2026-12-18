@@ -355,22 +355,44 @@ class _ConvExtrasMixin:
         speak(_("Reenviando a Mensajes guardados..."), interrupt=True)
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
 
+    def _finalizar_traduccion_msg(self, meta, res, err, err_fmt="{0}"):
+        """Aplica las preferencias de traducción al resultado (copiar, mantener en lista, diálogo/voz)."""
+        if err:
+            notificar(err_fmt.format(err))
+            return
+        if not res:
+            speak(_("Sin traducción."), interrupt=True)
+            return
+        from app.core.config_manager import config
+        if config.get("translation", "copy_on_translate", True):
+            if wx.TheClipboard.Open():
+                try:
+                    wx.TheClipboard.SetData(wx.TextDataObject(res))
+                    wx.TheClipboard.Flush()
+                finally:
+                    wx.TheClipboard.Close()
+        if config.get("translation", "keep_translated_in_list", True):
+            self._aplicar_traduccion_en_fila(meta["message_id"], res)
+        if config.get("translation", "show_dialog_on_translate", True):
+            self._mostrar_texto(_("Traducción"), res)
+        elif config.get("translation", "translated_prefix", True):
+            speak(_("Traducido: {0}").format(res), interrupt=True)
+        else:
+            speak(res, interrupt=True)
+
     def _on_traducir_nativo(self, meta):
+        from app.core.config_manager import config
         mid = meta["message_id"]
+        target = config.get("translation", "default_target", "es")
         def _bg(ctx):
-            return telegram_service.traducir_mensaje_nativo(self.account_id, self.chat_id, mid, "es")
+            return telegram_service.traducir_mensaje_nativo(self.account_id, self.chat_id, mid, target)
         def _finish(res, err):
-            if err:
-                notificar(_("No se pudo traducir: {0}").format(err))
-            elif res:
-                self._mostrar_texto(_("Traducción"), res)
-            else:
-                speak(_("Sin traducción."), interrupt=True)
+            self._finalizar_traduccion_msg(meta, res, err, _("No se pudo traducir: {0}"))
         speak(_("Traduciendo..."), interrupt=True)
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
 
     def _on_leer_tts_msg(self, meta):
-        texto = (meta.get("text") or "").strip()
+        texto = (meta.get("translated_text") or meta.get("text") or "").strip()
         if not texto:
             speak(_("No hay texto que leer."), interrupt=True)
             return
@@ -380,26 +402,184 @@ class _ConvExtrasMixin:
         dlg.Destroy()
 
     def _on_traducir_app(self, meta):
-        """Traduce el mensaje con el traductor de la app (igual que en Mastodon)."""
+        """Traduce el mensaje con el traductor de la app (o vuelve al texto original si ya estaba traducido)."""
+        from app.core.config_manager import config
+        if meta.get("translated_text") and config.get("translation", "keep_translated_in_list", True):
+            self._aplicar_traduccion_en_fila(meta["message_id"], "")
+            speak(_("Mostrando el texto original."), interrupt=True)
+            return
         texto = meta.get("text") or ""
         if not texto:
             return
         from app.services.translation.translation_service import translation_service
-        from app.core.config_manager import config
         def _bg(ctx):
             target = config.get("translation", "default_target", "es")
-            return translation_service.traducir(texto, idioma_destino=target)
+            return translation_service.traducir_con_respaldo(texto, idioma_destino=target)
         def _finish(res, err):
-            if err:
-                notificar(_("Error de traducción: {0}").format(err))
-                return
-            if config.get("translation", "copy_on_translate", True):
-                if wx.TheClipboard.Open():
-                    wx.TheClipboard.SetData(wx.TextDataObject(res))
-                    wx.TheClipboard.Close()
-            self._mostrar_texto(_("Traducción"), res)
+            self._finalizar_traduccion_msg(meta, res, err, _("Error de traducción: {0}"))
         speak(_("Traduciendo..."), interrupt=True)
         task_manager.start_task(_bg, callback=_finish, pass_context=True)
+
+    def _chat_auto_traducir_activo(self) -> bool:
+        from app.core.config_manager import config
+        mapa = config.get("translation", "auto_translate_chats", {}) or {}
+        return bool(mapa.get(f"{self.account_id}:{self.chat_id}", False))
+
+    def _on_toggle_auto_traducir_chat(self):
+        from app.core.config_manager import config
+        mapa = dict(config.get("translation", "auto_translate_chats", {}) or {})
+        clave = f"{self.account_id}:{self.chat_id}"
+        nuevo = not bool(mapa.get(clave, False))
+        if nuevo:
+            mapa[clave] = True
+        else:
+            mapa.pop(clave, None)
+        config.set("translation", "auto_translate_chats", mapa)
+        if nuevo:
+            notificar(_("Traducción automática activada para este chat."))
+            self._traducir_mensajes_pendientes_auto()
+        else:
+            notificar(_("Traducción automática desactivada para este chat."))
+
+    def _traducir_mensajes_pendientes_auto(self, limite: int = 30):
+        """En chats con traducción automática activa, traduce en segundo plano los últimos
+        mensajes entrantes de texto aún sin traducir."""
+        pendientes = [
+            (m["message_id"], m.get("text") or "")
+            for m in (getattr(self, "msg_rows", []) or [])
+            if not m.get("_separador")
+            and not m.get("outgoing")
+            and not m.get("translated_text")
+            and m.get("message_id")
+            and (m.get("text") or "").strip()
+        ]
+        if limite and len(pendientes) > limite:
+            pendientes = pendientes[-limite:]
+        if pendientes:
+            self._traducir_lote_mensajes(pendientes, silencioso=True)
+
+    def _traducir_lote_mensajes(self, items, silencioso: bool = False):
+        """Traduce una lista [(message_id, texto)] en segundo plano con pausas suaves y respaldo
+        entre motores para evitar bloqueos por límite de peticiones."""
+        if not items or getattr(self, "_conv_cerrada", False):
+            return
+        en_curso = getattr(self, "_trad_en_curso", None)
+        if en_curso is None:
+            en_curso = set()
+            self._trad_en_curso = en_curso
+        filtrados = [(mid, txt) for mid, txt in items if mid and txt.strip() and mid not in en_curso]
+        if not filtrados:
+            return
+        for mid, _txt in filtrados:
+            en_curso.add(mid)
+        self._trad_chat_cancel = False
+
+        from app.core.config_manager import config
+        from app.services.translation.translation_service import translation_service
+
+        target = config.get("translation", "default_target", "es")
+        total = len(filtrados)
+
+        def _bg(ctx):
+            import time
+            hechos = 0
+            err_msg = ""
+            ultimo_hito = 0
+            for idx, (mid, txt) in enumerate(filtrados, start=1):
+                if getattr(self, "_conv_cerrada", False) or getattr(self, "_trad_chat_cancel", False):
+                    break
+                t0 = time.monotonic()
+                try:
+                    res = translation_service.traducir_con_respaldo(txt, idioma_destino=target)
+                except Exception as e:
+                    err_msg = str(e)
+                    break
+                if res:
+                    hechos += 1
+                    wx.CallAfter(
+                        lambda m_id=mid, r_txt=res, tl=target: (
+                            self._aplicar_traduccion_en_fila(m_id, r_txt, target_lang=tl)
+                            if (self and not getattr(self, "_conv_cerrada", False))
+                            else None
+                        )
+                    )
+                if not silencioso and total >= 8:
+                    pct = int((idx * 100) / total)
+                    hito = (pct // 25) * 25
+                    if hito in (25, 50, 75) and hito > ultimo_hito:
+                        ultimo_hito = hito
+                        wx.CallAfter(speak, _("Traduciendo chat: {0} por ciento.").format(hito), interrupt=False)
+                # Si no salió al instante del caché SQLite, espaciar suavemente las peticiones HTTP.
+                if (time.monotonic() - t0) > 0.08 and idx < total:
+                    time.sleep(0.25)
+            return hechos, err_msg
+
+        def _finish(res, err):
+            for mid, _txt in filtrados:
+                en_curso.discard(mid)
+            if not self or getattr(self, "_conv_cerrada", False):
+                return
+            if err:
+                if not silencioso:
+                    notificar(_("Error al traducir el chat: {0}").format(err))
+                return
+            hechos, err_msg = res or (0, "")
+            if silencioso:
+                return
+            if err_msg and hechos > 0:
+                notificar(_("Se tradujeron {0} mensajes antes de un límite temporal del traductor: {1}").format(hechos, err_msg))
+            elif err_msg:
+                notificar(_("No se pudo traducir: {0}").format(err_msg))
+            else:
+                notificar(_("{0} mensajes traducidos en la conversación.").format(hechos))
+
+        if not silencioso:
+            speak(_("Traduciendo {0} mensajes de la conversación...").format(total), interrupt=True)
+        task_manager.start_task(_bg, callback=_finish, pass_context=True)
+
+    def _on_traducir_chat(self):
+        """Traduce todos los mensajes de texto cargados actualmente en la conversación."""
+        pendientes = [
+            (m["message_id"], m.get("text") or "")
+            for m in (getattr(self, "msg_rows", []) or [])
+            if not m.get("_separador")
+            and not m.get("translated_text")
+            and m.get("message_id")
+            and (m.get("text") or "").strip()
+        ]
+        if not pendientes:
+            speak(_("No hay mensajes pendientes de traducir en esta conversación."), interrupt=True)
+            return
+        if len(pendientes) > 100:
+            from .accessible_controls import confirmar
+            if confirmar(
+                self,
+                _("Se van a traducir {0} mensajes cargados en este chat. Si el traductor gratuito "
+                  "alcanza su límite temporal, se detendrá conservando los ya traducidos. ¿Continuar?").format(len(pendientes)),
+                _("Traducir conversación"),
+            ) != wx.ID_YES:
+                return
+        self._traducir_lote_mensajes(pendientes, silencioso=False)
+
+    def _on_restaurar_chat_original(self):
+        """Quita las traducciones aplicadas en este chat y restaura todos los mensajes al original."""
+        self._trad_chat_cancel = True
+        if getattr(self, "_traducciones_sesion", None):
+            self._traducciones_sesion.clear()
+        try:
+            db.execute(
+                "DELETE FROM telegram_message_translations WHERE account_id = ? AND chat_id = ?",
+                (self.account_id, self.chat_id),
+            )
+        except Exception:
+            pass
+        restaurados = 0
+        for m in list(getattr(self, "msg_rows", []) or []):
+            if m.get("translated_text") and m.get("message_id"):
+                self._aplicar_traduccion_en_fila(m["message_id"], "", persistir=False)
+                restaurados += 1
+        notificar(_("Mensajes restaurados al texto original ({0}).").format(restaurados) if restaurados
+                  else _("Todos los mensajes ya estaban en su idioma original."))
 
     def _on_resumir_ia(self, meta):
         """Resume el mensaje con IA (igual que en Mastodon)."""
@@ -534,8 +714,12 @@ class _ConvExtrasMixin:
         dlg.Destroy()
 
     def _on_escribiendo(self, event):
-        """Envía el indicador 'escribiendo…' al otro extremo, como mucho cada 4 s."""
+        """Guarda el borrador localmente en diferido y envía el indicador 'escribiendo…' al otro extremo."""
         event.Skip()
+        try:
+            self._guardar_borrador_local()
+        except Exception:
+            pass
         if self.chat_title == _("Mensajes guardados"):
             return
         import time

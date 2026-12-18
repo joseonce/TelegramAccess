@@ -167,6 +167,8 @@ EVENT_TO_FILE = {
     "thread_error": "error.wav",
     "draft_saved": "ready.wav",
     "operation_done": "ready.wav",
+    "tgdrive_share_promoted": "notification.wav",
+    "tgdrive_write_granted": "notification.wav",
     "warning": "error.wav",
     "error": "error.wav",
     "player_opened": "ready.wav",

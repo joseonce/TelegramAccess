@@ -332,6 +332,25 @@ class _DriveStorageMixin:
         except Exception:
             return False
 
+    def drive_unirse_canal_por_enlace(self, account_id: int, enlace: str) -> int:
+        """Une la cuenta a un canal privado mediante su enlace de invitación (o resuelve su ID si ya es miembro)."""
+        link = (enlace or "").strip()
+        if not link:
+            raise ValueError(_("El enlace de invitación no puede estar vacío."))
+
+        async def _coro():
+            client = await self._cliente(account_id)
+            try:
+                chat = await self._drive_llamar(lambda: client.join_chat(link))
+                return int(chat.id)
+            except Exception as e:
+                if "UserAlreadyParticipant" in type(e).__name__:
+                    chat = await self._drive_llamar(lambda: client.get_chat(link))
+                    return int(chat.id)
+                raise
+
+        return self._run(_coro(), timeout=45)
+
     def drive_buscar_manifiesto(self, account_id: int, channel_id: int,
                                 nombre: str) -> Optional[Dict[str, Any]]:
         """Busca en el canal el ÚLTIMO documento del manifiesto (por nombre de archivo) y

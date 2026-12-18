@@ -8,6 +8,7 @@ import wx
 from app.core.event_bus import event_bus
 from app.core.database import db
 from app.core.config_manager import config
+from app.core.speech import speak
 from .accessible_controls import AccessibleListCtrl, AccessibleTextCtrl
 from .telegram_conv_mensajes import _ConvMensajesMixin
 from .telegram_conv_acciones import _ConvAccionesMixin
@@ -19,14 +20,19 @@ from .telegram_conv_compartir import _ConvCompartirMixin
 class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvAccionesMixin, _ConvExtrasMixin,
                                  _ConvBotsMixin, wx.Dialog):
     def __init__(self, parent, account_id: int, chat_id: int, chat_title: str, chat_type: str = "private",
-                 tema_inicial=None, tema_titulo_inicial: str = "", temas_iniciales=None):
+                 tema_inicial=None, tema_titulo_inicial: str = "", temas_iniciales=None,
+                 on_cerrar_cb=None):
+        estilo = wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER
+        if parent is None:
+            estilo |= wx.MINIMIZE_BOX | wx.MAXIMIZE_BOX
         super().__init__(
             parent,
             title=_("Conversación: {0}").format(chat_title),
             size=(700, 560),
-            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+            style=estilo,
             name=_("Ventana de conversación de Telegram")
         )
+        self._on_cerrar_cb = on_cerrar_cb
         self.account_id = account_id
         if chat_id == "me" or str(chat_id).lower() in ("me", "saved"):
             try:
@@ -70,6 +76,7 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         # Estado de presencia mostrado en el título (En línea / Última conexión…) y
         # acción transitoria (escribiendo… / grabando un audio…).
         self._conv_cerrada = False
+        self._limpieza_cierre_hecha = False
         self._aviso_envio_dicho = False
         self._historial_sincronizado = False
         self._lectura_inicializada = False
@@ -80,7 +87,9 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         if self._tema_filtro is not None:
             self._refrescar_titulo()
         self.Bind(wx.EVT_CLOSE, self._on_cerrar_conv)
+        self.Bind(wx.EVT_ACTIVATE, self._on_activar_conv)
         self.CenterOnParent()
+        self._restaurar_borrador()
         self._cargar_mensajes_cache()
         self._descargar_historial()
         # Estados en tiempo real: en línea, escribiendo, grabando voz, última conexión.
@@ -96,8 +105,8 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         event_bus.subscribe("telegram_message_edited", self._on_mensaje_editado_tr)
         event_bus.subscribe("telegram_messages_deleted", self._on_mensajes_borrados_tr)
         event_bus.subscribe("plantillas_actualizadas", self._on_plantillas_actualizadas)
+        event_bus.subscribe("player_state_changed", self._on_player_state_changed)
         self._cargar_estado_inicial()
-        self._restaurar_borrador()
         self._comprobar_es_admin()
         self._comprobar_permiso_publicar()
         try:
@@ -130,9 +139,33 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         except Exception:
             pass
 
+    def _enfocar_mensaje_lista(self, idx: int, activar_lista: bool = False):
+        """Selecciona y enfoca la fila `idx` en `lista_msgs`, y opcionalmente mueve ahí el foco."""
+        if not (0 <= idx < self.lista_msgs.GetItemCount()):
+            return
+        self.lista_msgs.Select(idx)
+        self.lista_msgs.Focus(idx)
+        self.lista_msgs.EnsureVisible(idx)
+        if activar_lista:
+            self.lista_msgs.SetFocus()
+
+    def _texto_anuncio_mensaje(self, meta: dict) -> str:
+        """Compone el texto de voz para anunciar un mensaje entrante en la conversación."""
+        cuerpo_voz = (
+            (meta.get("_contenido_base") or "").strip()
+            or (meta.get("adjunto") or "").strip()
+            or (meta.get("file_name") or "").strip()
+        )
+        if not cuerpo_voz:
+            return ""
+        if getattr(self, "chat_type", "") == "channel":
+            return cuerpo_voz
+        nom_rem = (meta.get("sender_name") or "").strip()
+        return f"{nom_rem}: {cuerpo_voz}" if nom_rem else cuerpo_voz
+
     def _insertar_mensajes_nuevos(self):
-        """Añade al final SOLO los mensajes que aún no están en la lista, sin reconstruir y sin
-        mover el foco (salvo que ya estuvieras en el último, para leer el recién llegado)."""
+        """Añade al final los mensajes nuevos en tiempo real, los anuncia si procede
+        y enfoca las respuestas de bots que incluyan botones."""
         try:
             ids_actuales = {m["message_id"] for m in self.msg_rows}
             rows = db.query("""
@@ -155,7 +188,10 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
             col_content = self._col_msg("content")
             marcar_nuevo = config.get("telegram", "show_unread_marker", True)
             idx_autoplay = None  # índice de la PRIMERA nota de voz/audio entrante nueva (la cola sigue)
+            idx_bot_botones = None
+            anuncios_entrantes = []
             self.lista_msgs.Freeze()
+            nuevos_para_traducir = []
             try:
                 for r in nuevos:
                     idx = self.lista_msgs.GetItemCount()
@@ -167,17 +203,49 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
                     meta["_contenido_base"] = valores.get("content", "")
                     if es_no_leido and marcar_nuevo and col_content is not None:
                         valores["content"] = _("(nuevo) ") + (valores.get("content", "") or "")
+                    meta["valores_base"] = dict(valores)
                     self._volcar_fila_msg(idx, valores)
                     self.msg_rows.append(meta)
+                    if es_no_leido:
+                        txt_voz = self._texto_anuncio_mensaje(meta)
+                        if txt_voz:
+                            anuncios_entrantes.append(txt_voz)
+                        if self._es_bot() and meta.get("tiene_botones"):
+                            idx_bot_botones = idx
+                    if es_no_leido and (meta.get("text") or "").strip():
+                        nuevos_para_traducir.append((meta["message_id"], meta["text"]))
                     if (idx_autoplay is None and es_no_leido and meta.get("reproducible")
                             and meta.get("media_type") in ("voice", "audio")):
                         idx_autoplay = idx
             finally:
                 self.lista_msgs.Thaw()
-            if foco_al_final:
+            if nuevos_para_traducir and self._chat_auto_traducir_activo():
+                self._traducir_lote_mensajes(nuevos_para_traducir, silencioso=True)
+
+            ventana_activa = bool(self.IsShown() and self.IsActive())
+            enfocar_bot = bool(
+                idx_bot_botones is not None
+                and ventana_activa
+                and config.get("telegram", "focus_bot_buttons_on_new", True)
+            )
+            if enfocar_bot:
+                self._enfocar_mensaje_lista(idx_bot_botones, activar_lista=True)
+            elif foco_al_final:
                 ult = self.lista_msgs.GetItemCount() - 1
                 self.lista_msgs.Focus(ult)
                 self.lista_msgs.EnsureVisible(ult)
+
+            if (not enfocar_bot) and anuncios_entrantes and config.get("telegram", "announce_new_in_chat", True):
+                if len(anuncios_entrantes) <= 3:
+                    for txt_voz in anuncios_entrantes:
+                        speak(txt_voz, interrupt=False)
+                else:
+                    speak(
+                        _("{0} mensajes nuevos. Último: {1}").format(
+                            len(anuncios_entrantes), anuncios_entrantes[-1]
+                        ),
+                        interrupt=False,
+                    )
             # Reproducción automática de la última nota de voz/audio entrante (si está activada). Si ya
             # hay un audio de este chat sonando (cola en curso), NO lo interrumpimos: la cola lo
             # alcanzará al terminar lo que está reproduciendo.
@@ -203,21 +271,24 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
             pass
 
     def _actualizar_mensaje_editado(self, message_id):
-        """Reescribe en la lista el texto del mensaje editado, sin tocar el foco ni reconstruir."""
+        """Reescribe en la lista el texto y botones del mensaje editado; si es bot con botones nuevos, lo enfoca."""
         try:
             row = db.query_one(
-                "SELECT text, media_type, duration, file_name FROM telegram_messages "
+                "SELECT text, media_type, duration, file_name, COALESCE(reply_markup, '') FROM telegram_messages "
                 "WHERE account_id = ? AND chat_id = ? AND message_id = ?",
                 (self.account_id, self.chat_id, message_id))
             if not row:
                 return
-            text, media_type, duration, file_name = row
+            text, media_type, duration, file_name, reply_markup = row
             col_content = self._col_msg("content")
             col_media = self._col_msg("media")
+            col_botones = self._col_msg("botones")
             tiene_col_media = col_media is not None
+            tiene_botones = bool(reply_markup)
             for i, m in enumerate(self.msg_rows):
                 if m.get("message_id") != message_id:
                     continue
+                tenia_botones = bool(m.get("tiene_botones", False))
                 cuerpo = (text or "").replace("\n", " ")
                 adjunto = ""
                 if media_type:
@@ -226,13 +297,48 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
                         adjunto += " " + _("(Espacio para reproducir)")
                 if not cuerpo and adjunto and not tiene_col_media:
                     cuerpo = adjunto
+                if tiene_botones and col_botones is None:
+                    cuerpo = (cuerpo + " " + _("(con botones)")).strip()
                 etiqueta = cuerpo + " " + _("(editado)") if cuerpo else cuerpo
                 if col_content is not None:
                     self.lista_msgs.SetItem(i, col_content, etiqueta or "")
                 if tiene_col_media:
                     self.lista_msgs.SetItem(i, col_media, adjunto or "")
+                if col_botones is not None:
+                    self.lista_msgs.SetItem(i, col_botones, _("Con botones") if tiene_botones else "")
                 m["text"] = text or ""
+                m["translated_text"] = ""
                 m["base_text"] = cuerpo or ""
+                m["_contenido_base"] = cuerpo or ""
+                m["tiene_botones"] = tiene_botones
+                if isinstance(m.get("valores_base"), dict):
+                    vb = dict(m["valores_base"])
+                    if col_content is not None:
+                        vb["content"] = etiqueta or ""
+                    if tiene_col_media:
+                        vb["media"] = adjunto or ""
+                    vb["botones"] = _("Con botones") if tiene_botones else ""
+                    m["valores_base"] = vb
+                    self._aplicar_lectura_fila(i, vb)
+                if getattr(self, "_traducciones_sesion", None):
+                    self._traducciones_sesion.pop(message_id, None)
+                try:
+                    db.execute(
+                        "DELETE FROM telegram_message_translations WHERE account_id = ? AND chat_id = ? AND message_id = ?",
+                        (self.account_id, self.chat_id, message_id),
+                    )
+                except Exception:
+                    pass
+                if (
+                    self._es_bot()
+                    and not m.get("outgoing", False)
+                    and tiene_botones
+                    and not tenia_botones
+                    and self.IsShown()
+                    and self.IsActive()
+                    and config.get("telegram", "focus_bot_buttons_on_new", True)
+                ):
+                    self._enfocar_mensaje_lista(i, activar_lista=True)
                 break
         except Exception as e:
             import logging
@@ -302,14 +408,15 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         self.msg_rows = []
         # Estado de reproducción de audio dentro de la conversación
         self._audio_msg_actual = None
+        self._audio_ruta_actual = None
 
         self.lbl_escribir = wx.StaticText(self, label=_("Escribir mensaje:"))
         sizer.Add(self.lbl_escribir, 0, wx.ALL, 5)
         modo_envio = config.get("telegram", "send_key_mode", "ctrl_enter")
         ayuda_envio = (
-            _("Escriba su mensaje. Intro para enviar, Ctrl+Intro para nueva línea, Ctrl+Shift+R para mejorar redacción con IA, Ctrl+Shift+T para traducir.")
+            _("Escriba su mensaje. Intro para enviar, Ctrl+Intro para nueva línea, Ctrl+Mayús+E para insertar emoji, Ctrl+Shift+R para mejorar redacción con IA, Ctrl+Shift+T para traducir.")
             if modo_envio == "enter" else
-            _("Escriba su mensaje. Ctrl+Intro para enviar, Intro para nueva línea, Ctrl+Shift+R para mejorar redacción con IA, Ctrl+Shift+T para traducir.")
+            _("Escriba su mensaje. Ctrl+Intro para enviar, Intro para nueva línea, Ctrl+Mayús+E para insertar emoji, Ctrl+Shift+R para mejorar redacción con IA, Ctrl+Shift+T para traducir.")
         )
         self.txt_mensaje = AccessibleTextCtrl(
             self, style=wx.TE_MULTILINE, name=_("Campo de redacción de mensaje"),
@@ -325,6 +432,8 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         instalar_snippets(self.txt_mensaje)
         from .asistente_redaccion_ia import instalar_asistente_redaccion, mejorar_redaccion_campo
         instalar_asistente_redaccion(self.txt_mensaje)
+        from .emoji_picker import instalar_selector_emoji
+        instalar_selector_emoji(self.txt_mensaje)
         sizer.Add(self.txt_mensaje, 0, wx.EXPAND | wx.ALL, 5)
 
         # Botonera con aceleradores (&) únicos: Alt+letra ejecuta cada acción.
@@ -374,7 +483,7 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         # para cualquier grupo/supergrupo/canal aunque no fueras admin.
         self.btn_admin = None
         if self.chat_type != "bot":
-            self.btn_admin = wx.Button(self, label=_("Ad&ministrar..."), name=_("Administrar grupo o canal"))
+            self.btn_admin = wx.Button(self, label=_("A&dministrar..."), name=_("Administrar grupo o canal"))
             self.btn_admin.SetHelpText(_("Abre las herramientas de administración del grupo o canal: miembros, permisos, enlaces de invitación y ajustes."))
             self.btn_admin.Bind(wx.EVT_BUTTON, self._on_administrar)
             self.btn_admin.Hide()
@@ -420,7 +529,7 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         self.btn_final.Bind(wx.EVT_BUTTON, self._on_ir_final)
         btn_sizer.Add(self.btn_final, 0, wx.ALL, 5)
 
-        self.btn_mas = wx.Button(self, label=_("&Más acciones..."), name=_("Más acciones: encuesta, ubicación, programar, bloquear..."))
+        self.btn_mas = wx.Button(self, label=_("Más acci&ones..."), name=_("Más acciones: encuesta, ubicación, programar, bloquear..."))
         self.btn_mas.SetHelpText(_("Abre un menú adicional para crear encuestas, enviar ubicación o mensajes programados, silenciar, vaciar o bloquear el chat."))
         self.btn_mas.Bind(wx.EVT_BUTTON, self._on_mas_acciones)
         btn_sizer.Add(self.btn_mas, 0, wx.ALL, 5)
@@ -428,11 +537,43 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         btn_sizer.AddStretchSpacer()
         btn_cerrar = wx.Button(self, wx.ID_CANCEL, _("&Cerrar"))
         btn_cerrar.SetHelpText(_("Cierra esta ventana de conversación y vuelve a la lista principal de chats (atajo: Escape)."))
+        self.Bind(wx.EVT_BUTTON, self._on_cancel_conv, id=wx.ID_CANCEL)
         btn_sizer.Add(btn_cerrar, 0, wx.ALL, 5)
         sizer.Add(btn_sizer, 0, wx.EXPAND | wx.ALL, 8)
 
         self.SetSizer(sizer)
         self.Bind(wx.EVT_CHAR_HOOK, self._on_char_hook_conv)
+
+    def _on_activar_conv(self, event):
+        event.Skip()
+        if event.GetActive():
+            wx.CallAfter(self._restaurar_foco_conv)
+
+    def _restaurar_foco_conv(self):
+        if not self or not self.IsEnabled() or not self.IsActive():
+            return
+        foco = wx.Window.FindFocus()
+        if foco is None or foco is self:
+            txt = getattr(self, "txt_mensaje", None)
+            if getattr(self, "_foco_inicial_borrador", False) and txt and txt.IsShown() and txt.IsEnabled():
+                txt.SetFocus()
+                txt.SetInsertionPointEnd()
+                return
+            if getattr(self, "lista_msgs", None):
+                self.lista_msgs.SetFocus()
+
+    def _on_cancel_conv(self, event):
+        """Asegura guardar el borrador y limpiar antes de cerrar vía botón Cancelar o Escape."""
+        self._finalizar_cierre()
+        if self.IsModal():
+            event.Skip()
+        else:
+            self.Destroy()
+
+    def EndModal(self, retCode):
+        """Asegura limpieza y guardado de borrador aunque se cierre con Escape o botón Cancelar."""
+        self._finalizar_cierre()
+        return super().EndModal(retCode)
 
     def _on_char_hook_conv(self, event):
         """Atajos de ayuda y multimedia directos dentro de la ventana de conversación."""
@@ -441,6 +582,13 @@ class TelegramConversationDialog(_ConvCompartirMixin, _ConvMensajesMixin, _ConvA
         if code == wx.WXK_ESCAPE and mods == wx.MOD_NONE:
             if getattr(self, "_es_foro", False) and getattr(self, "_tema_filtro", None) is not None:
                 self._on_temas_foro(desde_escape=True)
+                return
+            if wx.Window.FindFocus() is not getattr(self, "txt_mensaje", None):
+                self._finalizar_cierre()
+                if self.IsModal():
+                    self.EndModal(wx.ID_CANCEL)
+                else:
+                    self.Destroy()
                 return
         if code == wx.WXK_F1 and mods == wx.MOD_NONE:
             from app.core.html_utils import abrir_ayuda_html

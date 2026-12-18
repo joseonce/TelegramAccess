@@ -42,8 +42,15 @@ URL_GITHUB_BASE = f"https://github.com/{GITHUB_USUARIO}/{GITHUB_REPO}"
 URL_GITHUB_RELEASES = f"{URL_GITHUB_BASE}/releases"
 URL_GITHUB_LATEST_JSON = f"{URL_GITHUB_RELEASES}/latest/download/version.json"
 
-_CABECERAS = {"User-Agent": "TelegramAccess-Updater/1.0"}
+_CABECERAS = {
+    "User-Agent": "TelegramAccess-Updater/1.0",
+    "Cache-Control": "no-cache",
+    "Pragma": "no-cache",
+}
 _TIEMPO_ESPERA = 20
+
+# Nombre invariable del paquete a partir de v1.0.61
+NOMBRE_PAQUETE_FIJO = f"{APP_NAME}.zip"
 
 # Nombres de archivos y carpetas temporales durante la actualización
 NOMBRE_ZIP_DESCARGA = "_actualizacion_telegramaccess.zip"
@@ -136,8 +143,12 @@ def verificar_zip(ruta_zip, sha256_esperado: str):
     log.info("Paquete de actualización verificado correctamente con SHA-256.")
 
 
-def nombre_paquete(version):
-    """Nombre del archivo ZIP empaquetado para una versión."""
+def nombre_paquete(version=None):
+    """Nombre del archivo ZIP empaquetado. A partir de v1.0.61 es fijo (TelegramAccess.zip)."""
+    if not version:
+        return NOMBRE_PAQUETE_FIJO
+    if _parsear_version(version) >= (1, 0, 61):
+        return NOMBRE_PAQUETE_FIJO
     return f"TelegramAccess_v{version}.zip"
 
 
@@ -146,9 +157,10 @@ def url_del_zip_github(version):
     return f"{URL_GITHUB_RELEASES}/download/v{version}/{nombre_paquete(version)}"
 
 
-def url_del_zip_latest():
-    """URL alternativa al release latest."""
-    return f"{URL_GITHUB_RELEASES}/latest/download/{nombre_paquete(APP_VERSION)}"
+def url_del_zip_latest(version=None):
+    """URL invariable al release latest."""
+    nombre = nombre_paquete(version) if version else NOMBRE_PAQUETE_FIJO
+    return f"{URL_GITHUB_RELEASES}/latest/download/{nombre}"
 
 
 def ruta_base_instalacion():
@@ -161,12 +173,32 @@ def actualizacion_disponible_para_instalar():
     return bool(IS_FROZEN)
 
 
-def descargar_zip(version, ruta_destino, progreso=None, cancelado=None, timeout=180):
+def _candidatas_descarga_zip(version, info=None) -> list:
+    """Ordena las URLs de descarga dando prioridad a `info['url']` y al paquete fijo `latest`."""
+    urls = []
+    if isinstance(info, dict):
+        u_info = str(info.get("url") or "").strip()
+        n_info = str(info.get("name") or "").strip()
+        if u_info:
+            urls.append(u_info)
+        if n_info:
+            urls.append(f"{URL_GITHUB_RELEASES}/latest/download/{n_info}")
+            if version:
+                urls.append(f"{URL_GITHUB_RELEASES}/download/v{version}/{n_info}")
+    for cand in (
+        f"{URL_GITHUB_RELEASES}/latest/download/{NOMBRE_PAQUETE_FIJO}",
+        f"{URL_GITHUB_RELEASES}/download/v{version}/{NOMBRE_PAQUETE_FIJO}" if version else "",
+        url_del_zip_github(version) if version else "",
+        f"{URL_GITHUB_RELEASES}/latest/download/TelegramAccess_v{version}.zip" if version else "",
+    ):
+        if cand and cand not in urls:
+            urls.append(cand)
+    return urls
+
+
+def descargar_zip(version, ruta_destino, progreso=None, cancelado=None, timeout=180, info=None):
     """Descarga el ZIP de la release indicada desde GitHub."""
-    urls = [
-        url_del_zip_github(version),
-        f"{URL_GITHUB_RELEASES}/latest/download/{nombre_paquete(version)}",
-    ]
+    urls = _candidatas_descarga_zip(version, info=info)
     ultimo_error = None
     for url in urls:
         try:

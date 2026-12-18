@@ -19,9 +19,10 @@ from app.core.database import db
 from app.core.config_manager import config
 from app.core.plataforma import llamar_en_ui
 from app.core.speech import speak, notificar
-from .tgdrive_models import (TR_PENDIENTE, TR_SUBIENDO, TR_DESCARGANDO, TR_CANCELANDO,
-                             TR_CANCELADA, TR_COMPLETADA, TR_FALLIDA, TR_PREPARANDO,
-                             ESTADOS_ACTIVOS)
+from .tgdrive_models import (TR_PENDIENTE, TR_DIVIDIENDO, TR_SUBIENDO, TR_DESCARGANDO,
+                             TR_RECONSTRUYENDO, TR_CANCELANDO, TR_CANCELADA, TR_COMPLETADA,
+                             TR_FALLIDA, TR_PREPARANDO, TR_HASH, ESTADOS_ACTIVOS)
+from . import tgdrive_debug as drv_debug
 
 import builtins as _bi
 if not hasattr(_bi, "_"):
@@ -77,33 +78,37 @@ class _ColaTransferenciasMixin:
 
     # ---------------------------------------------------------------- encolar
     def encolar_subida(self, account_id: int, parent_id: Optional[str], ruta_local: str,
-                       nombre: Optional[str] = None, descripcion: str = "") -> str:
+                       nombre: Optional[str] = None, descripcion: str = "",
+                       drive_id: Optional[str] = None) -> str:
         """Añade una subida a la cola y arranca el trabajador. Devuelve el id de transferencia."""
         import os
         self._cola_init()
         tid = uuid.uuid4().hex
+        did = self.repo._resolver_drive_id(account_id, drive_id)
         size = os.path.getsize(ruta_local) if os.path.isfile(ruta_local) else 0
         db.execute(
-            "INSERT INTO tgdrive_transfers (id, account_id, parent_id, operacion, nombre, "
+            "INSERT INTO tgdrive_transfers (id, account_id, drive_id, parent_id, operacion, nombre, "
             "local_path, size_total, estado, descripcion, created_at, updated_at) "
-            "VALUES (?, ?, ?, 'upload', ?, ?, ?, 'pendiente', ?, ?, ?)",
-            (tid, account_id, parent_id, nombre or os.path.basename(ruta_local), ruta_local,
+            "VALUES (?, ?, ?, ?, 'upload', ?, ?, ?, 'pendiente', ?, ?, ?)",
+            (tid, account_id, did, parent_id, nombre or os.path.basename(ruta_local), ruta_local,
              size, descripcion or "", _ahora(), _ahora()))
         self._arrancar_worker_cola()
         self._notificar_ui()
         return tid
 
     def encolar_descarga(self, account_id: int, item_id: str,
-                         carpeta_destino: Optional[str] = None) -> str:
+                         carpeta_destino: Optional[str] = None,
+                         drive_id: Optional[str] = None) -> str:
         """Añade una descarga a la cola. Devuelve el id de transferencia."""
         self._cola_init()
         tid = uuid.uuid4().hex
         it = self.repo.obtener_item(item_id)
+        did = (it.drive_id if it and it.drive_id else None) or self.repo._resolver_drive_id(account_id, drive_id)
         db.execute(
-            "INSERT INTO tgdrive_transfers (id, account_id, item_id, carpeta_destino, "
+            "INSERT INTO tgdrive_transfers (id, account_id, drive_id, item_id, carpeta_destino, "
             "operacion, nombre, size_total, estado, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, 'download', ?, ?, 'pendiente', ?, ?)",
-            (tid, account_id, item_id, carpeta_destino, it.name if it else "",
+            "VALUES (?, ?, ?, ?, ?, 'download', ?, ?, 'pendiente', ?, ?)",
+            (tid, account_id, did, item_id, carpeta_destino, it.name if it else "",
              it.size if it else 0, _ahora(), _ahora()))
         self._arrancar_worker_cola()
         self._notificar_ui()
@@ -125,9 +130,55 @@ class _ColaTransferenciasMixin:
                        (_ahora(), tid))
         else:
             db.execute("UPDATE tgdrive_transfers SET estado = 'cancelando', updated_at = ? "
-                       "WHERE id = ? AND estado IN ('preparando','subiendo','descargando')",
+                       "WHERE id = ? AND estado IN ('preparando','calculando_hash','dividiendo','subiendo','descargando','reconstruyendo')",
                        (_ahora(), tid))
         self._notificar_ui()
+
+    def cancelar_todas_transferencias(self, account_id: Optional[int],
+                                      drive_id: Optional[str] = None) -> int:
+        """Detiene EN LOTE todas las transferencias pendientes o en curso de la cuenta (o nube)."""
+        self._cola_init()
+        activos_en_vuelo = (
+            "preparando", "calculando_hash", "dividiendo",
+            "subiendo", "descargando", "reconstruyendo",
+        )
+        todos_activos = ("pendiente",) + activos_en_vuelo
+        marcadores_todos = ",".join("?" * len(todos_activos))
+        marcadores_vuelo = ",".join("?" * len(activos_en_vuelo))
+        if account_id is not None and drive_id:
+            filtro_sql = "account_id = ? AND drive_id = ?"
+            filtro_args = (account_id, drive_id)
+        elif account_id is not None:
+            filtro_sql = "account_id = ?"
+            filtro_args = (account_id,)
+        else:
+            filtro_sql = "1=1"
+            filtro_args = ()
+
+        filas = db.query(
+            f"SELECT id FROM tgdrive_transfers WHERE {filtro_sql} AND estado IN ({marcadores_todos})",
+            (*filtro_args, *todos_activos),
+        )
+        ids = [r[0] for r in (filas or []) if r and r[0]]
+        if not ids:
+            return 0
+        with self._cola_lock:
+            if not hasattr(self, "_cancelados"):
+                self._cancelados = set()
+            self._cancelados.update(ids)
+        ahora = _ahora()
+        db.execute(
+            f"UPDATE tgdrive_transfers SET estado = 'cancelada', updated_at = ? "
+            f"WHERE {filtro_sql} AND estado = 'pendiente'",
+            (ahora, *filtro_args),
+        )
+        db.execute(
+            f"UPDATE tgdrive_transfers SET estado = 'cancelando', updated_at = ? "
+            f"WHERE {filtro_sql} AND estado IN ({marcadores_vuelo})",
+            (ahora, *filtro_args, *activos_en_vuelo),
+        )
+        self._notificar_ui()
+        return len(ids)
 
     def reintentar_transferencia(self, tid: str):
         """Vuelve a poner en cola una transferencia fallida o cancelada."""
@@ -150,7 +201,8 @@ class _ColaTransferenciasMixin:
     # Estados TERMINADOS (se pueden quitar de la lista sin cortar nada en curso).
     _ESTADOS_TERMINADOS = ("completada", "cancelada", "fallida")
 
-    def limpiar_transferencias(self, account_id: Optional[int], estados=None) -> int:
+    def limpiar_transferencias(self, account_id: Optional[int], estados=None,
+                               drive_id: Optional[str] = None) -> int:
         """Quita de la lista, EN LOTE, las transferencias TERMINADAS de los estados indicados
         (por defecto: completadas, canceladas y fallidas). Nunca toca las que están en curso.
         Devuelve cuántas se quitaron."""
@@ -160,7 +212,13 @@ class _ColaTransferenciasMixin:
         if not estados:
             return 0
         marcadores = ",".join("?" * len(estados))
-        if account_id is not None:
+        if account_id is not None and drive_id:
+            filas = db.query("SELECT COUNT(*) FROM tgdrive_transfers WHERE account_id = ? "
+                             "AND drive_id = ? AND estado IN (%s)" % marcadores,
+                             (account_id, drive_id, *estados))
+            db.execute("DELETE FROM tgdrive_transfers WHERE account_id = ? AND drive_id = ? "
+                       "AND estado IN (%s)" % marcadores, (account_id, drive_id, *estados))
+        elif account_id is not None:
             filas = db.query("SELECT COUNT(*) FROM tgdrive_transfers WHERE account_id = ? "
                              "AND estado IN (%s)" % marcadores, (account_id, *estados))
             db.execute("DELETE FROM tgdrive_transfers WHERE account_id = ? AND estado IN (%s)"
@@ -174,19 +232,26 @@ class _ColaTransferenciasMixin:
         self._notificar_ui()
         return n
 
-    def obtener_transferencias(self, account_id: Optional[int] = None) -> List[Dict[str, Any]]:
+    def obtener_transferencias(self, account_id: Optional[int] = None,
+                               drive_id: Optional[str] = None) -> List[Dict[str, Any]]:
         """Lista las transferencias (activas primero). Para el diálogo de transferencias. De paso,
         AUTOCURA la cola: si hay pendientes sin trabajador vivo, lo relanza."""
         self._asegurar_worker_si_pendientes()
-        if account_id is not None:
+        if account_id is not None and drive_id:
             filas = db.query(
                 "SELECT id, operacion, nombre, size_total, bytes_hechos, estado, "
-                "COALESCE(error,''), local_path, carpeta_destino FROM tgdrive_transfers "
+                "COALESCE(error,''), local_path, carpeta_destino, drive_id FROM tgdrive_transfers "
+                "WHERE account_id = ? AND drive_id = ? ORDER BY updated_at DESC",
+                (account_id, drive_id))
+        elif account_id is not None:
+            filas = db.query(
+                "SELECT id, operacion, nombre, size_total, bytes_hechos, estado, "
+                "COALESCE(error,''), local_path, carpeta_destino, drive_id FROM tgdrive_transfers "
                 "WHERE account_id = ? ORDER BY updated_at DESC", (account_id,))
         else:
             filas = db.query(
                 "SELECT id, operacion, nombre, size_total, bytes_hechos, estado, "
-                "COALESCE(error,''), local_path, carpeta_destino FROM tgdrive_transfers "
+                "COALESCE(error,''), local_path, carpeta_destino, drive_id FROM tgdrive_transfers "
                 "ORDER BY updated_at DESC")
         salida = []
         for r in filas:
@@ -195,7 +260,7 @@ class _ColaTransferenciasMixin:
             salida.append({
                 "id": r[0], "operacion": r[1], "nombre": r[2], "size_total": total,
                 "bytes_hechos": r[4] or 0, "porcentaje": pct, "estado": r[5],
-                "error": r[6], "local_path": r[7], "carpeta_destino": r[8],
+                "error": r[6], "local_path": r[7], "carpeta_destino": r[8], "drive_id": r[9],
             })
         return salida
 
@@ -211,7 +276,7 @@ class _ColaTransferenciasMixin:
         self._cola_init()
         if not self._worker_vivo():
             db.execute("UPDATE tgdrive_transfers SET estado = 'pendiente' "
-                       "WHERE estado IN ('preparando','subiendo','descargando','cancelando')")
+                       "WHERE estado IN ('preparando','calculando_hash','dividiendo','subiendo','descargando','reconstruyendo','cancelando')")
         # Subidas pendientes cuyo ORIGEN ya no existe: no se pueden reanudar -> fallidas.
         huerfanas = 0
         for r in db.query("SELECT id, local_path FROM tgdrive_transfers "
@@ -280,12 +345,12 @@ class _ColaTransferenciasMixin:
         SELECT+UPDATE entre los hilos de esta misma app."""
         with self._cola_lock:
             fila = db.query_one(
-                "SELECT id, account_id, item_id, parent_id, carpeta_destino, operacion, "
-                "nombre, local_path, COALESCE(descripcion,'') FROM tgdrive_transfers "
+                "SELECT id, account_id, drive_id, item_id, parent_id, carpeta_destino, operacion, "
+                "nombre, local_path, COALESCE(descripcion,''), COALESCE(size_total, 0) FROM tgdrive_transfers "
                 "WHERE estado = 'pendiente' ORDER BY prioridad DESC, created_at LIMIT 1")
             if not fila:
                 return None
-            estado_activo = TR_SUBIENDO if fila[5] == "upload" else TR_DESCARGANDO
+            estado_activo = TR_SUBIENDO if fila[6] == "upload" else TR_DESCARGANDO
             db.execute("UPDATE tgdrive_transfers SET estado = ?, updated_at = ? "
                        "WHERE id = ? AND estado = 'pendiente'", (estado_activo, _ahora(), fila[0]))
         self._notificar_ui()
@@ -328,15 +393,34 @@ class _ColaTransferenciasMixin:
             db.cerrar_lectura_hilo()
 
     def _procesar_transferencia(self, fila):
-        tid, account_id, item_id, parent_id, carpeta_destino, op, nombre, local_path, descripcion = fila
+        if len(fila) >= 11:
+            tid, account_id, drive_id, item_id, parent_id, carpeta_destino, op, nombre, local_path, descripcion, size_total_db = fila[:11]
+        else:
+            tid, account_id, drive_id, item_id, parent_id, carpeta_destino, op, nombre, local_path, descripcion = fila
+            size_total_db = 0
+        item_subido = None
 
         def _cancelado():
             with self._cola_lock:
                 return tid in getattr(self, "_cancelados", set())
 
+        estado_actual = [TR_SUBIENDO if op == "upload" else TR_DESCARGANDO]
         ultimo = [0.0]
         ultimo_voz = [0.0]
         ultimo_pct = [-1]
+
+        def _cambiar_fase(nueva_fase: str):
+            if nueva_fase and nueva_fase != estado_actual[0]:
+                estado_actual[0] = nueva_fase
+                ultimo[0] = 0.0
+                ultimo_pct[0] = -1
+                try:
+                    db.execute("UPDATE tgdrive_transfers SET estado = ?, bytes_hechos = 0, "
+                               "updated_at = ? WHERE id = ?",
+                               (nueva_fase, _ahora(), tid))
+                except Exception:
+                    pass
+                self._notificar_ui()
 
         def _prog(hecho, total):
             ahora = _t.time()
@@ -358,25 +442,33 @@ class _ColaTransferenciasMixin:
                 if pct != ultimo_pct[0]:
                     ultimo_voz[0] = ahora
                     ultimo_pct[0] = pct
-                    msg_prog = (
-                        _("Subiendo {0}: {1} por ciento").format(nombre, pct)
-                        if op == "upload"
-                        else _("Descargando {0}: {1} por ciento").format(nombre, pct)
-                    )
+                    fase = estado_actual[0]
+                    if fase == TR_DIVIDIENDO:
+                        msg_prog = _("Dividiendo {0}: {1} por ciento").format(nombre, pct)
+                    elif fase == TR_RECONSTRUYENDO:
+                        msg_prog = _("Uniendo {0}: {1} por ciento").format(nombre, pct)
+                    elif fase == TR_HASH:
+                        msg_prog = _("Calculando hash de {0}: {1} por ciento").format(nombre, pct)
+                    elif op == "upload":
+                        msg_prog = _("Subiendo {0}: {1} por ciento").format(nombre, pct)
+                    else:
+                        msg_prog = _("Descargando {0}: {1} por ciento").format(nombre, pct)
                     if not llamar_en_ui(_hablar_progreso_si_activo, msg_prog):
                         try:
                             _hablar_progreso_si_activo(msg_prog)
                         except Exception:
                             pass
 
-        estado_activo = TR_SUBIENDO if op == "upload" else TR_DESCARGANDO
+        estado_activo = estado_actual[0]
         db.execute("UPDATE tgdrive_transfers SET estado = ?, updated_at = ? WHERE id = ?",
                    (estado_activo, _ahora(), tid))
         self._notificar_ui()
         log.info("Drive cola: %s %s.", "subiendo" if op == "upload" else "descargando", nombre)
+        t_cola_ini = _t.perf_counter()
         try:
             if _cancelado():
                 self._marcar_transferencia(tid, TR_CANCELADA)
+                drv_debug.registrar_debug("COLA DETENIDA", f"op={op} | archivo={nombre} | motivo=cancelada antes de iniciar")
                 return
             if op == "upload":
                 # Enlazar el item a la transferencia EN CUANTO se conoce, para poder REANUDAR
@@ -389,40 +481,79 @@ class _ColaTransferenciasMixin:
                 item = self.subir_archivo(account_id, parent_id, local_path, nombre=nombre,
                                           on_progress=_prog, cancelado=_cancelado,
                                           descripcion=descripcion or "",
-                                          reanudar_item_id=item_id, on_item=_on_item)
+                                          reanudar_item_id=item_id, on_item=_on_item,
+                                          drive_id=drive_id, on_phase=_cambiar_fase)
                 if item is None:
                     self._marcar_transferencia(tid, TR_CANCELADA)
+                    drv_debug.registrar_debug(
+                        "COLA DETENIDA",
+                        f"op=upload | archivo={nombre} | tiempo={drv_debug.formatear_duracion(_t.perf_counter() - t_cola_ini)}",
+                    )
                     llamar_en_ui(notificar, _("Transferencia detenida: {0}").format(nombre))
                     return
+                item_subido = item
                 db.execute("UPDATE tgdrive_transfers SET item_id = ? WHERE id = ?",
                            (item.id, tid))
             else:
                 ruta = self.descargar_item(account_id, item_id, carpeta_destino,
-                                           on_progress=_prog, cancelado=_cancelado)
+                                           on_progress=_prog, cancelado=_cancelado,
+                                           on_phase=_cambiar_fase)
                 if ruta is None:
                     self._marcar_transferencia(tid, TR_CANCELADA)
+                    drv_debug.registrar_debug(
+                        "COLA DETENIDA",
+                        f"op=download | archivo={nombre} | tiempo={drv_debug.formatear_duracion(_t.perf_counter() - t_cola_ini)}",
+                    )
                     llamar_en_ui(notificar, _("Descarga detenida: {0}").format(nombre))
                     return
                 db.execute("UPDATE tgdrive_transfers SET local_path = ? WHERE id = ?",
                            (ruta, tid))
             self._marcar_transferencia(tid, TR_COMPLETADA, bytes_full=True)
             log.info("Drive cola: completado %s (%s).", nombre, op)
-            aviso_fin = (
-                _("Subida completada: {0}").format(nombre)
-                if op == "upload"
-                else _("Descarga completada: {0}").format(nombre)
-            )
-            llamar_en_ui(notificar, aviso_fin)
+            if op == "upload":
+                tam_archivo = int(getattr(item_subido, "size", 0) or 0) or int(size_total_db or 0)
+                if not tam_archivo and local_path and os.path.isfile(local_path):
+                    try:
+                        tam_archivo = int(os.path.getsize(local_path) or 0)
+                    except OSError:
+                        tam_archivo = 0
+                if self._debe_notificar_subida_completada(tam_archivo):
+                    llamar_en_ui(notificar, _("Subida completada: {0}").format(nombre))
+            else:
+                dt_dl = _t.perf_counter() - t_cola_ini
+                drv_debug.registrar_debug(
+                    "DRIVE DESCARGA",
+                    f"archivo={nombre} | tamaño={drv_debug.formatear_bytes(size_total_db)} | "
+                    f"total={drv_debug.formatear_duracion(dt_dl)} | "
+                    f"vel={drv_debug.formatear_velocidad(size_total_db, dt_dl)}",
+                )
+                llamar_en_ui(notificar, _("Descarga completada: {0}").format(nombre))
             # Tras completar una subida, actualizar el índice remoto (best-effort).
             if op == "upload":
-                self._exportar_indice_seguro(account_id)
+                self._exportar_indice_seguro(account_id, drive_id=drive_id)
         except Exception as e:
             log.warning("Transferencia %s (%s) falló: %s", tid, op, e)
+            drv_debug.registrar_debug(
+                "COLA ERROR",
+                f"op={op} | archivo={nombre} | tiempo={drv_debug.formatear_duracion(_t.perf_counter() - t_cola_ini)} | error={e}",
+            )
             self._marcar_transferencia(tid, TR_FALLIDA, error=str(e)[:400])
             llamar_en_ui(notificar, _("Error en transferencia {0}: {1}").format(nombre, str(e)[:120]))
         finally:
             with self._cola_lock:
                 getattr(self, "_cancelados", set()).discard(tid)
+
+    @staticmethod
+    def _debe_notificar_subida_completada(size_bytes: int) -> bool:
+        """Indica si debe anunciarse 'Subida completada' según el umbral en MB configurado."""
+        try:
+            raw_mb = config.get("telegram_drive", "min_mb_aviso_subida_completada", 200)
+            min_mb = 200 if raw_mb is None else max(0, int(raw_mb))
+        except Exception:
+            min_mb = 200
+        if min_mb <= 0:
+            return True
+        return int(size_bytes or 0) >= (min_mb * 1024 * 1024)
 
     def _marcar_transferencia(self, tid, estado, error=None, bytes_full=False):
         if bytes_full:
@@ -438,23 +569,24 @@ class _ColaTransferenciasMixin:
     # mucho uno cada _EXPORT_MIN_SEG y se fuerza uno final al vaciarse la cola.
     _EXPORT_MIN_SEG = 20.0
 
-    def _exportar_indice_seguro(self, account_id):
+    def _exportar_indice_seguro(self, account_id, drive_id=None):
         """Marca el índice como 'sucio' y lo exporta SOLO si han pasado ya _EXPORT_MIN_SEG desde
         la última vez; si no, se deja para el volcado final (al vaciarse la cola)."""
         self._cola_init()
+        clave = (account_id, drive_id)
         with self._cola_lock:
             if not hasattr(self, "_indice_sucio"):
                 self._indice_sucio = {}
             if not hasattr(self, "_ult_export"):
                 self._ult_export = {}
-            self._indice_sucio[account_id] = True
+            self._indice_sucio[clave] = True
             ahora = _t.time()
-            if ahora - self._ult_export.get(account_id, 0.0) < self._EXPORT_MIN_SEG:
+            if ahora - self._ult_export.get(clave, 0.0) < self._EXPORT_MIN_SEG:
                 return   # demasiado pronto: se exportará luego
-            self._ult_export[account_id] = ahora
-            self._indice_sucio[account_id] = False
+            self._ult_export[clave] = ahora
+            self._indice_sucio[clave] = False
         try:
-            self.exportar_indice(account_id)
+            self.exportar_indice(account_id, drive_id=drive_id)
         except Exception as e:
             log.debug("No se pudo actualizar el índice remoto tras subir: %s", e)
 
@@ -462,13 +594,13 @@ class _ColaTransferenciasMixin:
         """Fuerza la exportación de los índices marcados como sucios (al vaciarse la cola), para
         que el manifiesto final refleje TODO lo subido en la tanda con una sola exportación."""
         with self._cola_lock:
-            cuentas = [a for a, v in getattr(self, "_indice_sucio", {}).items() if v]
-            for a in cuentas:
-                self._indice_sucio[a] = False
+            claves = [k for k, v in getattr(self, "_indice_sucio", {}).items() if v]
+            for k in claves:
+                self._indice_sucio[k] = False
                 if hasattr(self, "_ult_export"):
-                    self._ult_export[a] = _t.time()
-        for a in cuentas:
+                    self._ult_export[k] = _t.time()
+        for acc, did in claves:
             try:
-                self.exportar_indice(a)
+                self.exportar_indice(acc, drive_id=did)
             except Exception as e:
                 log.debug("No se pudo exportar el índice pendiente: %s", e)

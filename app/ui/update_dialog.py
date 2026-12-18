@@ -219,12 +219,13 @@ class DialogoActualizacion(wx.Dialog):
                 else:
                     wx.CallAfter(self._ui_progreso, None, _("Descargando: {0}").format(self._fmt(leido)))
 
-            wx.CallAfter(self._ui_estado, _("Descargando TelegramAccess v{0}...").format(self._version))
-            upd.descargar_zip(self._version, ruta_zip, progreso=_prog_descarga, cancelado=lambda: self._cancelado)
+            info = upd.obtener_info_remota() or {}
+            ver_desc = str(info.get("version") or self._version).strip() or self._version
+            wx.CallAfter(self._ui_estado, _("Descargando TelegramAccess v{0}...").format(ver_desc))
+            upd.descargar_zip(ver_desc, ruta_zip, progreso=_prog_descarga, cancelado=lambda: self._cancelado, info=info)
 
             # 2. Verificación de hash SHA-256
             wx.CallAfter(self._ui_estado, _("Verificando la integridad del paquete..."))
-            info = upd.obtener_info_remota() or {}
             upd.verificar_zip(ruta_zip, info.get("sha256", ""))
 
             # 3. Extracción de archivos

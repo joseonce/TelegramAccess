@@ -539,6 +539,29 @@ class _ChatsMixin:
                 offset_date = ult_date
                 if len(raw_topics) < lote:
                     break
+
+            # Si todos los temas visibles están a 0 sin leer y sus últimos mensajes no superan
+            # la frontera leída por tema, sincronizar el contador general del grupo foro (evita
+            # el "1 sin leer" fantasma tras ReadDiscussion cuando get_dialogs queda desfasado).
+            if temas and (not limit or len(temas) < limit) and all((t.get("unread_count") or 0) == 0 for t in temas):
+                max_read = max((int(t.get("read_inbox_max_id") or 0) for t in temas), default=0)
+                max_top = max((int(t.get("top_message") or 0) for t in temas), default=0)
+                if max_read > 0 and max_top <= max_read:
+                    try:
+                        _r_unr = db.query_one(
+                            "SELECT COALESCE(unread_count, 0) FROM telegram_chats WHERE id = ?",
+                            (f"{account_id}:{chat_id}",),
+                        )
+                        if _r_unr and int(_r_unr[0] or 0) > 0:
+                            await client.read_chat_history(chat_id, max_id=max_read)
+                            db.execute(
+                                "UPDATE telegram_chats SET unread_count = 0, "
+                                "last_read_message_id = CASE WHEN COALESCE(last_read_message_id, 0) < ? THEN ? ELSE last_read_message_id END "
+                                "WHERE id = ?",
+                                (max_read, max_read, f"{account_id}:{chat_id}"),
+                            )
+                    except Exception as _e_sync:
+                        log.debug(f"No se pudo sincronizar lectura general del foro {chat_id}: {_e_sync}")
             return temas
 
         res = self._run(_coro(), timeout=90)
@@ -564,7 +587,97 @@ class _ChatsMixin:
                     """, (f"{account_id}:{chat_id}:{tid}", account_id, chat_id, tid, unread, srv_read))
         except Exception as e:
             log.debug(f"No se pudo guardar lectura de temas: {e}")
+        if res:
+            self._sincronizar_unread_foro_desde_temas(account_id, chat_id, temas=res)
         return res
+
+    def _sincronizar_unread_foro_desde_temas(self, account_id: int, chat_id: int, temas: Optional[list] = None):
+        """Actualiza `telegram_chats.unread_count` con la suma real de no leídos de los temas del foro."""
+        try:
+            if temas is not None:
+                suma = sum(max(0, int(t.get("unread_count") or 0)) for t in temas)
+            else:
+                row = db.query_one(
+                    "SELECT COALESCE(SUM(unread_count), 0) FROM telegram_topic_reads "
+                    "WHERE account_id = ? AND chat_id = ?",
+                    (account_id, chat_id),
+                )
+                suma = max(0, int(row[0] or 0)) if row else 0
+            cur = db.query_one(
+                "SELECT COALESCE(unread_count, 0) FROM telegram_chats WHERE id = ?",
+                (f"{account_id}:{chat_id}",),
+            )
+            prev = int(cur[0] or 0) if cur else None
+            if prev is not None and prev != suma:
+                db.execute(
+                    "UPDATE telegram_chats SET unread_count = ? WHERE id = ?",
+                    (suma, f"{account_id}:{chat_id}"),
+                )
+                from app.core.event_bus import event_bus
+                event_bus.emit("telegram_chat_updated", account_id, chat_id)
+        except Exception as e:
+            log.debug(f"No se pudo sincronizar suma de no leídos del foro {chat_id}: {e}")
+
+    def marcar_tema_leido(self, account_id: int, chat_id: int, topic_id: int,
+                          max_msg_id: int = 0) -> int:
+        """Marca un tema concreto de un foro como leído hasta su último mensaje (en Telegram y caché)."""
+        if not topic_id:
+            return 0
+        try:
+            cid = int(chat_id)
+        except (TypeError, ValueError):
+            cid = chat_id
+        tid = int(topic_id)
+        mid_inicial = max(0, int(max_msg_id or 0))
+
+        async def _coro():
+            from pyrogram import raw
+            client = await self._cliente(account_id)
+            peer = await client.resolve_peer(cid)
+            mid = mid_inicial
+            if mid <= 0:
+                try:
+                    r = await client.invoke(raw.functions.messages.GetForumTopicsByID(
+                        peer=peer,
+                        topics=[tid],
+                    ))
+                    for top in (getattr(r, "topics", None) or []):
+                        if int(getattr(top, "id", 0) or 0) == tid:
+                            mid = max(mid, int(getattr(top, "top_message", 0) or 0))
+                            break
+                except Exception as e:
+                    log.debug(f"No se pudo consultar top_message del tema {tid}: {e}")
+                if mid <= 0:
+                    fila = db.query_one(
+                        "SELECT COALESCE(MAX(message_id), 0) FROM telegram_messages "
+                        "WHERE account_id = ? AND chat_id = ? AND thread_id = ?",
+                        (account_id, cid, tid),
+                    )
+                    mid = max(0, int(fila[0] or 0)) if fila else 0
+            if mid <= 0:
+                return 0
+            await client.invoke(raw.functions.messages.ReadDiscussion(
+                peer=peer,
+                msg_id=tid,
+                read_max_id=mid,
+            ))
+            return mid
+
+        mid_leido = int(self._run(_coro(), timeout=20) or 0)
+        if mid_leido > 0:
+            db.execute("""
+                INSERT INTO telegram_topic_reads (id, account_id, chat_id, topic_id, unread_count, last_read_message_id)
+                VALUES (?, ?, ?, ?, 0, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    unread_count = 0,
+                    last_read_message_id = CASE
+                        WHEN COALESCE(telegram_topic_reads.last_read_message_id, 0) < excluded.last_read_message_id
+                        THEN excluded.last_read_message_id
+                        ELSE telegram_topic_reads.last_read_message_id
+                    END
+            """, (f"{account_id}:{cid}:{tid}", account_id, cid, tid, mid_leido))
+            self._sincronizar_unread_foro_desde_temas(account_id, cid)
+        return mid_leido
 
     def marcar_tema_leido_hasta(self, account_id: int, chat_id: int, topic_id: int,
                                 max_msg_id: int, restantes: int = 0):
@@ -585,6 +698,7 @@ class _ChatsMixin:
             """, (f"{account_id}:{chat_id}:{topic_id}", account_id, chat_id, topic_id, max(0, int(restantes)), int(max_msg_id)))
         except Exception:
             pass
+        self._sincronizar_unread_foro_desde_temas(account_id, chat_id)
         async def _coro():
             from pyrogram import raw
             client = await self._cliente(account_id)
@@ -731,6 +845,11 @@ class _ChatsMixin:
                         "WHERE id = ?",
                         (max(0, int(srv_unread)), int(srv_read or 0), int(srv_read or 0), f"{account_id}:{chat_id}"),
                     )
+                    try:
+                        from app.core.event_bus import event_bus
+                        event_bus.emit("telegram_chat_updated", account_id, chat_id)
+                    except Exception:
+                        pass
                 return res
             return out
         except Exception as e:
@@ -1103,7 +1222,7 @@ class _ChatsMixin:
                     "chat_id": getattr(msg.chat, "id", None),
                     "chat_title": getattr(msg.chat, "title", None) or getattr(msg.chat, "first_name", "") or "",
                     "message_id": msg.id,
-                    "text": str(msg.text or msg.caption or "")[:200],
+                    "text": self._extraer_texto_mensaje(msg)[:200],
                     "date": self._fecha_iso(msg.date),
                 })
             return resultados
@@ -1123,7 +1242,7 @@ class _ChatsMixin:
                     "chat_title": getattr(msg.chat, "title", None) or "",
                     "chat_username": getattr(msg.chat, "username", None) or "",
                     "message_id": msg.id,
-                    "text": str(msg.text or msg.caption or "")[:300],
+                    "text": self._extraer_texto_mensaje(msg)[:300],
                     "date": self._fecha_iso(msg.date),
                 })
             return resultados

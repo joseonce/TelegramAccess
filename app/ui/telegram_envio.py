@@ -73,7 +73,9 @@ class TelegramEnviarArchivosDialog(wx.Dialog):
         s.Add(wx.StaticText(self, label=_("&Comentario para el archivo seleccionado:")), 0, wx.ALL, 6)
         self.txt_comentario = AccessibleTextCtrl(
             self, style=wx.TE_MULTILINE, name=_("Comentario del archivo"),
-            ayuda_texto=_("Escribe el pie de foto o comentario que acompañará a este archivo."))
+            ayuda_texto=_("Escribe el pie de foto o comentario que acompañará a este archivo (Ctrl+Mayús+E para insertar emoji)."))
+        from .emoji_picker import instalar_selector_emoji
+        instalar_selector_emoji(self.txt_comentario)
         self.txt_comentario.Bind(wx.EVT_TEXT, self._on_texto_comentario)
         self.txt_comentario.Enable(False)
         s.Add(self.txt_comentario, 0, wx.EXPAND | wx.ALL, 6)

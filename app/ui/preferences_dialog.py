@@ -47,20 +47,23 @@ class PreferencesDialog(_PrefGeneralMixin, _PrefAccMixin, _PrefTelegramMixin, _P
 
         spec = [
             (0, _("General"), self._panel_general_root),
-            (1, _("Ventana y bandeja"), self._panel_general_ventana),
-            (1, _("Actualización automática"), self._panel_general_actualizacion),
-            (1, _("Presentación"), self._panel_general_presentacion),
+            (1, _("Inicio y ventana"), self._panel_general_ventana),
+            (1, _("Actualización y frecuencia"), self._panel_general_actualizacion),
             (0, _("Accesibilidad"), self._panel_acc_root),
-            (1, _("Avisos de multimedia"), self._panel_acc_multimedia),
-            (1, _("Presentación del texto"), self._panel_acc_texto),
+            (1, _("Listas, fechas y texto"), self._panel_general_presentacion),
             (1, _("Navegación por columnas"), self._panel_acc_columnas),
+            (1, _("Avisos al navegar y redactar"), self._panel_acc_multimedia),
+            (1, _("Formato de texto y privacidad"), self._panel_acc_texto),
+            (1, _("Interfaz invisible (teclas globales)"), self._panel_acc_invisible),
             (0, _("Telegram"), self._panel_telegram_root),
+            (1, _("Mensajes y redacción"), self._panel_telegram_mensajes),
+            (1, _("Notas de voz y descargas"), self._panel_telegram_voz_descargas),
             (1, _("Telegram Drive (nube personal)"), self._panel_telegram_drive),
-            (0, _("Sonidos"), self._crear_panel_sounds),
+            (0, _("Audio y sonidos"), self._crear_panel_sounds),
             (1, _("Micrófono"), self._panel_microfono),
             (0, _("Traducción"), self._crear_panel_translation),
             (0, _("Inteligencia Artificial"), self._panel_ia),
-            (0, _("Proxy"), self._crear_panel_proxy),
+            (0, _("Red y Proxy"), self._crear_panel_proxy),
         ]
 
         raiz = self.tree_cfg.AddRoot("root")
@@ -169,11 +172,6 @@ class PreferencesDialog(_PrefGeneralMixin, _PrefAccMixin, _PrefTelegramMixin, _P
             config.set("general", "menus_categorizados", self.cb_menus_cat.GetValue())
         if hasattr(self, "choice_log_level"):
             config.set("general", "log_level", self.choice_log_level.GetStringSelection())
-        if hasattr(self, "choice_spell_lang"):
-            try:
-                config.set("general", "spell_language", self._spell_langs[self.choice_spell_lang.GetSelection()][0])
-            except Exception:
-                pass
 
         # Ventana y bandeja
         if hasattr(self, "cb_minimize_tray"):
@@ -250,8 +248,6 @@ class PreferencesDialog(_PrefGeneralMixin, _PrefAccMixin, _PrefTelegramMixin, _P
             config.set("accessibility", "colnav_row_num", self.cb_colnav_row.GetValue())
         if hasattr(self, "cb_colnav_header"):
             config.set("accessibility", "colnav_col_header", self.cb_colnav_header.GetValue())
-        if hasattr(self, "cb_colnav_value"):
-            config.set("accessibility", "colnav_cell_value", self.cb_colnav_value.GetValue())
 
         # Telegram
         if hasattr(self, "txt_telegram_interval"):
@@ -272,6 +268,12 @@ class PreferencesDialog(_PrefGeneralMixin, _PrefAccMixin, _PrefTelegramMixin, _P
             config.set("telegram", "download_subdirs", self.cb_tg_subdirs.GetValue())
         if hasattr(self, "cb_tg_announce"):
             config.set("telegram", "announce_new", self.cb_tg_announce.GetValue())
+        if hasattr(self, "cb_tg_announce_in_chat"):
+            config.set("telegram", "announce_new_in_chat", self.cb_tg_announce_in_chat.GetValue())
+        if hasattr(self, "cb_tg_focus_bot_buttons"):
+            config.set("telegram", "focus_bot_buttons_on_new", self.cb_tg_focus_bot_buttons.GetValue())
+        if hasattr(self, "cb_tg_chain_voice"):
+            config.set("telegram", "chain_voice_messages", self.cb_tg_chain_voice.GetValue())
         if hasattr(self, "cb_tg_autoplay_voice"):
             config.set("telegram", "autoplay_voice", self.cb_tg_autoplay_voice.GetValue())
         if hasattr(self, "cb_tg_preload_voice"):
@@ -308,8 +310,14 @@ class PreferencesDialog(_PrefGeneralMixin, _PrefAccMixin, _PrefTelegramMixin, _P
             config.set("telegram_drive", "confirmar_borrado", self.cb_tgdrive_confirmar.GetValue())
         if hasattr(self, "cb_tgdrive_limpiar"):
             config.set("telegram_drive", "limpiar_temporales", self.cb_tgdrive_limpiar.GetValue())
+        if hasattr(self, "cb_tgdrive_folder_sizes"):
+            config.set("telegram_drive", "mostrar_tamano_carpetas", self.cb_tgdrive_folder_sizes.GetValue())
+        if hasattr(self, "cb_tgdrive_debug_log"):
+            config.set("telegram_drive", "debug_log", self.cb_tgdrive_debug_log.GetValue())
         if hasattr(self, "spin_tgdrive_progreso"):
             config.set("telegram_drive", "frecuencia_progreso_seg", int(self.spin_tgdrive_progreso.GetValue()))
+        if hasattr(self, "spin_tgdrive_min_mb_aviso"):
+            config.set("telegram_drive", "min_mb_aviso_subida_completada", int(self.spin_tgdrive_min_mb_aviso.GetValue()))
         if hasattr(self, "choice_tgdrive_ruta") and hasattr(self, "_tgdrive_ruta_valores"):
             sel = self.choice_tgdrive_ruta.GetSelection()
             if 0 <= sel < len(self._tgdrive_ruta_valores):
@@ -361,6 +369,14 @@ class PreferencesDialog(_PrefGeneralMixin, _PrefAccMixin, _PrefTelegramMixin, _P
             config.set("translation", "copy_on_translate", self.cb_copy_translation.GetValue())
         if hasattr(self, "cb_save_translation_history"):
             config.set("translation", "save_history", self.cb_save_translation_history.GetValue())
+        if hasattr(self, "cb_keep_translated_in_list"):
+            config.set("translation", "keep_translated_in_list", self.cb_keep_translated_in_list.GetValue())
+        if hasattr(self, "cb_persist_translated"):
+            config.set("translation", "persist_translated_in_list", self.cb_persist_translated.GetValue())
+        if hasattr(self, "cb_translated_prefix"):
+            config.set("translation", "translated_prefix", self.cb_translated_prefix.GetValue())
+        if hasattr(self, "cb_show_translate_dialog"):
+            config.set("translation", "show_dialog_on_translate", self.cb_show_translate_dialog.GetValue())
 
         # Inteligencia Artificial
         if hasattr(self, "choice_ai_prov") and getattr(self, "_ai_prov_ids", None):

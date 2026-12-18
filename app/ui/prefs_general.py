@@ -5,6 +5,7 @@ import builtins
 import app.core.i18n
 import wx
 from app.core.config_manager import config
+from .accessible_controls import AccessibleTextCtrl
 
 
 class _PrefGeneralMixin:
@@ -55,16 +56,6 @@ class _PrefGeneralMixin:
         self.choice_log_level = wx.Choice(panel, choices=["DEBUG", "INFO", "WARNING", "ERROR"], name=_("Nivel de log"))
         self.choice_log_level.SetStringSelection(config.get("general", "log_level", "INFO"))
         sizer.Add(self.choice_log_level, 0, wx.ALL, 5)
-
-        # Idioma del corrector ortográfico
-        sizer.Add(wx.StaticText(panel, label=_("Idioma del corrector ortográfico:")), 0, wx.ALL, 5)
-        self._spell_langs = [("es", _("Español")), ("en", _("Inglés")), ("fr", _("Francés")),
-                             ("de", _("Alemán")), ("pt", _("Portugués"))]
-        self.choice_spell_lang = wx.Choice(panel, choices=[n for _c, n in self._spell_langs], name=_("Idioma del corrector"))
-        actual_lang = config.get("general", "spell_language", "es")
-        idxs = [i for i, (c, _n) in enumerate(self._spell_langs) if c == actual_lang]
-        self.choice_spell_lang.SetSelection(idxs[0] if idxs else 0)
-        sizer.Add(self.choice_spell_lang, 0, wx.ALL, 5)
 
         # Editor de combinaciones de teclas: personalizar los atajos de la ventana principal y de
         # cada red, y volver a las predefinidas cuando se quiera.
@@ -129,15 +120,18 @@ class _PrefGeneralMixin:
         self.cb_auto_update.SetToolTip(_("Comprueba periódicamente nuevos mensajes y estados de Telegram."))
         sizer.Add(self.cb_auto_update, 0, wx.ALL, 10)
 
+        sizer.Add(wx.StaticText(panel, label=_("Intervalo de actualización de chats (segundos, mínimo 10):")), 0, wx.LEFT | wx.TOP, 10)
+        self.txt_telegram_interval = AccessibleTextCtrl(
+            panel, value=str(config.get("telegram", "update_interval", 60)),
+            name=_("Intervalo actualización Telegram"),
+            ayuda_texto=_("Segundos entre comprobaciones automáticas de los chats."))
+        sizer.Add(self.txt_telegram_interval, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
+
         self.cb_check_updates = wx.CheckBox(panel, label=_("Comprobar si hay actualizaciones de la aplicación al iniciar"), name=_("Comprobar actualizaciones al iniciar"))
         self.cb_check_updates.SetValue(config.get("general", "check_updates_on_start", True))
         self.cb_check_updates.SetToolTip(_(
             "Si está activado, al abrir la aplicación se comprueba en segundo plano si hay una versión nueva."))
         sizer.Add(self.cb_check_updates, 0, wx.ALL, 10)
-
-        sizer.Add(wx.StaticText(panel, label=_(
-            "El intervalo de actualización de chats se configura en la sección Telegram.")),
-            0, wx.ALL, 8)
 
         panel.SetSizer(sizer)
         return panel

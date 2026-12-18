@@ -101,13 +101,21 @@ DEFAULTS: Dict[str, Any] = {
         "auto_detect": True,
         "save_history": True,
         "copy_on_translate": True,
-        "tts_playback": False
+        "tts_playback": False,
+        "keep_translated_in_list": True,
+        "persist_translated_in_list": True,
+        "show_dialog_on_translate": True,
+        "translated_prefix": True,
+        "auto_translate_chats": {}
     },
     "telegram": {
         "update_interval": 60,
         "download_dir": "",
         "download_subdirs": True,
         "announce_new": True,
+        "announce_new_in_chat": True,
+        "focus_bot_buttons_on_new": True,
+        "chain_voice_messages": True,
         "autoplay_voice": False,
         "preload_unread_voice": True,
         "mark_read_on_focus": True,
@@ -129,7 +137,11 @@ DEFAULTS: Dict[str, Any] = {
         "limpiar_temporales": True,
         "cifrado": False,
         "frecuencia_progreso_seg": 5,
-        "mostrar_ruta_en": "title"
+        "min_mb_aviso_subida_completada": 200,
+        "debug_log": False,
+        "mostrar_ruta_en": "title",
+        "mostrar_tamano_carpetas": False,
+        "ultimas_carpetas": {}
     },
     "shortcuts": {
         "mappings": {}

@@ -43,8 +43,8 @@ class _ConvCompartirMixin:
         except Exception as e:
             log.debug(f"No se pudo pintar la marca de compartir: {e}")
 
-    def _cargar_mensajes_cache(self):
-        super()._cargar_mensajes_cache()
+    def _cargar_mensajes_cache(self, *args, **kwargs):
+        super()._cargar_mensajes_cache(*args, **kwargs)
         marcas = self._marcas_compartir()
         if not marcas:
             return
@@ -58,10 +58,6 @@ class _ConvCompartirMixin:
         meta = self.msg_rows[idx]
         mid = meta.get("message_id")
         if meta.get("_separador") or mid is None:
-            return
-        if getattr(self, "_protegido", False):
-            speak(_("Este chat tiene el contenido protegido: Telegram no permite reenviar sus mensajes."),
-                  interrupt=True)
             return
         marcas = self._marcas_compartir()
         if mid in marcas:

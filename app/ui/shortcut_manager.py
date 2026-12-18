@@ -39,6 +39,7 @@ CATALOGO: List[Tuple[str, str, str, str]] = [
     ("tg_mi_perfil", "Ver y editar mi perfil", SEC_TELEGRAM, "Ctrl+Shift+P"),
     ("tg_resumen", "Resumen de Telegram", SEC_TELEGRAM, "Ctrl+Shift+T"),
     ("insertar_fragmento", "Insertar un fragmento de texto al redactar", SEC_GENERALES, "Ctrl+Shift+J"),
+    ("insertar_emoji", "Insertar un emoji o emoticono al redactar", SEC_GENERALES, "Ctrl+Shift+E"),
     ("mejorar_redaccion_ia", "Mejorar redacción con IA al redactar", SEC_GENERALES, "Ctrl+Shift+R"),
 
     ("media_retroceder", "Retroceder en la reproducción", SEC_REPRODUCTOR, "Shift+Left"),
@@ -69,6 +70,7 @@ _EXTRAIBLES_ATAJOS = (
     lambda: _("Abrir chat de Mensajes guardados"), lambda: _("Ver y editar mi perfil"),
     lambda: _("Resumen de Telegram"),
     lambda: _("Insertar un fragmento de texto al redactar"),
+    lambda: _("Insertar un emoji o emoticono al redactar"),
     lambda: _("Mejorar redacción con IA al redactar"),
     lambda: _("Retroceder en la reproducción"), lambda: _("Reproducir o pausar"),
     lambda: _("Avanzar en la reproducción"), lambda: _("Detener la reproducción"),

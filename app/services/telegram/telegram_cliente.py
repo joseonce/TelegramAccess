@@ -53,7 +53,7 @@ class _ClienteMixin:
         estado en línea y 'escribiendo…'."""
         from pyrogram.handlers import (
             MessageHandler, EditedMessageHandler, DeletedMessagesHandler,
-            UserStatusHandler, RawUpdateHandler)
+            UserStatusHandler, RawUpdateHandler, ChatMemberUpdatedHandler)
 
         async def _on_message(_, message):
             try:
@@ -163,20 +163,70 @@ class _ClienteMixin:
                     if chat_id is not None:
                         unread = max(0, int(getattr(update, "still_unread_count", 0) or 0))
                         max_id = int(getattr(update, "max_id", 0) or 0)
-                        db.execute(
-                            "UPDATE telegram_chats SET unread_count = ?, "
-                            "last_read_message_id = CASE WHEN ? > COALESCE(last_read_message_id, 0) THEN ? ELSE last_read_message_id END "
-                            "WHERE id = ?",
-                            (unread, max_id, max_id, f"{account_id}:{chat_id}"))
+                        _es_f = False
+                        try:
+                            _rf = db.query_one(
+                                "SELECT COALESCE(is_forum, 0) FROM telegram_chats WHERE id = ?",
+                                (f"{account_id}:{chat_id}",),
+                            )
+                            _es_f = bool(_rf and _rf[0])
+                        except Exception:
+                            pass
+                        if _es_f and unread > 0:
+                            # En foros el conteo real viene de la suma por tema, no del puntero inbox global.
+                            db.execute(
+                                "UPDATE telegram_chats SET "
+                                "last_read_message_id = CASE WHEN ? > COALESCE(last_read_message_id, 0) THEN ? ELSE last_read_message_id END "
+                                "WHERE id = ?",
+                                (max_id, max_id, f"{account_id}:{chat_id}"))
+                        else:
+                            db.execute(
+                                "UPDATE telegram_chats SET unread_count = ?, "
+                                "last_read_message_id = CASE WHEN ? > COALESCE(last_read_message_id, 0) THEN ? ELSE last_read_message_id END "
+                                "WHERE id = ?",
+                                (unread, max_id, max_id, f"{account_id}:{chat_id}"))
                         event_bus.emit("telegram_chat_updated", account_id, chat_id)
             except Exception as e:
                 log.debug(f"Error al procesar acción de chat: {e}")
+
+        async def _on_chat_member(_, update):
+            try:
+                chat_id = getattr(getattr(update, "chat", None), "id", None)
+                nuevo = getattr(update, "new_chat_member", None)
+                if chat_id is None or nuevo is None or getattr(nuevo, "user", None) is None:
+                    return
+                rol = str(getattr(getattr(nuevo, "status", None), "value", getattr(nuevo, "status", "")) or "").lower()
+                if rol not in ("member", "restricted"):
+                    return
+                u = nuevo.user
+                if getattr(u, "is_self", False):
+                    return
+                nombre = " ".join(filter(None, [getattr(u, "first_name", None), getattr(u, "last_name", None)])).strip()
+                usr = getattr(u, "username", "") or ""
+                inv_obj = getattr(update, "invite_link", None)
+                enlace = getattr(inv_obj, "invite_link", "") or ""
+
+                def _auto_promover():
+                    try:
+                        from app.services.tgdrive.tgdrive_service import tgdrive_service
+                        tgdrive_service.manejar_miembro_unido(
+                            account_id, int(chat_id), int(u.id),
+                            username=usr, nombre=nombre, invite_link=enlace, tg_svc=self,
+                        )
+                    except Exception as ex_p:
+                        log.debug(f"Error en auto-promoción de nube compartida: {ex_p}")
+
+                import threading
+                threading.Thread(target=_auto_promover, daemon=True).start()
+            except Exception as e:
+                log.debug(f"Error al procesar cambio de miembro en Telegram: {e}")
 
         client.add_handler(MessageHandler(_on_message))
         client.add_handler(EditedMessageHandler(_on_edited))
         client.add_handler(DeletedMessagesHandler(_on_deleted))
         client.add_handler(UserStatusHandler(_on_user_status))
         client.add_handler(RawUpdateHandler(_on_raw))
+        client.add_handler(ChatMemberUpdatedHandler(_on_chat_member))
 
     def _borrar_mensaje_cache(self, account_id: int, chat_id, message_id: int):
         """Quita un mensaje de la caché al recibir un borrado en tiempo real. En chats
@@ -265,20 +315,35 @@ class _ClienteMixin:
                 "SELECT chat_id, deleted_at FROM telegram_deleted_chats WHERE account_id = ?", (account_id,))}
         except Exception:
             tombstones = {}
+        # Snapshot previo para detectar foros con actividad/no leídos y sincronizar su suma real de temas.
+        prev_forums = {}
+        try:
+            for r_pf in db.query(
+                "SELECT chat_id, COALESCE(unread_count, 0), COALESCE(last_message_date, '') "
+                "FROM telegram_chats WHERE account_id = ? AND COALESCE(is_forum, 0) = 1",
+                (account_id,),
+            ):
+                prev_forums[r_pf[0]] = (int(r_pf[1] or 0), r_pf[2] or "")
+        except Exception:
+            pass
+        foros_a_sinc = []
+
         # Toda la lista de chats en UNA transacción (un commit en vez de uno por chat). Con el
         # auto-join por hilo, los db.execute de _guardar_chat se unen solos a esta transacción.
+        forum_enum = getattr(tg_enums.ChatType, "FORUM", None)
         with db.transaccion():
             for dialog, arch_flag in dialogs:
-                cid = getattr(getattr(dialog, "chat", None), "id", None)
+                chat_obj = getattr(dialog, "chat", None)
+                cid = getattr(chat_obj, "id", None)
                 if cid is None:
                     continue
-                if cid in tombstones:
+                last_date = ""
+                try:
+                    if dialog.top_message and dialog.top_message.date:
+                        last_date = self._fecha_iso(dialog.top_message.date)
+                except Exception:
                     last_date = ""
-                    try:
-                        if dialog.top_message and dialog.top_message.date:
-                            last_date = self._fecha_iso(dialog.top_message.date)
-                    except Exception:
-                        last_date = ""
+                if cid in tombstones:
                     if last_date and last_date > tombstones[cid]:
                         # Reactivado (mensaje nuevo tras el borrado): quitar el tombstone y guardar.
                         db.execute("DELETE FROM telegram_deleted_chats WHERE id = ?",
@@ -289,6 +354,16 @@ class _ClienteMixin:
                 self._guardar_chat(account_id, dialog, archivado=arch_flag,
                                    notif_defaults=notif_defaults, ahora_ts=ahora_ts)
                 ids_vivos.add(cid)
+                es_foro = bool(
+                    getattr(chat_obj, "is_forum", False)
+                    or (forum_enum is not None and getattr(chat_obj, "type", None) == forum_enum)
+                )
+                if es_foro:
+                    srv_unr = int(getattr(dialog, "unread_messages_count", 0) or 0)
+                    prev_unr, prev_dt = prev_forums.get(cid, (0, ""))
+                    if srv_unr > 0 or prev_unr > 0 or (last_date and last_date != prev_dt) or cid not in prev_forums:
+                        if cid not in foros_a_sinc:
+                            foros_a_sinc.append(cid)
         # PODA: quitar de la caché los chats que ya NO están en tu lista de diálogos (los que has
         # ABANDONADO o CERRADO/ELIMINADO siendo administrador, o que han desaparecido). Sin esto,
         # como guardar solo INSERTA/actualiza, esos chats seguían apareciendo. Solo se poda si la
@@ -302,6 +377,12 @@ class _ClienteMixin:
                     (account_id, *ids_vivos))
             except Exception as e:
                 log.debug(f"No se pudo podar la caché de chats de Telegram: {e}")
+        # Sincronizar los no leídos reales de cada foro como suma de sus temas (evita desfase entre get_dialogs y temas).
+        for fid in foros_a_sinc[:12]:
+            try:
+                self.obtener_temas(account_id, fid)
+            except Exception as e:
+                log.debug(f"No se pudo sincronizar suma de temas del foro {fid}: {e}")
         # Actualizar también las carpetas (no crítico si falla)
         try:
             self._guardar_carpetas(account_id)
@@ -499,7 +580,7 @@ class _ClienteMixin:
         last_date = ""
         last_media = ""
         if dialog.top_message:
-            last_msg = dialog.top_message.text or dialog.top_message.caption or ""
+            last_msg = self._extraer_texto_mensaje(dialog.top_message)
             if dialog.top_message.date:
                 last_date = self._fecha_iso(dialog.top_message.date)
             media = getattr(dialog.top_message, "media", None)
@@ -615,6 +696,117 @@ class _ClienteMixin:
                 return valor.isoformat()
         return str(valor or "")
 
+    @staticmethod
+    def _nombre_visible_obj(obj) -> str:
+        """Nombre legible de un usuario o chat para componer textos de mensajes de servicio."""
+        if obj is None:
+            return ""
+        tit = str(getattr(obj, "title", None) or "").strip()
+        if tit:
+            return tit
+        nom = " ".join(p for p in (getattr(obj, "first_name", None), getattr(obj, "last_name", None)) if p).strip()
+        if nom:
+            return nom
+        usr = str(getattr(obj, "username", None) or "").strip()
+        if usr:
+            return f"@{usr.lstrip('@')}"
+        uid = getattr(obj, "id", None)
+        return str(uid) if uid is not None else ""
+
+    @staticmethod
+    def _extraer_texto_mensaje(msg) -> str:
+        """Extrae el texto legible de un mensaje de Telegram, incluyendo encuestas,
+        listas de tareas y mensajes de servicio (p. ej. contacto que se unió a Telegram)."""
+        if msg is None:
+            return ""
+        texto_msg = str(getattr(msg, "text", None) or getattr(msg, "caption", None) or "")
+        if texto_msg:
+            return texto_msg
+        poll = getattr(msg, "poll", None)
+        if poll is not None:
+            preg = getattr(poll, "question", "") or ""
+            txt_p = str(getattr(preg, "text", preg) or "").strip()
+            if txt_p:
+                return txt_p
+        chk = getattr(msg, "checklist", None)
+        if chk is not None:
+            txt_c = str(getattr(chk, "title", "") or "").strip()
+            if txt_c:
+                return txt_c
+        return _ClienteMixin._texto_servicio_mensaje(msg)
+
+    @staticmethod
+    def _texto_servicio_mensaje(msg) -> str:
+        """Traduce a texto legible un mensaje de servicio de Telegram (cuando text/caption están vacíos)."""
+        srv = getattr(msg, "service", None)
+        if srv is None and getattr(msg, "contact_registered", None) is None:
+            return ""
+        srv_name = str(getattr(srv, "name", None) or getattr(srv, "value", None) or srv or "").upper()
+        if srv_name == "CONTACT_REGISTERED" or getattr(msg, "contact_registered", None) is not None:
+            nom = _ClienteMixin._nombre_visible_obj(getattr(msg, "from_user", None) or getattr(msg, "chat", None))
+            return _("{0} se unió a Telegram.").format(nom) if nom else _("Se unió a Telegram.")
+        if srv_name == "NEW_CHAT_MEMBERS":
+            miembros = getattr(msg, "new_chat_members", None) or []
+            noms = ", ".join(filter(None, (_ClienteMixin._nombre_visible_obj(u) for u in miembros)))
+            if noms:
+                return _("{0} se unió al chat.").format(noms) if len(miembros) == 1 else _("Se unieron al chat: {0}.").format(noms)
+            return _("Se unió un nuevo miembro al chat.")
+        if srv_name == "LEFT_CHAT_MEMBER":
+            nom = _ClienteMixin._nombre_visible_obj(getattr(msg, "left_chat_member", None))
+            return _("{0} salió del chat.").format(nom) if nom else _("Un miembro salió del chat.")
+        if srv_name == "NEW_CHAT_TITLE":
+            tit = str(getattr(msg, "new_chat_title", None) or "").strip()
+            return _("Nombre del chat cambiado a «{0}».").format(tit) if tit else _("Se cambió el nombre del chat.")
+        if srv_name == "PINNED_MESSAGE":
+            pm = getattr(msg, "pinned_message", None)
+            prev = str(getattr(pm, "text", None) or getattr(pm, "caption", None) or "").replace("\n", " ").strip() if pm else ""
+            return _("Mensaje fijado: {0}").format(prev[:80]) if prev else _("Se fijó un mensaje.")
+        if srv_name in ("VIDEO_CHAT_ENDED", "PHONE_CALL_ENDED"):
+            obj = getattr(msg, "video_chat_ended", None) or getattr(msg, "phone_call_ended", None)
+            dur = int(getattr(obj, "duration", 0) or 0)
+            etq = _("Chat de vídeo finalizado") if srv_name == "VIDEO_CHAT_ENDED" else _("Llamada finalizada")
+            if dur > 0:
+                mins, segs = divmod(dur, 60)
+                dur_txt = f"{mins}m {segs}s" if mins else f"{segs}s"
+                return f"{etq} ({dur_txt})."
+            return f"{etq}."
+        if srv_name == "FORUM_TOPIC_CREATED":
+            ft = getattr(msg, "forum_topic_created", None)
+            tit = str(getattr(ft, "title", None) or "").strip()
+            return _("Tema creado: «{0}».").format(tit) if tit else _("Se creó un tema.")
+        if srv_name == "SET_MESSAGE_AUTO_DELETE_TIME":
+            ttl = int(getattr(msg, "set_message_auto_delete_time", 0) or 0)
+            return _("Autoeliminación de mensajes desactivada.") if ttl <= 0 else _("Autoeliminación de mensajes activada ({0} s).").format(ttl)
+        estaticos = {
+            "NEW_CHAT_PHOTO": _("Se cambió la foto del chat."),
+            "DELETE_CHAT_PHOTO": _("Se eliminó la foto del chat."),
+            "GROUP_CHAT_CREATED": _("Se creó el grupo."),
+            "CHANNEL_CHAT_CREATED": _("Se creó el canal."),
+            "SUPERGROUP_CHAT_CREATED": _("Se creó el supergrupo."),
+            "VIDEO_CHAT_STARTED": _("Se inició un chat de vídeo."),
+            "VIDEO_CHAT_SCHEDULED": _("Se programó un chat de vídeo."),
+            "VIDEO_CHAT_MEMBERS_INVITED": _("Se invitó a miembros al chat de vídeo."),
+            "PHONE_CALL_STARTED": _("Llamada iniciada."),
+            "SCREENSHOT_TAKEN": _("Se hizo una captura de pantalla."),
+            "HISTORY_CLEARED": _("Se borró el historial del chat."),
+            "CHAT_BOOST": _("Se impulsó el chat."),
+            "FORUM_TOPIC_CLOSED": _("Se cerró el tema."),
+            "FORUM_TOPIC_REOPENED": _("Se reabrió el tema."),
+            "FORUM_TOPIC_EDITED": _("Se editó el tema."),
+            "GENERAL_FORUM_TOPIC_HIDDEN": _("Se ocultó el tema General."),
+            "GENERAL_FORUM_TOPIC_UNHIDDEN": _("Se mostró el tema General."),
+            "MIGRATE_TO_CHAT_ID": _("El grupo se convirtió en supergrupo."),
+            "MIGRATE_FROM_CHAT_ID": _("Supergrupo migrado desde grupo."),
+            "CONNECTED_WEBSITE": _("Sitio web conectado."),
+            "WRITE_ACCESS_ALLOWED": _("Permiso de escritura concedido."),
+            "CHAT_HAS_PROTECTED_CONTENT_TOGGLED": _("Se cambió la protección de contenido del chat."),
+        }
+        if srv_name in estaticos:
+            return estaticos[srv_name]
+        if srv_name and srv_name != "UNSUPPORTED":
+            return _("Mensaje de servicio ({0}).").format(srv_name.lower().replace("_", " "))
+        return _("Mensaje de servicio.")
+
     def _guardar_mensaje(self, account_id: int, msg, forced_thread_id=None):
         chat_id = getattr(msg.chat, "id", None)
         if chat_id is None:
@@ -661,16 +853,8 @@ class _ClienteMixin:
         if getattr(msg, "checklist", None) is not None:
             media_type = "checklist"
 
-        # Texto del mensaje. Para una ENCUESTA, msg.text/caption vienen vacíos: usar la PREGUNTA como
-        # texto para que la lista no muestre una fila vacía con solo "[Encuesta]".
-        texto_msg = str(msg.text or msg.caption or "")
-        poll = getattr(msg, "poll", None)
-        if poll is not None and not texto_msg:
-            preg = getattr(poll, "question", "") or ""
-            texto_msg = str(getattr(preg, "text", preg) or "")  # question puede ser objeto con .text
-        chk = getattr(msg, "checklist", None)
-        if chk is not None and not texto_msg:
-            texto_msg = str(getattr(chk, "title", "") or "")
+        # Texto del mensaje (incluye encuestas, listas de tareas y mensajes de servicio).
+        texto_msg = self._extraer_texto_mensaje(msg)
 
         # Reenvío: nombre del autor original (usuario, canal o remitente oculto). Vistas: solo en
         # publicaciones de canal. Sirven para los campos {reenviado} y {vistas} de la plantilla.
@@ -737,7 +921,7 @@ class _ClienteMixin:
             if chat is None or chat_id is None:
                 return
             inc = 0 if getattr(msg, "outgoing", False) else 1
-            texto = str(getattr(msg, "text", "") or getattr(msg, "caption", "") or "")
+            texto = self._extraer_texto_mensaje(msg)
             last_media = ""
             media = getattr(msg, "media", None)
             if media:

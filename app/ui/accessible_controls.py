@@ -774,21 +774,17 @@ class AccessibleListCtrl(wx.ListCtrl):
     def _speak_cell(self, row: int, col: int):
         # Recalcular el tiempo relativo para que, al leer por columnas, la fecha esté al día.
         self._refrescar_fecha(row)
-        # Qué se anuncia es configurable (Accesibilidad → Navegación por columnas). Si el usuario
-        # lo desactivara todo, se dice al menos el contenido para no quedar en silencio.
+        # Qué se anuncia es configurable (Accesibilidad → Navegación por columnas). El contenido de
+        # la celda se dice siempre; fila y nombre de columna son opcionales.
         decir_fila = config.get("accessibility", "colnav_row_num", True)
         decir_cabecera = config.get("accessibility", "colnav_col_header", True)
-        decir_valor = config.get("accessibility", "colnav_cell_value", True)
-        if not (decir_fila or decir_cabecera or decir_valor):
-            decir_valor = True
         parts = []
         if decir_fila and self.flags.get('row_num', True):
             parts.append(f"Fila {row + 1}")
         if decir_cabecera and self.flags.get('col_hdr', True) and col < self.GetColumnCount():
             parts.append(self.GetColumn(col).GetText())
-        if decir_valor and self.flags.get('cell_val', True):
-            # Texto COMPLETO de la celda (no el recortado a ~511 por Windows).
-            parts.append(self.texto_celda_completo(row, col))
+        # Texto COMPLETO de la celda (no el recortado a ~511 por Windows).
+        parts.append(self.texto_celda_completo(row, col))
         # Emisión directa: la navegación por columnas no cambia la selección, así
         # que el lector no anuncia nada por su cuenta y solo queda nuestra voz; en
         # directo se locuta de inmediato y sin latencia.
@@ -925,6 +921,75 @@ class AccessibleTextCtrl(wx.TextCtrl):
             event.Skip()
 
 
+def agregar_campo_contrasena(
+    owner,
+    attr_name: str,
+    panel,
+    sizer,
+    value: str = "",
+    name: str = "",
+    ayuda_texto: str = "",
+):
+    """Crea un campo de contraseña accesible junto a un botón «Mostrar contraseña» / «Ocultar contraseña».
+
+    Mantiene dos `AccessibleTextCtrl` (uno con `wx.TE_PASSWORD` y otro visible en texto claro) en
+    la misma fila del sizer, intercambiándolos al pulsar el botón para que los lectores de pantalla
+    dejen de tratarlo como protegido cuando se muestra. Actualiza `setattr(owner, attr_name, ...)`
+    al control activo para conservar `.GetValue()` y `.SetFocus()` transparentes.
+    """
+    fila = wx.BoxSizer(wx.HORIZONTAL)
+    txt_oculto = AccessibleTextCtrl(
+        panel,
+        value=value or "",
+        style=wx.TE_PASSWORD,
+        name=name,
+        ayuda_texto=ayuda_texto,
+    )
+    txt_visible = AccessibleTextCtrl(
+        panel,
+        value=value or "",
+        style=0,
+        name=name,
+        ayuda_texto=ayuda_texto,
+    )
+    txt_visible.Hide()
+
+    fila.Add(txt_oculto, 1, wx.EXPAND | wx.RIGHT, 6)
+    fila.Add(txt_visible, 1, wx.EXPAND | wx.RIGHT, 6)
+
+    etiqueta_mostrar = _("Mostrar contraseña")
+    nombre_btn = f"{etiqueta_mostrar}: {name}" if name else etiqueta_mostrar
+    btn = wx.Button(panel, label=etiqueta_mostrar, name=nombre_btn)
+    btn.SetHelpText(_("Muestra u oculta los caracteres escritos en este campo de contraseña."))
+    fila.Add(btn, 0, wx.ALIGN_CENTER_VERTICAL)
+    sizer.Add(fila, 0, wx.EXPAND | wx.ALL, 5)
+
+    estado = {"visible": False}
+    setattr(owner, attr_name, txt_oculto)
+
+    def _on_toggle(_evt):
+        mostrar = not estado["visible"]
+        estado["visible"] = mostrar
+        actual = txt_visible if not mostrar else txt_oculto
+        nuevo = txt_visible if mostrar else txt_oculto
+        valor = actual.GetValue()
+        pos = actual.GetInsertionPoint()
+        nuevo.ChangeValue(valor)
+        actual.Hide()
+        nuevo.Show()
+        nuevo.SetInsertionPoint(min(pos, len(valor)))
+        setattr(owner, attr_name, nuevo)
+        etiqueta = _("Ocultar contraseña") if mostrar else _("Mostrar contraseña")
+        btn.SetLabel(etiqueta)
+        btn.SetName(f"{etiqueta}: {name}" if name else etiqueta)
+        fila.Layout()
+        panel.Layout()
+        speak(_("Contraseña visible.") if mostrar else _("Contraseña oculta."), interrupt=True)
+
+    btn.Bind(wx.EVT_BUTTON, _on_toggle)
+    return txt_oculto, btn
+
+
 class CustomTextEntryDialog(wx.Dialog):
     """Diálogo de entrada de texto accesible con botones Aceptar y Cancelar personalizados."""
     def __init__(self, parent, message, title, value="", multiline=False, password=False,
@@ -990,6 +1055,43 @@ class _CheckListAccessible(wx.Accessible):
         super().__init__(window)
         self._win = window
 
+    def GetChildCount(self):
+        try:
+            return (wx.ACC_OK, int(self._win.GetCount()))
+        except Exception:
+            return super().GetChildCount()
+
+    def GetName(self, childId):
+        if childId == 0:
+            return super().GetName(childId)
+        try:
+            idx = childId - 1
+            if 0 <= idx < self._win.GetCount():
+                return (wx.ACC_OK, self._win.GetString(idx))
+        except Exception:
+            pass
+        return super().GetName(childId)
+
+    def GetFocus(self):
+        try:
+            if self._win.HasFocus():
+                sel = self._win.GetSelection()
+                if sel != wx.NOT_FOUND:
+                    return (wx.ACC_OK, sel + 1)
+                return (wx.ACC_OK, 0)
+        except Exception:
+            pass
+        return (wx.ACC_OK, wx.NOT_FOUND)
+
+    def GetSelection(self):
+        try:
+            sel = self._win.GetSelection()
+            if sel != wx.NOT_FOUND:
+                return (wx.ACC_OK, sel + 1)
+        except Exception:
+            pass
+        return (wx.ACC_OK, wx.NOT_FOUND)
+
     def GetRole(self, childId):
         if childId == 0:  # CHILDID_SELF
             return super().GetRole(childId)
@@ -1000,9 +1102,10 @@ class _CheckListAccessible(wx.Accessible):
             return super().GetState(childId)
         estados = wx.ACC_STATE_SYSTEM_SELECTABLE | wx.ACC_STATE_SYSTEM_FOCUSABLE
         try:
-            if self._win.IsChecked(childId - 1):
+            idx = childId - 1
+            if self._win.IsChecked(idx):
                 estados |= wx.ACC_STATE_SYSTEM_CHECKED
-            if self._win.IsSelected(childId - 1):
+            if self._win.GetSelection() == idx or self._win.IsSelected(idx):
                 estados |= wx.ACC_STATE_SYSTEM_SELECTED
                 if self._win.HasFocus():
                     estados |= wx.ACC_STATE_SYSTEM_FOCUSED
@@ -1021,8 +1124,25 @@ class AccessibleCheckListBox(wx.CheckListBox):
             self.SetAccessible(_CheckListAccessible(self))
         except Exception as e:
             log.debug(f"No se pudo asignar el accesible de la lista de casillas: {e}")
-        # Al marcar/desmarcar, notificar el cambio de estado al lector y verbalizarlo.
+        # Al marcar/desmarcar o mover la selección, notificar a Windows para NVDA y JAWS.
         self.Bind(wx.EVT_CHECKLISTBOX, self._on_toggle)
+        self.Bind(wx.EVT_LISTBOX, self._on_sel_change)
+
+    def _on_sel_change(self, evt):
+        evt.Skip()
+        idx = self.GetSelection()
+        if idx == wx.NOT_FOUND:
+            return
+        try:
+            import ctypes
+            EVENT_OBJECT_FOCUS = 0x8005
+            EVENT_OBJECT_SELECTION = 0x8006
+            OBJID_CLIENT = 0xFFFFFFFC  # -4
+            hwnd = int(self.GetHandle())
+            ctypes.windll.user32.NotifyWinEvent(EVENT_OBJECT_SELECTION, hwnd, OBJID_CLIENT, idx + 1)
+            ctypes.windll.user32.NotifyWinEvent(EVENT_OBJECT_FOCUS, hwnd, OBJID_CLIENT, idx + 1)
+        except Exception:
+            pass
 
     def _on_toggle(self, evt):
         evt.Skip()
